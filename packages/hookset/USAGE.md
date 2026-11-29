@@ -52,7 +52,8 @@ private until it has run in every Interlace repo. Intent: [`.sdlc/intents/hookse
 
 - **`hookset init`** writes the smallest `lefthook.yml` that pulls the presets (`--force` adds them
   to a hand-written one, `--claude` vendors and wires the pack). **`hookset check`** exits 1 on a
-  missing station script, an unpinned remote, a hand-written step that repeats a preset, a
+  missing station script, an unpinned remote, a workflow `uses:` that names a tag or branch
+  instead of a commit SHA, a hand-written step that repeats a preset, a
   vendored Claude hook that drifted, a verify skill that is missing or not filled in, or a
   codegraph server that is missing, drifted from its pin, not enabled or not gitignored. Both take `--json`.
 

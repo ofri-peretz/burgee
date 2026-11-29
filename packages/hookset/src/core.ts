@@ -6,7 +6,7 @@
  * reusable `hookset-check` workflow checks a caller repo out beside burgee at the pinned tag and
  * imports `src/core.ts` with no install and no build. `cli.ts` is the burgee program over it.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -315,6 +315,49 @@ function checkScripts(repo: string, stations: Stations, { error, warn }: Reporte
   }
 }
 
+/** Every .yml/.yaml under `.github`, relative to the repo and sorted, so problems come in file order. */
+function githubYaml(repo: string): string[] {
+  const root = join(repo, '.github');
+  if (!existsSync(root)) return [];
+  return (
+    readdirSync(root, { recursive: true })
+      .map(String)
+      .filter((rel) => /\.ya?ml$/.test(rel))
+      // Stryker disable next-line StringLiteral: equivalent on POSIX, where no path holds a backslash
+      .map((rel) => `.github/${rel.replaceAll('\\', '/')}`)
+      .sort()
+  );
+}
+
+/** A step's or a job's `uses: <action>@<ref>`, quoted or not. A local action has no `@<ref>`. */
+const USES = /^\s*(?:-\s+)?uses:\s*['"]?([^\s'"#@]+)@([^\s'"#]+)/;
+
+/**
+ * Each `uses:` under `.github` that names a tag or a branch. A tag can be moved to other code, so a
+ * run executes whatever it names that day; a commit SHA cannot move. Docker images and the hookset
+ * remote itself (which callers pin by `hookset@<version>` tag) are exempt.
+ */
+function checkActions(repo: string, stations: Stations, { error }: Reporter): void {
+  const own = `${new URL(stations.remote).pathname.slice(1)}/`;
+  for (const file of githubYaml(repo)) {
+    readText(join(repo, file))
+      .split(/\r?\n/)
+      .forEach((line, i) => {
+        const uses = USES.exec(line);
+        if (uses === null) return;
+        const action = String(uses[1]);
+        const ref = String(uses[2]);
+        if (action.startsWith('docker://') || `${action}/`.startsWith(own) || /^[0-9a-f]{40}$/.test(ref)) return;
+        const source = action.split('/').slice(0, 2).join('/');
+        error(
+          'unpinned-action',
+          `${file}:${String(i + 1)} runs ${action}@${ref}, a ref that can move to other code`,
+          `pin the commit the ref names today: \`uses: ${action}@<40-char sha> # ${ref}\` (\`git ls-remote https://github.com/${source} ${ref}\`)`,
+        );
+      });
+  }
+}
+
 /** Everything `hookset check` reports for the repo at `repo`, against the presets in `pkg`. */
 export function checkRepo(repo: string, pkg: string): CheckResult {
   const stations = loadStations(pkg);
@@ -324,6 +367,7 @@ export function checkRepo(repo: string, pkg: string): CheckResult {
   const warn: Report = (id, message, fix) => void problems.push({ id, severity: 'warning', message, fix });
   const pinned = checkLefthook(repo, stations, expected, { error, warn });
   checkScripts(repo, stations, { error, warn });
+  checkActions(repo, stations, { error, warn });
   const claudeDir = join(repo, '.claude');
   if (existsSync(join(claudeDir, 'hookset.json'))) problems.push(...checkClaude(repo, pkg, stations));
   else if (existsSync(claudeDir)) warn('claude-not-adopted', 'the repo has a .claude/ directory without the hookset Claude pack', 'run `hookset init --claude`');
