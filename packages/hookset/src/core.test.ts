@@ -584,7 +584,6 @@ describe('initRepo', () => {
         '.claude/hookset.json',
         '.claude/skills/verify/SKILL.md',
         '.claude/settings.json',
-        '.gitignore',
       ],
     });
     expect(read(dir, '.claude/skills/verify/SKILL.md')).toBe(readFileSync(join(PKG, 'claude/skills/verify/SKILL.md'), 'utf8'));
@@ -632,7 +631,6 @@ describe('initRepo', () => {
       '.claude/hooks/worktree-sweep.mjs',
       '.claude/skills/verify/SKILL.md',
       '.claude/settings.json',
-      '.gitignore',
     ]);
     expect(read(dir, '.claude/hookset.json')).toBe('{"frozen":["a/**"]}');
     const merged = JSON.parse(read(dir, '.claude/settings.json')) as { permissions: unknown; hooks: Record<string, { matcher?: string; hooks: { command: string }[] }[]> };

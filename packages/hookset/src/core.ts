@@ -499,8 +499,8 @@ export function initRepo(repo: string, pkg: string, options: { force?: boolean; 
     // A skill is the repo's to fill in: written once from the template, never overwritten.
     for (const skill of stations.claude.skills) if (!existsSync(join(repo, skill.path))) write(skill.path, readText(join(pkg, skill.template)));
     write('.claude/settings.json', mergeSettings(repo, stations));
-    if (stations.claude.mcp.length > 0 || existsSync(join(repo, '.mcp.json'))) write('.mcp.json', mergeMcp(repo, stations));
-    write('.gitignore', mergeIgnore(repo, stations));
+    if (existsSync(join(repo, '.mcp.json'))) write('.mcp.json', mergeMcp(repo));
+    if (existsSync(join(repo, '.gitignore'))) write('.gitignore', mergeIgnore(repo, stations));
     const vendored = join(repo, '.claude', 'hooks', RETIRED.file);
     // Only a copy hookset vendored: its header names the canonical copy.
     if (existsSync(vendored) && readText(vendored).includes(RETIRED.vendoredMarker)) {
@@ -558,12 +558,12 @@ const RETIRED = {
 /** The Anthropic plugin that gives Claude the language server's definitions, references and diagnostics. */
 const LSP_PLUGIN = 'typescript-lsp@claude-plugins-official';
 
-/** .mcp.json with every pack server at its pinned entry; servers the repo added stay as they are. */
-function mergeMcp(repo: string, stations: Stations): string {
+/** .mcp.json without the retired pack server (only when it is still the old pin); servers the repo added stay as they are. */
+function mergeMcp(repo: string): string {
   const mcp = readJson<McpJson>(join(repo, '.mcp.json'), {});
   const kept = { ...mcp.mcpServers };
   if (JSON.stringify(kept[RETIRED.server]) === JSON.stringify(RETIRED.pin)) delete kept[RETIRED.server];
-  mcp.mcpServers = { ...kept, ...Object.fromEntries(stations.claude.mcp.map((m) => [m.id, m.server])) };
+  mcp.mcpServers = kept;
   return prettyJson(mcp);
 }
 
@@ -613,7 +613,6 @@ export function prettyJson(value: unknown): string {
   return `${out.join('\n')}\n`;
 }
 
-const union = (a: string[] | undefined, b: string[]): string[] => [...new Set([...(a ?? []), ...b])];
 
 function mergeSettings(repo: string, stations: Stations): string {
   const file = join(repo, '.claude', 'settings.json');
@@ -624,7 +623,7 @@ function mergeSettings(repo: string, stations: Stations): string {
   for (const [event, groups] of events) {
     const left = groups
       .map((g) => ({ ...g, hooks: g.hooks.filter((c) => !c.command.includes(RETIRED.hookPath)) }))
-      .filter((g, i) => g.hooks.length > 0 || (groups[i] as HookGroup).hooks.length === 0);
+      .filter((g) => g.hooks.length > 0);
     if (left.length > 0) events.set(event, left);
     else events.delete(event);
   }
@@ -645,10 +644,11 @@ function mergeSettings(repo: string, stations: Stations): string {
     else groups.push({ matcher: h.matcher, hooks: [entry] });
   }
   settings.hooks = Object.fromEntries(events);
-  const servers = union(settings.enabledMcpjsonServers, stations.claude.mcp.map((m) => m.id)).filter((id) => id !== RETIRED.server);
-  if (servers.length > 0 || settings.enabledMcpjsonServers !== undefined) settings.enabledMcpjsonServers = servers;
-  const allow = union(settings.permissions?.allow, stations.claude.mcp.flatMap((m) => m.allow)).filter((a) => a !== RETIRED.allow);
-  if (allow.length > 0 || settings.permissions !== undefined) settings.permissions = { ...settings.permissions, allow };
+  // The pack ships no MCP server now; only the retired one is taken back out.
+  const servers = settings.enabledMcpjsonServers?.filter((id) => id !== RETIRED.server);
+  if (servers) settings.enabledMcpjsonServers = servers;
+  const allow = settings.permissions?.allow?.filter((a) => a !== RETIRED.allow);
+  if (allow) settings.permissions = { ...settings.permissions, allow };
   // An explicit false is the repo's choice and stays.
   const plugins = (settings.enabledPlugins ?? {}) as Record<string, boolean>;
   settings.enabledPlugins = { ...plugins, [LSP_PLUGIN]: plugins[LSP_PLUGIN] ?? true };
