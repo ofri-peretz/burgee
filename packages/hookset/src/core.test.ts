@@ -57,7 +57,7 @@ const ALL_SCRIPTS = JSON.stringify({
 const at = (hook: string, run: string): string | undefined => duplicateOf({ hook, command: 'x', run }, STATIONS.stations)?.id;
 const unwired = (file: string, event: string, matcher: string): Problem => ({ id: 'claude-unwired', severity: 'error', message: `.claude/settings.json does not run ${file} on ${event} (${matcher})`, fix: 'run `hookset init --claude`' });
 const cmd = (file: string): { type: string; command: string } => ({ type: 'command', command: `node .claude/hooks/${file}` });
-const TIMEOUT: Record<string, number> = { 'guard-bash.mjs': 10, 'stop-after-3.mjs': 10, 'verify-before-stop.mjs': 30, 'worktree-sweep.mjs': 30 };
+const TIMEOUT: Record<string, number> = { 'guard-bash.mjs': 10, 'stop-after-3.mjs': 10, 'verify-before-stop.mjs': 30, 'worktree-sweep.mjs': 30, 'format-on-edit.mjs': 10 };
 const command = (file: string): { type: string; command: string; timeout?: number }[] => [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${file}"`, timeout: TIMEOUT[file] ?? 30 }];
 
 /** A verify skill a repo has filled in: the template's required lines, no placeholder left. */
@@ -121,6 +121,8 @@ describe('the package', () => {
       { event: 'PostToolUseFailure', matcher: 'Bash', file: 'verify-before-stop.mjs', timeout: 30 },
       { event: 'PostToolUse', matcher: 'Edit|Write|MultiEdit|NotebookEdit', file: 'verify-before-stop.mjs', timeout: 30 },
       { event: 'PostToolUseFailure', matcher: 'Edit|Write|MultiEdit|NotebookEdit', file: 'verify-before-stop.mjs', timeout: 30 },
+      { event: 'PostToolUse', matcher: 'Edit|Write|MultiEdit', file: 'format-on-edit.mjs', timeout: 10 },
+      { event: 'PostToolUseFailure', matcher: 'Edit|Write|MultiEdit', file: 'format-on-edit.mjs', timeout: 10 },
       { event: 'Stop', matcher: '', file: 'verify-before-stop.mjs', timeout: 30 },
       { event: 'SessionStart', matcher: '', file: 'worktree-sweep.mjs', timeout: 30 },
     ]);
@@ -370,6 +372,7 @@ describe('checkRepo', () => {
         { id: 'claude-missing', severity: 'error', message: '.claude/hooks/stop-after-3.mjs is missing', fix: 'run `hookset init --claude`' },
         { id: 'claude-missing', severity: 'error', message: '.claude/hooks/verify-before-stop.mjs is missing', fix: 'run `hookset init --claude`' },
         { id: 'claude-missing', severity: 'error', message: '.claude/hooks/worktree-sweep.mjs is missing', fix: 'run `hookset init --claude`' },
+        { id: 'claude-missing', severity: 'error', message: '.claude/hooks/format-on-edit.mjs is missing', fix: 'run `hookset init --claude`' },
         unwired('guard-bash.mjs', 'PreToolUse', 'Bash'),
         unwired('guard-bash.mjs', 'PreToolUse', 'Edit|Write|MultiEdit|NotebookEdit'),
         unwired('stop-after-3.mjs', 'PostToolUse', 'Bash'),
@@ -379,6 +382,8 @@ describe('checkRepo', () => {
         unwired('verify-before-stop.mjs', 'PostToolUseFailure', 'Bash'),
         unwired('verify-before-stop.mjs', 'PostToolUse', 'Edit|Write|MultiEdit|NotebookEdit'),
         unwired('verify-before-stop.mjs', 'PostToolUseFailure', 'Edit|Write|MultiEdit|NotebookEdit'),
+        unwired('format-on-edit.mjs', 'PostToolUse', 'Edit|Write|MultiEdit'),
+        unwired('format-on-edit.mjs', 'PostToolUseFailure', 'Edit|Write|MultiEdit'),
         unwired('verify-before-stop.mjs', 'Stop', ''),
         unwired('worktree-sweep.mjs', 'SessionStart', ''),
         {
@@ -425,11 +430,13 @@ describe('checkRepo', () => {
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUseFailure (Bash)',
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUse (Edit|Write|MultiEdit|NotebookEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUseFailure (Edit|Write|MultiEdit|NotebookEdit)',
+      '.claude/settings.json does not run format-on-edit.mjs on PostToolUse (Edit|Write|MultiEdit)',
+      '.claude/settings.json does not run format-on-edit.mjs on PostToolUseFailure (Edit|Write|MultiEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on Stop ()',
       '.claude/settings.json does not run worktree-sweep.mjs on SessionStart ()',
     ]);
     writeFileSync(join(dir, '.claude/settings.json'), '{}');
-    expect(checkRepo(dir, PKG).problems).toHaveLength(11);
+    expect(checkRepo(dir, PKG).problems).toHaveLength(13);
   });
 
   it('checks a pack MCP server: pinned in .mcp.json, its index gitignored, enabled in settings', () => {
@@ -600,6 +607,7 @@ describe('initRepo', () => {
         '.claude/hooks/stop-after-3.mjs',
         '.claude/hooks/verify-before-stop.mjs',
         '.claude/hooks/worktree-sweep.mjs',
+        '.claude/hooks/format-on-edit.mjs',
         '.claude/hookset.json',
         '.claude/skills/verify/SKILL.md',
         '.claude/settings.json',
@@ -620,10 +628,12 @@ describe('initRepo', () => {
             PostToolUse: [
               { matcher: 'Bash', hooks: [...command('stop-after-3.mjs'), ...command('verify-before-stop.mjs')] },
               { matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: command('verify-before-stop.mjs') },
+              { matcher: 'Edit|Write|MultiEdit', hooks: command('format-on-edit.mjs') },
             ],
             PostToolUseFailure: [
               { matcher: 'Bash', hooks: [...command('stop-after-3.mjs'), ...command('verify-before-stop.mjs')] },
               { matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: command('verify-before-stop.mjs') },
+              { matcher: 'Edit|Write|MultiEdit', hooks: command('format-on-edit.mjs') },
             ],
             Stop: [{ matcher: '', hooks: command('verify-before-stop.mjs') }],
             SessionStart: [{ matcher: '', hooks: command('worktree-sweep.mjs') }],
@@ -648,6 +658,7 @@ describe('initRepo', () => {
       '.claude/hooks/stop-after-3.mjs',
       '.claude/hooks/verify-before-stop.mjs',
       '.claude/hooks/worktree-sweep.mjs',
+      '.claude/hooks/format-on-edit.mjs',
       '.claude/skills/verify/SKILL.md',
       '.claude/settings.json',
     ]);
@@ -663,6 +674,7 @@ describe('initRepo', () => {
       ['Bash', ['node other.mjs', 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-after-3.mjs"', 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs"']],
       [undefined, ['node any.mjs']],
       ['Edit|Write|MultiEdit|NotebookEdit', ['node "$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs"']],
+      ['Edit|Write|MultiEdit', ['node "$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.mjs"']],
     ]);
     expect(initRepo(dir, PKG, { claude: true })).toEqual({ changed: false, written: [] });
   });
@@ -675,6 +687,7 @@ describe('initRepo', () => {
       [undefined, ['node log.mjs']],
       ['Bash', ['node "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-after-3.mjs"', 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs"']],
       ['Edit|Write|MultiEdit|NotebookEdit', ['node "$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs"']],
+      ['Edit|Write|MultiEdit', ['node "$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.mjs"']],
     ]);
   });
 });
@@ -753,6 +766,8 @@ describe('the checks, at their edges', () => {
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUseFailure (Bash)',
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUse (Edit|Write|MultiEdit|NotebookEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUseFailure (Edit|Write|MultiEdit|NotebookEdit)',
+      '.claude/settings.json does not run format-on-edit.mjs on PostToolUse (Edit|Write|MultiEdit)',
+      '.claude/settings.json does not run format-on-edit.mjs on PostToolUseFailure (Edit|Write|MultiEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on Stop ()',
       '.claude/settings.json does not run worktree-sweep.mjs on SessionStart ()',
     ]);

@@ -38,6 +38,10 @@ private until it has run in every Interlace repo. Intent: [`.sdlc/intents/hookse
     uncommitted code; ending a turn while uncommitted code differs from it sends the turn back once
     to run the tests or the verify skill. Docs and the globs under `verifyIgnore` in
     `.claude/hookset.json` do not count; the second stop of a turn always ends it.
+  - `format-on-edit.mjs` (PostToolUse on Edit|Write|MultiEdit): runs the repo's own
+    `node_modules/.bin/prettier --write` on the file just edited, only in a repo that formats with
+    prettier (a prettier config, `.prettierignore`, a `prettier` key or a `prettier --check` script).
+    Never blocks, prints nothing. `HOOKSET_FORMAT=0` turns it off.
   - `worktree-sweep.mjs` (SessionStart): at most once a day per clone, starts the repo's own
     `hookset worktrees --prune` in the background, which removes only worktrees that hold no work.
     `HOOKSET_WORKTREES=0` turns it off, `HOOKSET_WORKTREES_OLDER_THAN=<days>` sets the age, and

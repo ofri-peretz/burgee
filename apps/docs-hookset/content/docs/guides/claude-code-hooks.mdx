@@ -1,17 +1,17 @@
 ---
 title: Claude Code hooks
-description: "`hookset init --claude` vendors four Claude Code hooks and a verify skill template into .claude/hooks/, wires them in .claude/settings.json and enables the typescript-lsp plugin: guard-bash denies skipped git hooks, a moved core.hooksPath, CI polling loops and a short-timeout commit or push, and asks before a publish; stop-after-3 ends the turn after the third failed test run in a row; verify-before-stop sends a turn back once when it ends on untested code."
+description: "`hookset init --claude` vendors five Claude Code hooks and a verify skill template into .claude/hooks/, wires them in .claude/settings.json and enables the typescript-lsp plugin: guard-bash denies skipped git hooks, a moved core.hooksPath, CI polling loops and a short-timeout commit or push, and asks before a publish; stop-after-3 ends the turn after the third failed test run in a row; verify-before-stop sends a turn back once when it ends on untested code; format-on-edit runs the repo's prettier on each file an edit writes."
 ---
 
 A rule an agent can break with one command is a check, not a sentence. The git hooks stop a
 bad commit; the Claude Code hooks stop an agent from getting around them. `hookset init
---claude` puts four of them and a verify skill to fill in into a repository, and enables the language-server plugin:
+--claude` puts five of them and a verify skill to fill in into a repository, and enables the language-server plugin:
 
 ```text title="npx hookset init --claude"
-wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs, .claude/hooks/verify-before-stop.mjs, .claude/hooks/worktree-sweep.mjs, .claude/settings.json
+wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs, .claude/hooks/verify-before-stop.mjs, .claude/hooks/worktree-sweep.mjs, .claude/hooks/format-on-edit.mjs, .claude/settings.json
 ```
 
-- **`.claude/hooks/guard-bash.mjs`**, **`stop-after-3.mjs`**, **`verify-before-stop.mjs`** and **`worktree-sweep.mjs`** are copied
+- **`.claude/hooks/guard-bash.mjs`**, **`stop-after-3.mjs`**, **`verify-before-stop.mjs`**, **`worktree-sweep.mjs`** and **`format-on-edit.mjs`** are copied
   byte for byte from the package. `hookset check` fails when one differs (`claude-drift`): change
   the canonical copy in burgee, never the vendored one.
 - **`.claude/hookset.json`** is the repository's own list of what to ask about and what not to
@@ -20,7 +20,7 @@ wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs
 - **`.claude/skills/verify/SKILL.md`** is written once from a template and is the repository's
   to fill in. This repository had already filled its in ([below](#the-verify-skill)), so `init`
   left it alone too.
-- **`.claude/settings.json`** gains eight hook entries, enables the `typescript-lsp@claude-plugins-official` plugin (an explicit `false` stays). Any settings already there are kept, and
+- **`.claude/settings.json`** gains nine hook entries, enables the `typescript-lsp@claude-plugins-official` plugin (an explicit `false` stays). Any settings already there are kept, and
   an entry that is already wired is not added twice.
 - A repository `init`ed by an earlier version loses the retired CodeGraph wiring it carried: the
   `codegraph.mjs` SessionStart hook and file, the `codegraph` entry in `enabledMcpjsonServers`, its
@@ -41,7 +41,8 @@ wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs
       { "matcher": "Bash", "hooks": [
         { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-after-3.mjs\"" },
         { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs\"" }
-      ] }
+      ] },
+      { "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.mjs\"" }] }
     ],
     "PostToolUseFailure": [
       { "matcher": "Bash", "hooks": [
@@ -223,3 +224,22 @@ with `git worktree remove` and never `--force`; `git worktree lock` keeps one. I
 in a `.log` file beside the day stamp under the system temporary directory.
 
 `HOOKSET_WORKTREES=0` turns it off; `HOOKSET_WORKTREES_OLDER_THAN=<days>` changes the age.
+
+## format-on-edit
+
+Formatting drift that an agent makes fails later, at the commit or in CI, where the fix costs a
+second round. Anthropic's own first example of a hook formats a file right after Claude edits it;
+`format-on-edit.mjs` is that hook. On `PostToolUse` for Edit, Write and MultiEdit it runs the
+repository's own `node_modules/.bin/prettier --write --ignore-unknown` on the one file the tool
+wrote. It never downloads prettier, never blocks and prints nothing, so a syntax error stays for
+the next check to report.
+
+It runs only in a repository that formats with prettier: one with a prettier config file, a
+`.prettierignore`, a `prettier` key in `package.json`, or a script that runs `prettier --check`.
+A repository that only has prettier installed is left alone, and so is a file outside the project.
+
+`HOOKSET_FORMAT=0` turns it off.
+
+```text title="node .claude/hooks/format-on-edit.mjs --self-test"
+ok: 16 cases
+```

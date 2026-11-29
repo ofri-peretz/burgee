@@ -18,7 +18,7 @@
     { "id": "triggerlist", "hook": "pre-push", "mode": "observe", "command": "hookset-triggerlist", "script": "hook:triggerlist", "detail": "protected paths changed only with their trigger" }
   ],
   "claude": {
-    "files": ["guard-bash.mjs", "stop-after-3.mjs", "verify-before-stop.mjs", "worktree-sweep.mjs"],
+    "files": ["guard-bash.mjs", "stop-after-3.mjs", "verify-before-stop.mjs", "worktree-sweep.mjs", "format-on-edit.mjs"],
     "hooks": [
       { "event": "PreToolUse", "matcher": "Bash", "file": "guard-bash.mjs", "timeout": 10 },
       { "event": "PreToolUse", "matcher": "Edit|Write|MultiEdit|NotebookEdit", "file": "guard-bash.mjs", "timeout": 10 },
@@ -26,6 +26,7 @@
       { "event": "PreToolUse", "matcher": "Bash", "file": "verify-before-stop.mjs", "timeout": 30 },
       { "event": "PostToolUse", "matcher": "Bash", "file": "verify-before-stop.mjs", "timeout": 30 },
       { "event": "PostToolUse", "matcher": "Edit|Write|MultiEdit|NotebookEdit", "file": "verify-before-stop.mjs", "timeout": 30 },
+      { "event": "PostToolUse", "matcher": "Edit|Write|MultiEdit", "file": "format-on-edit.mjs", "timeout": 10 },
       { "event": "Stop", "matcher": "", "file": "verify-before-stop.mjs", "timeout": 30 },
       { "event": "SessionStart", "matcher": "", "file": "worktree-sweep.mjs", "timeout": 30 }
     ],
