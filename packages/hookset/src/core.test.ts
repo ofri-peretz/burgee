@@ -815,3 +815,89 @@ describe('parallel beside a piped preset', () => {
     expect(piped.sort()).toEqual([...PIPED_HOOKS].sort());
   });
 });
+
+/** A repo with every station declared, plus `files`, so the only problems are the files'. */
+const clean = (files: Record<string, string>): string => repo({ 'package.json': ALL_SCRIPTS, 'lefthook.yml': lefthookTemplate(STATIONS, REF), ...files });
+
+describe('checkRepo: actions pinned to a commit', () => {
+  const SHA = 'de0fac2e4500dabe0009e67214ff5f5447ce83dd';
+
+  it('fails each uses: that names a tag or a branch, by file and line, with the command that finds the commit', () => {
+    const dir = clean({
+      '.github/workflows/ci.yml': [
+        'jobs:',
+        '  call:',
+        '    uses: other/repo/.github/workflows/x.yml@v1',
+        '  a:',
+        '    steps:',
+        '      -   uses:   actions/checkout@v4',
+        '      - uses: "github/codeql-action/init@main" # scan',
+        `      - uses: a/longer@${SHA}0`,
+        `      - uses: a/shorter@0${SHA}`,
+        '',
+      ].join('\n'),
+      '.github/actions/setup/action.yml': `runs:\n  using: composite\n  steps:\n    - uses: actions/setup-node@${SHA.slice(0, 7)}\n`,
+    });
+    const result = checkRepo(dir, PKG);
+    expect(result.ok).toBe(false);
+    expect(result.problems).toEqual([
+      {
+        id: 'unpinned-action',
+        severity: 'error',
+        message: '.github/actions/setup/action.yml:4 runs actions/setup-node@de0fac2, a ref that can move to other code',
+        fix: 'pin the commit the ref names today: `uses: actions/setup-node@<40-char sha> # de0fac2` (`git ls-remote https://github.com/actions/setup-node de0fac2`)',
+      },
+      {
+        id: 'unpinned-action',
+        severity: 'error',
+        message: '.github/workflows/ci.yml:3 runs other/repo/.github/workflows/x.yml@v1, a ref that can move to other code',
+        fix: 'pin the commit the ref names today: `uses: other/repo/.github/workflows/x.yml@<40-char sha> # v1` (`git ls-remote https://github.com/other/repo v1`)',
+      },
+      {
+        id: 'unpinned-action',
+        severity: 'error',
+        message: '.github/workflows/ci.yml:6 runs actions/checkout@v4, a ref that can move to other code',
+        fix: 'pin the commit the ref names today: `uses: actions/checkout@<40-char sha> # v4` (`git ls-remote https://github.com/actions/checkout v4`)',
+      },
+      {
+        id: 'unpinned-action',
+        severity: 'error',
+        message: '.github/workflows/ci.yml:7 runs github/codeql-action/init@main, a ref that can move to other code',
+        fix: 'pin the commit the ref names today: `uses: github/codeql-action/init@<40-char sha> # main` (`git ls-remote https://github.com/github/codeql-action main`)',
+      },
+      expect.objectContaining({ message: `.github/workflows/ci.yml:8 runs a/longer@${SHA}0, a ref that can move to other code` }),
+      expect.objectContaining({ message: `.github/workflows/ci.yml:9 runs a/shorter@0${SHA}, a ref that can move to other code` }),
+    ]);
+  });
+
+  it('passes a commit SHA, a local action, a docker image and the hookset remote at its tag', () => {
+    const dir = clean({
+      '.github/workflows/ci.yml': [
+        'jobs:',
+        '  hookset:',
+        `    uses: ofri-peretz/burgee/.github/workflows/hookset-check.yml@${REF}`,
+        '  a:',
+        '    steps:',
+        `      - uses: actions/checkout@${SHA} # v6`,
+        `      - uses: 'actions/setup-node@${SHA}'`,
+        '      - uses: ./.github/actions/setup',
+        '      - uses: docker://alpine:3.20',
+        `      - uses: docker://alpine@sha256:${SHA}`,
+        '      - uses: owner/no-ref',
+        '  own:',
+        '    uses: ofri-peretz/burgee@main',
+        '      - run: echo "uses: not/a-step@v1"',
+        '      # - uses: commented/out@v1',
+        '',
+      ].join('\n'),
+      '.github/dependabot.yml': 'version: 2\n',
+      '.github/workflows/old.yml.disabled': 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n',
+      '.github/workflows/notes.yamlx': '      - uses: actions/checkout@v4\n',
+    });
+    expect(checkRepo(dir, PKG)).toEqual({ ok: true, pinned: REF, expected: REF, problems: [] });
+  });
+
+  it('has nothing to read in a repo without .github', () => {
+    expect(checkRepo(clean({}), PKG).problems).toEqual([]);
+  });
+});
