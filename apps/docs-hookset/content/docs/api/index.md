@@ -413,7 +413,7 @@ interface Needed {
 ```ts
 interface Problem {
     id: string;
-    severity: 'error' | 'warning';
+    severity: "error" | "warning";
     message: string;
     fix: string;
 }
@@ -476,11 +476,11 @@ interface Stations {
 ### Hook
 
 ```ts
-type Hook = 'commit-msg' | 'pre-commit' | 'pre-push';
+type Hook = "commit-msg" | "pre-commit" | "pre-push";
 ```
 
 ### Mode
 
 ```ts
-type Mode = 'enforce' | 'optional' | 'observe';
+type Mode = "enforce" | "optional" | "observe";
 ```
