@@ -184,7 +184,8 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add evals/history/
-          git commit -m "$TITLE"
+          # The PR is opened with RELEASE_BOT_PAT, so quality.yml's receipts gate reads this commit.
+          git commit -m "$TITLE" -m "Verified-by: none (data a workflow recorded: run $GITHUB_RUN_ID)"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
           gh pr create --base main --head "$BRANCH" --label skip-changeset --title "$TITLE" --body "$BODY"
           if [ "$SOURCE" = "github-token" ]; then

@@ -263,7 +263,8 @@ jobs:
             OPEN=0
           fi
           git add benchmarks/results/
-          git commit -m "$TITLE"
+          # The PR is opened with RELEASE_BOT_PAT, so quality.yml's receipts gate reads this commit.
+          git commit -m "$TITLE" -m "Verified-by: none (data a workflow recorded: run $GITHUB_RUN_ID)"
           if [ "$OPEN" = 1 ]; then
             git push "$REMOTE" "HEAD:refs/heads/$BRANCH"
           else
@@ -560,7 +561,8 @@ jobs:
           fi
           cp "$KEEP" "$FILE"
           git add "$FILE"
-          git commit -m "$TITLE"
+          # The PR is opened with RELEASE_BOT_PAT, so quality.yml's receipts gate reads this commit.
+          git commit -m "$TITLE" -m "Verified-by: none (data a workflow recorded: run $GITHUB_RUN_ID)"
           if [ "$OPEN" = 1 ]; then
             git push "$REMOTE" "HEAD:refs/heads/$BRANCH"
           else
