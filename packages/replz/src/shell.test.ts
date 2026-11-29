@@ -5,7 +5,7 @@ import { ambientRuntime, run } from 'bellpull';
 import { describe, expect, it } from 'vitest';
 
 import { scratchDirs } from './__fixtures__/scratch-dir.js';
-import { ghOf, logOf, sh, worktreesIn } from './shell.js';
+import { GIT_TIMEOUT, ghOf, logOf, sh, worktreesIn } from './shell.js';
 
 // From a worktree's pre-push, an inherited GIT_DIR would point `git init` at the real repository.
 const withoutGit = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
@@ -64,6 +64,23 @@ describe('worktreesIn and logOf', () => {
     await git(repo, 'init', '-q', '--template=', '-b', 'main');
     await expect(worktreesIn(repo).add('nope')).rejects.toThrow(/^git worktree add --detach .+ nope failed: fatal: [^\n]+[^\s]\. fix: fetch the commit the case names$/);
     await expect(logOf(repo, ['log', 'nope'])).rejects.toThrow(/^git log nope failed: fatal: [\s\S]+[^\s]\. fix: run it inside a clone with history \(not a shallow one\)$/);
+  });
+});
+
+describe('the git deadline', () => {
+  // Removing a case's worktree deletes its whole install: on a CI runner that took longer than
+  // bellpull's 30 s default, the kill left stderr empty, and the error blamed a missing commit.
+  it('gives git ten minutes, not the 30 s default', () => {
+    expect(GIT_TIMEOUT).toBe(600_000);
+  });
+
+  it('says git ran out of time, not that a commit is missing, when the deadline fires', async () => {
+    const repo = scratch('replay-repo-');
+    await git(repo, 'init', '-q', '--template=', '-b', 'main');
+    await git(repo, 'commit', '-q', '--allow-empty', '-m', 'first');
+    await expect(worktreesIn(repo, 1).add('HEAD')).rejects.toThrow(
+      /^git worktree add --detach .+ HEAD timed out after 0\.001 s\. fix: a big tree can take minutes to check out or remove; run it by hand to see where it stops$/,
+    );
   });
 });
 
