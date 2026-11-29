@@ -1,5 +1,7 @@
 # codegraph: does a code graph cut Claude's grep calls?
 
+> **Verdict (2026-11):** CodeGraph cost +21% over plain grep and has no Anthropic endorsement, so hookset no longer installs it; see https://github.com/ofri-peretz/interlace/pull/318.
+
 The `codegraph` MCP server and `claude/codegraph.mjs` are in the pack because of this measurement.
 Each task in `tasks.txt` ran as a headless Claude Code session on the same burgee checkout, in two
 arms: **A** with no MCP server, **B** with the server `stations.json` pins. `run.sh` runs one

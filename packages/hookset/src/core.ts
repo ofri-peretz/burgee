@@ -6,7 +6,7 @@
  * reusable `hookset-check` workflow checks a caller repo out beside burgee at the pinned tag and
  * imports `src/core.ts` with no install and no build. `cli.ts` is the burgee program over it.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -499,8 +499,14 @@ export function initRepo(repo: string, pkg: string, options: { force?: boolean; 
     // A skill is the repo's to fill in: written once from the template, never overwritten.
     for (const skill of stations.claude.skills) if (!existsSync(join(repo, skill.path))) write(skill.path, readText(join(pkg, skill.template)));
     write('.claude/settings.json', mergeSettings(repo, stations));
-    write('.mcp.json', mergeMcp(repo, stations));
+    if (stations.claude.mcp.length > 0 || existsSync(join(repo, '.mcp.json'))) write('.mcp.json', mergeMcp(repo, stations));
     write('.gitignore', mergeIgnore(repo, stations));
+    const vendored = join(repo, '.claude', 'hooks', RETIRED.file);
+    // Only a copy hookset vendored: its header names the canonical copy.
+    if (existsSync(vendored) && readText(vendored).includes(RETIRED.vendoredMarker)) {
+      rmSync(vendored);
+      written.push(`.claude/hooks/${RETIRED.file}`);
+    }
   }
   return { changed: written.length > 0, written };
 }
@@ -532,12 +538,32 @@ function repin(yaml: string, ref: string, remote: string): string {
 }
 
 type HookGroup = { matcher?: string; hooks: { type: string; command: string; timeout?: number }[] };
-type Settings = { hooks?: Record<string, HookGroup[]>; enabledMcpjsonServers?: string[]; permissions?: { allow?: string[] } & Record<string, unknown> } & Record<string, unknown>;
+type Settings = { hooks?: Record<string, HookGroup[]>; enabledMcpjsonServers?: string[]; enabledPlugins?: Record<string, boolean>; permissions?: { allow?: string[] } & Record<string, unknown> } & Record<string, unknown>;
+
+/**
+ * What hookset 1.x installed and no longer does (CodeGraph cost +21% over plain grep in the
+ * 2026-11 bench, scripts/codegraph-bench). `init` removes these where it recognises them as its own;
+ * a repo's own hooks, servers and permissions are never touched.
+ */
+const RETIRED = {
+  file: 'codegraph.mjs',
+  vendoredMarker: 'Canonical copy: burgee packages/hookset/claude/',
+  hookPath: '.claude/hooks/codegraph.mjs',
+  server: 'codegraph',
+  /** The only `.mcp.json` entry removed: the old pin, byte for byte as JSON. */
+  pin: { type: 'stdio', command: 'npx', args: ['-y', '@colbymchenry/codegraph@1.6.4', 'serve', '--mcp', '--no-telemetry'], env: { CODEGRAPH_TELEMETRY: '0' } },
+  allow: 'mcp__codegraph__codegraph_explore',
+};
+
+/** The Anthropic plugin that gives Claude the language server's definitions, references and diagnostics. */
+const LSP_PLUGIN = 'typescript-lsp@claude-plugins-official';
 
 /** .mcp.json with every pack server at its pinned entry; servers the repo added stay as they are. */
 function mergeMcp(repo: string, stations: Stations): string {
   const mcp = readJson<McpJson>(join(repo, '.mcp.json'), {});
-  mcp.mcpServers = { ...mcp.mcpServers, ...Object.fromEntries(stations.claude.mcp.map((m) => [m.id, m.server])) };
+  const kept = { ...mcp.mcpServers };
+  if (JSON.stringify(kept[RETIRED.server]) === JSON.stringify(RETIRED.pin)) delete kept[RETIRED.server];
+  mcp.mcpServers = { ...kept, ...Object.fromEntries(stations.claude.mcp.map((m) => [m.id, m.server])) };
   return prettyJson(mcp);
 }
 
@@ -595,6 +621,13 @@ function mergeSettings(repo: string, stations: Stations): string {
     ? (JSON.parse(readText(file)) as Settings)
     : { $schema: 'https://json.schemastore.org/claude-code-settings.json' };
   const events = new Map(Object.entries(settings.hooks ?? {}));
+  for (const [event, groups] of events) {
+    const left = groups
+      .map((g) => ({ ...g, hooks: g.hooks.filter((c) => !c.command.includes(RETIRED.hookPath)) }))
+      .filter((g, i) => g.hooks.length > 0 || (groups[i] as HookGroup).hooks.length === 0);
+    if (left.length > 0) events.set(event, left);
+    else events.delete(event);
+  }
   for (const h of expectedClaudeHooks(stations)) {
     const groups = events.get(h.event) ?? [];
     events.set(h.event, groups);
@@ -612,8 +645,13 @@ function mergeSettings(repo: string, stations: Stations): string {
     else groups.push({ matcher: h.matcher, hooks: [entry] });
   }
   settings.hooks = Object.fromEntries(events);
-  settings.enabledMcpjsonServers = union(settings.enabledMcpjsonServers, stations.claude.mcp.map((m) => m.id));
-  settings.permissions = { ...settings.permissions, allow: union(settings.permissions?.allow, stations.claude.mcp.flatMap((m) => m.allow)) };
+  const servers = union(settings.enabledMcpjsonServers, stations.claude.mcp.map((m) => m.id)).filter((id) => id !== RETIRED.server);
+  if (servers.length > 0 || settings.enabledMcpjsonServers !== undefined) settings.enabledMcpjsonServers = servers;
+  const allow = union(settings.permissions?.allow, stations.claude.mcp.flatMap((m) => m.allow)).filter((a) => a !== RETIRED.allow);
+  if (allow.length > 0 || settings.permissions !== undefined) settings.permissions = { ...settings.permissions, allow };
+  // An explicit false is the repo's choice and stays.
+  const plugins = (settings.enabledPlugins ?? {}) as Record<string, boolean>;
+  settings.enabledPlugins = { ...plugins, [LSP_PLUGIN]: plugins[LSP_PLUGIN] ?? true };
   return prettyJson(settings);
 }
 

@@ -270,12 +270,11 @@ describe('contextText', () => {
 });
 
 describe('measureContext: MCP servers', () => {
-  it("counts a pack server at the size stations.json records, and names any other server as unmeasured", () => {
+  it("names every server as unmeasured while the pack records no server size", () => {
     const root = repo({ '.mcp.json': JSON.stringify({ mcpServers: { codegraph: {}, figma: {} } }) });
     const measured = measureContext(root);
-    expect(measured.entries).toEqual([{ file: '.mcp.json#codegraph', chars: 8652, userOnly: false }]);
-    expect(measured.tokens).toBe(2163);
-    expect(measured.unmeasured).toEqual(['figma']);
+    expect(measured.entries).toEqual([]);
+    expect(measured.unmeasured).toEqual(['codegraph', 'figma']);
     expect(measureContext(repo({ '.mcp.json': '{}' })).unmeasured).toEqual([]);
   });
 });
