@@ -449,6 +449,13 @@ describe('checkRepo', () => {
     expect(checkMcp(repo({}), mcp).map((p) => p.id)).toEqual(['x-mcp-missing', 'x-not-ignored', 'x-mcp-disabled']);
   });
 
+  it('runs the MCP checks for every server a pack lists, though this pack lists none', () => {
+    const stations = { ...STATIONS, claude: { files: [], hooks: [], skills: [], mcp: [{ id: 'x', detail: '', server: {}, contextChars: 1, contextSource: 't', ignore: '.x/', allow: [] }] } };
+    const pkg = repo({ 'stations.json': JSON.stringify(stations), 'package.json': read(PKG, 'package.json') });
+    const ids = checkRepo(repo({ '.claude/hookset.json': '{}' }), pkg).problems.map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(['x-mcp-missing', 'x-not-ignored', 'x-mcp-disabled']));
+  });
+
   it('wires no MCP server and no codegraph file into a fresh repo', () => {
     const dir = repo({ 'package.json': ALL_SCRIPTS, 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/hookset.json': '{}' });
     initRepo(dir, PKG, { claude: true });
