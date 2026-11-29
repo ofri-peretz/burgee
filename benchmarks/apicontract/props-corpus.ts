@@ -38,6 +38,12 @@ export type Property = (typeof PROPERTIES)[number];
 /** The criterion's count: values drawn per payload and property. */
 export const DEFAULT_RUNS = 1000;
 const DEFAULT_TIMEOUT_MS = 300_000;
+/**
+ * The timing pairs' budget: the GitHub and Stripe specs, three edits each. Measured 2026-11-29 on a
+ * 4-core box at 1,000 runs, all six passed in 307-381 s, so under the 300 s default every one was
+ * killed and counted as not run. Twice the slowest leaves room for a slower runner.
+ */
+export const TIMING_TIMEOUT_MS = 900_000;
 const MAX_BUFFER = 64 * 1024 * 1024;
 const SHORT_SHA = 10;
 const ISO_DATE = 10;
@@ -49,6 +55,9 @@ export interface PropsJob {
   /** A pinned document, or a planted pair (soundness runs only on a pair). */
   readonly kind: 'document' | 'pair';
 }
+
+/** A contract's time budget: the timing pairs get theirs, never less than the flag's. */
+export const budgetFor = (timing: boolean, timeout: number): number => (timing ? Math.max(timeout, TIMING_TIMEOUT_MS) : timeout);
 
 export interface Spawned {
   readonly stdout: string;
@@ -247,13 +256,13 @@ if (isEntry) {
   const documents = await fetchAll(pins);
   const pairs = (num('pairs') ?? 0) > 0 ? await buildPairs({ sample: num('pairs'), seed }) : [];
   const jobs = [
-    ...documents.map((d) => ({ job: { id: d.pin.id, kind: 'document' as const }, args: [d.file] })),
-    ...pairs.map((p) => ({ job: { id: p.id, kind: 'pair' as const }, args: [p.new, '--against', p.old] })),
+    ...documents.map((d) => ({ job: { id: d.pin.id, kind: 'document' as const }, args: [d.file], timing: false })),
+    ...pairs.map((p) => ({ job: { id: p.id, kind: 'pair' as const }, args: [p.new, '--against', p.old], timing: p.timing })),
   ];
   const common = ['--runs', String(runs), '--seed', String(seed)];
   let done = 0;
-  const rows = await pool(jobs, concurrency, async ({ job, args }) => {
-    const row = propsRow(job, await runOne([...args, ...common], timeout));
+  const rows = await pool(jobs, concurrency, async ({ job, args, timing }) => {
+    const row = propsRow(job, await runOne([...args, ...common], budgetFor(timing, timeout)));
     done += 1;
     if (done % PROGRESS_EVERY === 0 || done === jobs.length) process.stderr.write(`props: ${String(done)}/${String(jobs.length)}\n`);
     return row;
