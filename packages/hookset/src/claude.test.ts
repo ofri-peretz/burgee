@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -42,7 +42,7 @@ describe('the pack as consumers lint it', () => {
   // cannot be fixed where it is reported. agents' oxlint (unicorn/prefer-string-starts-ends-with) rejected
   // `/^Merge /.test(…)` in guard-bash 1.4.1: a regex that is only an anchored literal is startsWith/endsWith.
   const ANCHORED_LITERAL = /\/\^[\w :-]+\/[a-z]*\.test\(|\/[\w :-]+\$\/[a-z]*\.test\(/u;
-  it.each(['guard-bash.mjs', 'stop-after-3.mjs', 'verify-before-stop.mjs', 'worktree-sweep.mjs'])(
+  it.each(['guard-bash.mjs', 'stop-after-3.mjs', 'verify-before-stop.mjs', 'worktree-sweep.mjs', 'format-on-edit.mjs'])(
     '%s tests no anchored literal with a regex',
     (file) => {
       const hits = readFileSync(join(CLAUDE, file), 'utf8')
@@ -250,5 +250,42 @@ describe('worktree-sweep', () => {
     const first = readFileSync(stamp, 'utf8');
     expect(hook('worktree-sweep.mjs', { hook_event_name: 'SessionStart' }, env)).toBe('');
     expect(readFileSync(stamp, 'utf8')).toBe(first);
+  });
+});
+
+/** A repo with a stand-in prettier that rewrites the file it is given to `formatted`. */
+const formatRepo = (pkg: unknown): string => {
+  const dir = scratch('hookset-format-');
+  mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true });
+  const bin = join(dir, 'node_modules/.bin/prettier');
+  writeFileSync(bin, `#!${process.execPath}\nrequire("node:fs").writeFileSync(process.argv.at(-1), "formatted\\n");\n`);
+  chmodSync(bin, 0o755);
+  writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+  writeFileSync(join(dir, 'a.ts'), 'const  a=1\n');
+  return dir;
+};
+const edit = (dir: string, env: Record<string, string> = {}, event = 'PostToolUse'): string =>
+  hook('format-on-edit.mjs', { hook_event_name: event, cwd: dir, tool_name: 'Edit', tool_input: { file_path: join(dir, 'a.ts') } }, { CLAUDE_PROJECT_DIR: dir, ...env });
+
+describe('format-on-edit', () => {
+  it('passes its own cases', () => {
+    const r = spawnSync(process.execPath, [join(CLAUDE, 'format-on-edit.mjs'), '--self-test'], { encoding: 'utf8' });
+    expect(r.stdout).toBe('ok: 16 cases\n');
+  });
+
+  it.skipIf(process.platform === 'win32')('formats the edited file in a repo that checks prettier, silently', () => {
+    const dir = formatRepo({ scripts: { 'format:check': 'prettier --check .' } });
+    expect(edit(dir)).toBe('');
+    expect(readFileSync(join(dir, 'a.ts'), 'utf8')).toBe('formatted\n');
+  });
+
+  it.skipIf(process.platform === 'win32')('leaves a repo alone that only has prettier installed, or turned it off, or on a failed edit', () => {
+    const installed = formatRepo({ devDependencies: { prettier: '3' } });
+    edit(installed);
+    expect(readFileSync(join(installed, 'a.ts'), 'utf8')).toBe('const  a=1\n');
+    const off = formatRepo({ prettier: {} });
+    edit(off, { HOOKSET_FORMAT: '0' });
+    edit(off, {}, 'PostToolUseFailure');
+    expect(readFileSync(join(off, 'a.ts'), 'utf8')).toBe('const  a=1\n');
   });
 });

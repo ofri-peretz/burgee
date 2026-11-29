@@ -26,7 +26,7 @@ const initCommand = defineCommand({
   ],
   options: {
     force: { type: 'boolean', description: 'add the presets to a lefthook.yml hookset did not write' },
-    claude: { type: 'boolean', description: 'vendor guard-bash and stop-after-3 into .claude/hooks and wire them' },
+    claude: { type: 'boolean', description: 'vendor the Claude hook pack into .claude/hooks and wire it' },
     cwd: { type: 'string', description: 'the repo to write in (default: the current directory)' },
   },
   run: ({ options }) => {
