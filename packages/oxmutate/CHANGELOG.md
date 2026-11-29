@@ -1,5 +1,11 @@
 # oxmutate
 
+## 2.19.1
+
+### Patch Changes
+
+- [#1924](https://github.com/ofri-peretz/burgee/pull/1924) [`0fca0e4`](https://github.com/ofri-peretz/burgee/commit/0fca0e49e8197b5d4393581b9c1e14933e72c0ed) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - Run from outside the project (`npx oxmutate` from npx's cache) under a DOM test environment such as jsdom, every mutant was a `RuntimeError` with no reason: inlining every dependency also sent oxmutate's own runner through Vite. Its own files are now left to Node, so those runs get real verdicts. A run in which every mutant ended in an error now exits 1 and says nothing was measured, and its score reads `n/a` instead of 100%.
+
 ## 2.19.0
 
 ### Minor Changes
