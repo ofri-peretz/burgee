@@ -11,7 +11,7 @@ import { defineCommand, defineProgram, UsageError } from 'burgee';
 
 import { doneLine, doneReport, type Stamp } from './done.js';
 import { decide, MODES, sessionOf, type Decision, type LogEntry, type Mode } from './gate.js';
-import { checkIntent, criteria, evidenceRows, expectedExit, fillTemplate, indexDrift, missingOutput, SLUG, statusOf, unevidenced, type Finding } from './intents.js';
+import { checkIntent, criteria, evidenceRows, expectedExit, fillTemplate, indexDrift, missingOutput, PROFILES, SLUG, statusOf, unevidenced, type Finding, type IntentProfile } from './intents.js';
 import { checkedLine, digest, prBlock, trailers, verdict, type Check, type Receipt, type Verdict } from './receipt.js';
 import { appendLines, branchOf, gitUser, readLines, runnable, runShell, storeDir } from './store.js';
 
@@ -47,6 +47,10 @@ const dir = {
   type: 'string',
   description: 'the intents directory, from the root (default .sdlc/intents)',
 } as const;
+const profile = {
+  type: 'string',
+  description: `the format the intents are written in: ${Object.keys(PROFILES).join(' or ')} (default sdlc)`,
+} as const;
 const commandTimeout = {
   type: 'number',
   description: 'seconds each command may run (default 600)',
@@ -60,6 +64,25 @@ const DEFAULT_DIR = '.sdlc/intents';
 const intentsOf = (top: string, options: { dir?: string | undefined }): string => join(top, options.dir ?? DEFAULT_DIR);
 /** The names a design file beside `intent.md` takes: burgee's `spec.md`, eslint's `design.md`. */
 const SPEC_NAMES = ['spec.md', 'design.md'] as const;
+/** The profile `--profile` names, refusing one provedone does not know. */
+const profileOf = (asked: string | undefined): IntentProfile => {
+  if (asked === undefined) return PROFILES.sdlc;
+  const found = Object.entries(PROFILES).find(([name]) => name === asked)?.[1];
+  if (found === undefined) throw new Refusal(`no intent profile "${asked}"`, `pass ${Object.keys(PROFILES).map((name) => `--profile ${name}`).join(' or ')}`);
+  return found;
+};
+const INTENT_SUFFIX = '.intent.md';
+/** Each intent's slug and the files it is read from: a folder's `intent.md`, or a flat profile's `<slug>.intent.md`. */
+const intentFiles = (intents: string, format: IntentProfile): { slug: string; file: string; spec: (name: string) => string }[] =>
+  readdirSync(intents, { withFileTypes: true })
+    .filter((e) => (format.flat === undefined ? e.isDirectory() && e.name !== '_template' : e.isFile() && e.name.endsWith(INTENT_SUFFIX)))
+    .map((e) => {
+      const slug = format.flat === undefined ? e.name : e.name.slice(0, -INTENT_SUFFIX.length);
+      return format.flat === undefined
+        ? { slug, file: join(intents, slug, 'intent.md'), spec: (name: string) => join(intents, slug, name) }
+        : { slug, file: join(intents, e.name), spec: () => join(intents, `${slug}${String(format.flat)}`) };
+    })
+    .sort((a, b) => (a.slug < b.slug ? -1 : 1));
 /** The design file name the repository's `_template/` holds, else `spec.md`. */
 const specNameOf = (intents: string): string => SPEC_NAMES.find((name) => existsSync(join(intents, '_template', name))) ?? 'spec.md';
 const timeoutOf = (options: { commandTimeout?: number | undefined }): number => (options.commandTimeout ?? DEFAULT_TIMEOUT_S) * MS_PER_S;
@@ -130,10 +153,10 @@ interface Evidence {
 }
 
 /** Re-run every evidence row of every shipped intent whose command is one plain shell command (spec R3). */
-const rerunEvidence = async (texts: ReadonlyMap<string, string>, top: string, timeoutMs: number): Promise<Evidence> => {
+const rerunEvidence = async (texts: ReadonlyMap<string, string>, top: string, timeoutMs: number, format: IntentProfile): Promise<Evidence> => {
   const evidence: Evidence = { reruns: [], notRerun: [] };
   for (const [slug, text] of texts) {
-    if (statusOf(text) !== 'shipped') continue;
+    if (statusOf(text, format) !== format.shipped) continue;
     for (const row of evidenceRows(text)) {
       if (row.command === undefined || !runnable(row.command, top)) evidence.notRerun.push({ intent: slug, criterion: row.criterion });
       else {
@@ -162,6 +185,7 @@ const checkCommand = defineCommand({
   options: {
     root,
     dir,
+    profile,
     evidence: {
       type: 'boolean',
       description: 're-run every evidence row whose command is one plain shell command',
@@ -178,27 +202,30 @@ const checkCommand = defineCommand({
       command: 'provedone intent check --evidence --json',
       description: 'the re-runs too, and every row that could not be re-run',
     },
+    {
+      command: 'provedone intent check --dir docs/sdlc/intents --profile frontmatter',
+      description: 'flat <slug>.intent.md files with the status in frontmatter',
+    },
   ],
   run: async ({ options }) => {
     const top = rootOf(options);
     const intents = intentsOf(top, options);
     if (!existsSync(intents)) throw new Failure(`no intents directory at ${intents}`, 'run `provedone intent new <slug>` after adding _template/, or pass --dir');
-    const slugs = readdirSync(intents, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && e.name !== '_template')
-      .map((e) => e.name)
-      .sort();
-    const texts = new Map(slugs.map((slug) => [slug, read(join(intents, slug, 'intent.md')) ?? ''] as const));
+    const format = profileOf(options.profile);
+    const files = intentFiles(intents, format);
+    const slugs = files.map((f) => f.slug);
+    const texts = new Map(files.map((f) => [f.slug, read(f.file) ?? ''] as const));
     const fallback = specNameOf(intents);
     const findings: Finding[] = [
-      ...slugs.flatMap((slug) => {
-        const spec = SPEC_NAMES.find((name) => existsSync(join(intents, slug, name))) ?? fallback;
-        return checkIntent(slug, texts.get(slug) as string, read(join(intents, slug, spec)), { dir: options.dir ?? DEFAULT_DIR, spec });
+      ...files.flatMap(({ slug, spec: at }) => {
+        const spec = SPEC_NAMES.find((name) => existsSync(at(name))) ?? fallback;
+        return checkIntent(slug, texts.get(slug) as string, read(at(spec)), { dir: options.dir ?? DEFAULT_DIR, spec, profile: format });
       }),
-      ...indexDrift(read(join(intents, 'README.md')) ?? '', new Map(slugs.map((slug) => [slug, statusOf(texts.get(slug) as string)]))),
+      ...indexDrift(read(join(intents, 'README.md')) ?? '', new Map(slugs.map((slug) => [slug, statusOf(texts.get(slug) as string, format)]))),
     ];
-    const noEvidence = slugs.filter((slug) => unevidenced(texts.get(slug) as string));
+    const noEvidence = slugs.filter((slug) => unevidenced(texts.get(slug) as string, format));
     const asked = options.evidence === true;
-    const { reruns, notRerun } = asked ? await rerunEvidence(texts, top, timeoutOf(options)) : { reruns: [], notRerun: [] };
+    const { reruns, notRerun } = asked ? await rerunEvidence(texts, top, timeoutOf(options), format) : { reruns: [], notRerun: [] };
     const stale = reruns.filter((r) => r.exit !== r.expected || r.missing.length > 0);
     const problems = findings.length + stale.length;
     const lines = [

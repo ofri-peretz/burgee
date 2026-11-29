@@ -96,6 +96,7 @@ provedone gate pr-body.md --mode enforce                         # blocks a body
 provedone done faster-help                                       # every success criterion has a passing stamp?
 provedone intent new faster-help                                 # intent.md and spec.md (or design.md) from _template/
 provedone intent check --evidence                                # the intent rules, and the shipped evidence re-run
+provedone intent check --dir docs/sdlc/intents --profile frontmatter  # flat <slug>.intent.md, status in frontmatter
 ```
 
 | Command | Exit 1 when |
@@ -110,6 +111,13 @@ Verified-by: npm test -> exit 0 (sha256:85f7e552faae)
 Captured: shots/home.png
 Not-checked: the docs site
 ```
+
+`intent check` reads intents in one of two formats. The default, `--profile sdlc`, is a folder
+per intent: `<slug>/intent.md`, `# Intent — <title>`, `**Status:**` under the title, and a
+`spec.md` or `design.md` beside it. `--profile frontmatter` reads flat `<slug>.intent.md` files with
+a `<slug>.plan.md` beside each, `status:` (open, shipped, closed, withdrawn) in YAML frontmatter,
+`# Intent: <title>`, and `## Not doing` for the non-goals. A shipped one counts `## Outcome` as
+evidence.
 
 One `Verified-by:` per command, with its exit code and the first 12 hex of the output's sha256;
 `Verified-by: none (<reason>)` for a change that needs no check. They are git trailers, so
