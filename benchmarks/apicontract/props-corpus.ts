@@ -132,6 +132,8 @@ export interface PropsSummary {
   readonly counterexamples: Readonly<Record<Property, number>>;
   /** The contracts with a counterexample. */
   readonly failing: readonly PropsJob[];
+  /** The contracts that did not run (unread, crashed or timed out), each with the reason. */
+  readonly notRun: readonly (PropsJob & { readonly error: string })[];
   readonly medianMs: number | null;
 }
 
@@ -165,6 +167,7 @@ export function foldProps(rows: readonly PropsRow[], { runs, seed }: { runs: num
     checked,
     counterexamples,
     failing,
+    notRun: rows.filter((r) => r.read !== true).map(({ id, kind, error }) => ({ id, kind, error: error ?? 'no reason recorded' })),
     medianMs: median(ran.map((r) => r.ms)),
   };
 }
@@ -172,9 +175,7 @@ export function foldProps(rows: readonly PropsRow[], { runs, seed }: { runs: num
 const countLine = (name: string, c: Count): string =>
   `| ${name} | ${String(c.total)} | ${String(c.ran)} | ${String(c.held)} | ${String(c.failed)} | ${String(c.unread)} | ${String(c.crashed)} |`;
 
-const notRun = (s: PropsSummary): number => s.documents.unread + s.documents.crashed + s.pairs.unread + s.pairs.crashed;
-
-/** `summary.md`: the counts, the per-property table and each failing contract with its replay. */
+/** `summary.md`: the counts, the per-property table, each failing contract with its replay and each contract that did not run with its reason. */
 export function renderPropsSummary(summary: PropsSummary, run: string): string {
   const replay = ({ kind }: PropsJob): string =>
     kind === 'pair'
@@ -183,7 +184,7 @@ export function renderPropsSummary(summary: PropsSummary, run: string): string {
   return [
     `# contractdiff props on the corpus — ${run}`,
     '',
-    `${summary.held ? 'Every property held on every contract that ran' : 'Not every property held'}: ${String(summary.runs)} values per payload and property, seed ${String(summary.seed)}, median ${String(summary.medianMs ?? 'n/a')} ms per contract.${notRun(summary) === 0 ? '' : ` ${String(notRun(summary))} contract(s) did not run (unread, crashed or timed out): unmeasured, not passed.`}`,
+    `${summary.held ? 'Every property held on every contract that ran' : 'Not every property held'}: ${String(summary.runs)} values per payload and property, seed ${String(summary.seed)}, median ${String(summary.medianMs ?? 'n/a')} ms per contract.${summary.notRun.length === 0 ? '' : ` ${String(summary.notRun.length)} contract(s) did not run (unread, crashed or timed out): unmeasured, not passed.`}`,
     '',
     '| contracts | total | ran | held | failed | unread | crashed |',
     '| --- | --- | --- | --- | --- | --- | --- |',
@@ -195,6 +196,7 @@ export function renderPropsSummary(summary: PropsSummary, run: string): string {
     ...PROPERTIES.map((p) => `| ${p} | ${String(summary.checked[p])} | ${String(summary.counterexamples[p])} |`),
     '',
     ...(summary.failing.length === 0 ? [] : ['Failing contracts (each counterexample is in `rows.jsonl`):', '', ...summary.failing.map((job) => `- \`${job.id}\` (replay: \`${replay(job)}\`)`), '']),
+    ...(summary.notRun.length === 0 ? [] : ['Contracts that did not run (unmeasured):', '', ...summary.notRun.map((job) => `- \`${job.id}\` (${job.kind}): ${job.error}`), '']),
   ].join('\n');
 }
 
