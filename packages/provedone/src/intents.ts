@@ -28,6 +28,7 @@ export interface IntentProfile {
   readonly flat: string | undefined;
   readonly title: RegExp;
   readonly titleLine: string;
+  readonly titleFix: string;
   readonly statusOf: (intent: string) => string | undefined;
   readonly statusFix: string;
   readonly statuses: readonly string[];
@@ -46,6 +47,7 @@ export const SDLC: IntentProfile = {
   flat: undefined,
   title: /^# Intent — \S/mu,
   titleLine: '# Intent — <title>',
+  titleFix: 'make the first line `# Intent — <short title>`',
   statusOf: (intent) => /^\*\*Status:\*\*\s*([a-z]+)/mu.exec(intent)?.[1],
   statusFix: `write \`**Status:** <${STATUSES.join('|')}>\` under the title`,
   statuses: STATUSES,
@@ -64,6 +66,7 @@ export const FRONTMATTER: IntentProfile = {
   flat: '.plan.md',
   title: /^# Intent: \S/mu,
   titleLine: '# Intent: <title>',
+  titleFix: 'make the first heading `# Intent: <short title>`',
   statusOf: (intent) => {
     const front = /^---\n[\s\S]*?\n---(?:\n|$)/u.exec(intent);
     return front === null ? undefined : /^status:[ \t]*([a-z]+)/mu.exec(front[0])?.[1];
@@ -94,15 +97,18 @@ export interface IntentLayout {
   readonly profile?: IntentProfile;
 }
 
+/** The design file's name as a fix shows it, and its path from the root. */
+const designFile = (slug: string, dir: string, named: string, profile: IntentProfile): { name: string; path: string } =>
+  profile.flat === undefined ? { name: named, path: `${dir}/${slug}/${named}` } : { name: `${slug}${profile.flat}`, path: `${dir}/${slug}${profile.flat}` };
+
 /** Every finding for one intent: its intent text and, when it has one, its design file's text. */
 export const checkIntent = (slug: string, intent: string, spec: string | undefined, { dir = '.sdlc/intents', spec: named = 'spec.md', profile = SDLC }: IntentLayout = {}): Finding[] => {
   const found: Finding[] = [];
   const add = (rule: string, message: string, fix: string): void => {
     found.push({ intent: slug, rule, message, fix });
   };
-  const name = profile.flat === undefined ? named : `${slug}${profile.flat}`;
-  const path = profile.flat === undefined ? `${dir}/${slug}/${name}` : `${dir}/${name}`;
-  if (!profile.title.test(intent)) add('title', `no \`${profile.titleLine}\` line`, `make the first ${profile.flat === undefined ? 'line' : 'heading'} \`${profile.titleLine.replace('<title>', '<short title>')}\``);
+  const { name, path } = designFile(slug, dir, named, profile);
+  if (!profile.title.test(intent)) add('title', `no \`${profile.titleLine}\` line`, profile.titleFix);
   const status = profile.statusOf(intent);
   if (!(profile.statuses as readonly (string | undefined)[]).includes(status)) add('status', `unknown or missing status "${String(status)}"`, profile.statusFix);
   for (const heading of profile.sections) if (!intent.includes(heading)) add('section', `lacks ${heading}`, `add a \`${heading}\` section`);

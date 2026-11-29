@@ -67,8 +67,9 @@ const SPEC_NAMES = ['spec.md', 'design.md'] as const;
 /** The profile `--profile` names, refusing one provedone does not know. */
 const profileOf = (asked: string | undefined): IntentProfile => {
   if (asked === undefined) return PROFILES.sdlc;
-  if (!Object.hasOwn(PROFILES, asked)) throw new Refusal(`no intent profile "${asked}"`, `pass ${Object.keys(PROFILES).map((name) => `--profile ${name}`).join(' or ')}`);
-  return PROFILES[asked as keyof typeof PROFILES];
+  const found = Object.entries(PROFILES).find(([name]) => name === asked)?.[1];
+  if (found === undefined) throw new Refusal(`no intent profile "${asked}"`, `pass ${Object.keys(PROFILES).map((name) => `--profile ${name}`).join(' or ')}`);
+  return found;
 };
 const INTENT_SUFFIX = '.intent.md';
 /** Each intent's slug and the files it is read from: a folder's `intent.md`, or a flat profile's `<slug>.intent.md`. */

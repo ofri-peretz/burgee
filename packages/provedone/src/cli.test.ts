@@ -517,14 +517,15 @@ describe('intent check', () => {
   });
 });
 
-describe('intent check --profile frontmatter', () => {
-  const BLOG = (status: string, extra = '') =>
-    `---\nkind: intent\nstatus: ${status}\n---\n\n# Intent: t\n\n## What\n\n## Why now\n\n## Constraints\n\n## How we will know it worked\n\n- one\n\n## Not doing\n\n- x\n${extra}`;
-  const flat = (dir: string, files: Record<string, string>): void => {
-    mkdirSync(join(dir, 'docs', 'sdlc', 'intents', 'sub'), { recursive: true });
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'docs', 'sdlc', 'intents', name), text);
-  };
+const BLOG = (status: string, extra = '') =>
+  `---\nkind: intent\nstatus: ${status}\n---\n\n# Intent: t\n\n## What\n\n## Why now\n\n## Constraints\n\n## How we will know it worked\n\n- one\n\n## Not doing\n\n- x\n${extra}`;
+const flat = (dir: string, files: Record<string, string>): void => {
+  mkdirSync(join(dir, 'docs', 'sdlc', 'intents', 'sub'), { recursive: true });
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'docs', 'sdlc', 'intents', name), text);
+};
 
+
+describe('intent check --profile frontmatter', () => {
   it('reads <slug>.intent.md files and the <slug>.plan.md beside each, naming the plan in each fix', async () => {
     const dir = repo();
     flat(dir, {

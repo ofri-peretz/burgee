@@ -216,6 +216,7 @@ interface IntentProfile {
     readonly flat: string | undefined;
     readonly title: RegExp;
     readonly titleLine: string;
+    readonly titleFix: string;
     readonly statusOf: (intent: string) => string | undefined;
     readonly statusFix: string;
     readonly statuses: readonly string[];
