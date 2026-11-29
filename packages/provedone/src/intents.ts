@@ -64,7 +64,10 @@ export const FRONTMATTER: IntentProfile = {
   flat: '.plan.md',
   title: /^# Intent: \S/mu,
   titleLine: '# Intent: <title>',
-  statusOf: (intent) => /^status:[ \t]*([a-z]+)/mu.exec(/^---\n([\s\S]*?)\n---(?:\n|$)/u.exec(intent)?.[1] ?? '')?.[1],
+  statusOf: (intent) => {
+    const front = /^---\n[\s\S]*?\n---(?:\n|$)/u.exec(intent);
+    return front === null ? undefined : /^status:[ \t]*([a-z]+)/mu.exec(front[0])?.[1];
+  },
   statusFix: `write \`status: <${FRONTMATTER_STATUSES.join('|')}>\` in the frontmatter`,
   statuses: FRONTMATTER_STATUSES,
   sections: ['## What', '## Why now', '## Constraints', '## Not doing'],

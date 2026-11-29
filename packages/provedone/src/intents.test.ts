@@ -341,6 +341,28 @@ describe('the frontmatter profile', () => {
     ]);
   });
 
+  it('reads `status:` only at the start of a frontmatter line, with or without a space, from a block that opens the file', () => {
+    expect(statusOf('---\nstatus:open\n---', FRONTMATTER)).toBe('open');
+    expect(statusOf('---\nkind: intent\nnot status: open\n---\n', FRONTMATTER)).toBeUndefined();
+    expect(statusOf('# Intent: t\n\n---\nstatus: open\n---\n', FRONTMATTER)).toBeUndefined();
+    expect(statusOf('---\nstatus: open\n---x\n', FRONTMATTER)).toBeUndefined();
+  });
+
+  it.each(['## What', '## Why now', '## Constraints', '## Not doing'])('names a missing %s', (heading) => {
+    const text = blog('open').replace(`${heading}\n`, '## Other\n');
+    expect(checkIntent('a', text, undefined, layout)).toEqual([{ intent: 'a', rule: 'section', message: `lacks ${heading}`, fix: `add a \`${heading}\` section` }]);
+  });
+
+  it('needs the title at the start of a line', () => {
+    expect(checkIntent('a', blog('open').replace('# Intent: a title', 'see # Intent: a title'), undefined, layout).map((f) => f.rule)).toEqual(['title']);
+  });
+
+  it('counts an outcome heading or a criterion table only at the start of a line', () => {
+    expect(unevidenced(blog('shipped', '|Criterion|Command|Output|\n'), FRONTMATTER)).toBe(false);
+    expect(unevidenced(blog('shipped', 'see ## Outcome\n'), FRONTMATTER)).toBe(true);
+    expect(unevidenced(blog('shipped', 'x | Criterion |\n'), FRONTMATTER)).toBe(true);
+  });
+
   it('names its own title and sections in each fix', () => {
     const text = blog('open').replace('# Intent: a title', '# Intent — a title').replace('## Not doing', '## Later');
     expect(checkIntent('a', text, undefined, layout)).toEqual([
