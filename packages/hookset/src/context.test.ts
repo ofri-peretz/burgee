@@ -284,7 +284,13 @@ describe('context.ts as hookset-check.yml runs it', () => {
   it('loads from source with type stripping alone, as the workflow imports it from the tag', () => {
     const src = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'context.ts')).href;
     const code = `const c = await import(${JSON.stringify(src)}); console.log(typeof c.checkContext);`;
-    const run = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+    // Node before 22.18 strips types only behind a flag; the compat matrix still runs 22.13.
+    const strip = process.features.typescript
+      ? []
+      : ['--experimental-strip-types', '--no-warnings=ExperimentalWarning'];
+    const run = spawnSync(process.execPath, [...strip, '--input-type=module', '-e', code], {
+      encoding: 'utf8',
+    });
     expect(run.stderr).toBe('');
     expect(run.stdout).toBe('function\n');
   });
