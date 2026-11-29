@@ -29,19 +29,34 @@ export const sh: Shell = async (command, options) => {
   }
 };
 
-const git = async (repo: string, args: readonly string[]): Promise<void> => {
-  const result = await run('git', args, { cwd: repo, runtime: ambientRuntime() });
+/**
+ * Milliseconds a worktree's git call may take. Removing one deletes the case's whole install,
+ * which took longer than bellpull's 30 s default on a CI runner; ten minutes still ends a hang.
+ */
+export const GIT_TIMEOUT = 600_000;
+
+const MS_PER_S = 1000;
+
+const git = async (repo: string, args: readonly string[], timeout: number): Promise<void> => {
+  const result = await run('git', args, { cwd: repo, runtime: ambientRuntime(), timeout });
+  if (result.timedOut)
+    throw new Error(
+      `git ${args.join(' ')} timed out after ${String(timeout / MS_PER_S)} s. fix: a big tree can take minutes to check out or remove; run it by hand to see where it stops`,
+    );
   if (!result.ok) throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}. fix: fetch the commit the case names`);
 };
 
-export const worktreesIn = (repo: string): Worktrees => ({
-  add: async (ref) => {
-    // Stryker disable next-line StringLiteral: equivalent, any fresh directory under tmp serves; the names only help a person reading tmp
-    const dir = join(mkdtempSync(join(tmpdir(), 'replz-case-')), 'tree');
-    await git(repo, ['worktree', 'add', '--detach', dir, ref]);
-    return { dir, remove: () => git(repo, ['worktree', 'remove', '--force', dir]) };
-  },
-});
+export const worktreesIn = (repo: string, options: { readonly timeout?: number } = {}): Worktrees => {
+  const timeout = options.timeout ?? GIT_TIMEOUT;
+  return {
+    add: async (ref) => {
+      // Stryker disable next-line StringLiteral: equivalent, any fresh directory under tmp serves; the names only help a person reading tmp
+      const dir = join(mkdtempSync(join(tmpdir(), 'replz-case-')), 'tree');
+      await git(repo, ['worktree', 'add', '--detach', dir, ref], timeout);
+      return { dir, remove: () => git(repo, ['worktree', 'remove', '--force', dir], timeout) };
+    },
+  };
+};
 
 /** `git log` on main, for `propose`. */
 export const logOf = async (repo: string, args: readonly string[]): Promise<string> => {
