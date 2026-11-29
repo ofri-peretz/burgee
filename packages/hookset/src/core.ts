@@ -6,12 +6,19 @@
  * reusable `hookset-check` workflow checks a caller repo out beside burgee at the pinned tag and
  * imports `src/core.ts` with no install and no build. `cli.ts` is the burgee program over it.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-export type Hook = 'commit-msg' | 'pre-commit' | 'pre-push';
-export type Mode = 'enforce' | 'optional' | 'observe';
+export type Hook = "commit-msg" | "pre-commit" | "pre-push";
+export type Mode = "enforce" | "optional" | "observe";
 
 export interface Station {
   id: string;
@@ -51,7 +58,12 @@ export interface ClaudeMcp {
   id: string;
   detail: string;
   /** The `.mcp.json` entry, written as is under `mcpServers.<id>`. */
-  server: { type: string; command: string; args: string[]; env?: Record<string, string> };
+  server: {
+    type: string;
+    command: string;
+    args: string[];
+    env?: Record<string, string>;
+  };
   /** What the server puts in every session (its instructions and tool definitions), in characters. */
   contextChars: number;
   contextSource: string;
@@ -66,12 +78,17 @@ export interface Stations {
   tagPrefix: string;
   presets: Record<Hook, string>;
   stations: Station[];
-  claude: { files: string[]; hooks: ClaudeHook[]; skills: ClaudeSkill[]; mcp: ClaudeMcp[] };
+  claude: {
+    files: string[];
+    hooks: ClaudeHook[];
+    skills: ClaudeSkill[];
+    mcp: ClaudeMcp[];
+  };
 }
 
 export interface Problem {
   id: string;
-  severity: 'error' | 'warning';
+  severity: "error" | "warning";
   message: string;
   fix: string;
 }
@@ -90,29 +107,39 @@ export interface Run {
 
 /** The package root: the folder holding stations.json, presets/ and claude/. */
 export function packageRoot(from: string = import.meta.url): string {
-  return fileURLToPath(new URL('..', from));
+  return fileURLToPath(new URL("..", from));
 }
 
 /** A file's text. One place names the encoding: every comparison of two reads goes through it. */
-const readText = (file: string): string => readFileSync(file, 'utf8');
+const readText = (file: string): string => readFileSync(file, "utf8");
 
 export function loadStations(pkg: string): Stations {
-  return JSON.parse(readText(join(pkg, 'stations.json'))) as Stations;
+  return JSON.parse(readText(join(pkg, "stations.json"))) as Stations;
 }
 
 export function packageVersion(pkg: string): string {
-  return (JSON.parse(readText(join(pkg, 'package.json'))) as { version: string }).version;
+  return (
+    JSON.parse(readText(join(pkg, "package.json"))) as { version: string }
+  ).version;
 }
 
 const unquote = (text: string): string => {
   const bare = text.trim();
-  return bare.length > 1 && (bare[0] === '"' || bare[0] === "'") && bare.endsWith(bare[0]) ? bare.slice(1, -1) : bare;
+  return bare.length > 1 &&
+    (bare[0] === '"' || bare[0] === "'") &&
+    bare.endsWith(bare[0])
+    ? bare.slice(1, -1)
+    : bare;
 };
 
-const indentOf = (line: string): number => line.length - line.trimStart().length;
+const indentOf = (line: string): number =>
+  line.length - line.trimStart().length;
 
 /** Lines of one top-level key's block, `remotes:` included, or [] when the key is absent. */
-function topBlock(lines: string[], key: string): { from: number; to: number } | undefined {
+function topBlock(
+  lines: string[],
+  key: string,
+): { from: number; to: number } | undefined {
   const from = lines.findIndex((l) => l.startsWith(`${key}:`));
   if (from === -1) return undefined;
   // The block runs to the next line at the margin that is not a comment or a list item.
@@ -128,11 +155,19 @@ function keyValue(text: string): [string, string] | undefined {
 }
 
 /** The text after a leading `- `, or undefined when the trimmed line is not a list item. */
-const listItem = (text: string): string | undefined => (text.startsWith('- ') ? text.slice(2).trim() : undefined);
+const listItem = (text: string): string | undefined =>
+  text.startsWith("- ") ? text.slice(2).trim() : undefined;
 
-const stripComment = (line: string): string => String(line.split(' #', 1)[0]).trim();
+const stripComment = (line: string): string =>
+  String(line.split(" #", 1)[0]).trim();
 
-const REMOTE_KEYS = new Set(['git_url', 'ref', 'configs', 'refetch', 'refetch_frequency']);
+const REMOTE_KEYS = new Set([
+  "git_url",
+  "ref",
+  "configs",
+  "refetch",
+  "refetch_frequency",
+]);
 
 /**
  * The `remotes:` entries of a lefthook.yml. Read line by line: hookset writes this block itself,
@@ -140,66 +175,91 @@ const REMOTE_KEYS = new Set(['git_url', 'ref', 'configs', 'refetch', 'refetch_fr
  * whose first word is one of its keys; a configs entry is a list item that is a path.
  */
 export function parseRemotes(yaml: string): Remote[] {
-  return scanRemotes(yaml.split(/\r?\n/)).map(({ refAt: _, ...remote }) => remote);
+  return scanRemotes(yaml.split(/\r?\n/)).map(
+    ({ refAt: _, ...remote }) => remote,
+  );
 }
 
 /** A remote as `parseRemotes` reads it, and the index of the line that holds its `ref:`, so `init` re-pins that one. */
 type Scanned = Remote & { refAt?: number };
 
 function scanRemotes(lines: string[]): Scanned[] {
-  const block = topBlock(lines, 'remotes');
+  const block = topBlock(lines, "remotes");
   if (!block) return [];
   // Stryker disable next-line BooleanLiteral: equivalent, a configs entry before any remote has no remote to join
-  const state: { remotes: Scanned[]; inConfigs: boolean } = { remotes: [], inConfigs: false };
+  const state: { remotes: Scanned[]; inConfigs: boolean } = {
+    remotes: [],
+    inConfigs: false,
+  };
   // Stryker disable next-line ArithmeticOperator,NumericLiteral: equivalent, the `remotes:` line itself starts no remote
   const from = block.from + 1;
-  lines.slice(from, block.to).forEach((raw, i) => remoteLine(state, stripComment(raw), from + i));
+  lines
+    .slice(from, block.to)
+    .forEach((raw, i) => remoteLine(state, stripComment(raw), from + i));
   return state.remotes;
 }
 
 /** Fold one trimmed line of the `remotes:` block, line `at` of the file, into `state`. */
-function remoteLine(state: { remotes: Scanned[]; inConfigs: boolean }, text: string, at: number): void {
+function remoteLine(
+  state: { remotes: Scanned[]; inConfigs: boolean },
+  text: string,
+  at: number,
+): void {
   const item = listItem(text);
   const pair = keyValue(item ?? text);
-  const isKey = pair !== undefined && (item === undefined || REMOTE_KEYS.has(pair[0]));
-  if (item !== undefined && isKey) state.remotes.push({ gitUrl: '', ref: undefined, configs: [] });
+  const isKey =
+    pair !== undefined && (item === undefined || REMOTE_KEYS.has(pair[0]));
+  if (item !== undefined && isKey)
+    state.remotes.push({ gitUrl: "", ref: undefined, configs: [] });
   const current = state.remotes.at(-1);
   if (!current) return;
   if (isKey) {
-    state.inConfigs = pair[0] === 'configs';
-    if (pair[0] === 'ref') current.refAt = at;
+    state.inConfigs = pair[0] === "configs";
+    if (pair[0] === "ref") current.refAt = at;
     assign(current, pair[0], pair[1]);
-  } else if (item !== undefined && state.inConfigs) current.configs.push(unquote(item));
+  } else if (item !== undefined && state.inConfigs)
+    current.configs.push(unquote(item));
 }
 
 function assign(remote: Remote, key: string, value: string): void {
-  if (key === 'git_url') remote.gitUrl = unquote(value);
-  else if (key === 'ref') remote.ref = unquote(value);
-  else if (key === 'configs' && value.startsWith('[')) remote.configs.push(...value.slice(1, -1).split(',').map(unquote).filter(Boolean));
+  if (key === "git_url") remote.gitUrl = unquote(value);
+  else if (key === "ref") remote.ref = unquote(value);
+  else if (key === "configs" && value.startsWith("["))
+    remote.configs.push(
+      ...value.slice(1, -1).split(",").map(unquote).filter(Boolean),
+    );
 }
 
 /** A block scalar's body (`run: |`): the lines after `at` indented deeper than it, each trimmed (the caller trims the whole). */
 function blockBody(lines: string[], at: number): { text: string; end: number } {
   const indent = indentOf(String(lines[at]));
-  const next = lines.findIndex((l, i) => i > at && l.trim() !== '' && indentOf(l) <= indent);
+  const next = lines.findIndex(
+    (l, i) => i > at && l.trim() !== "" && indentOf(l) <= indent,
+  );
   const end = (next === -1 ? lines.length : next) - 1;
-  return { text: lines.slice(at + 1, end + 1).map((l) => l.trim()).join('\n'), end };
+  return {
+    text: lines
+      .slice(at + 1, end + 1)
+      .map((l) => l.trim())
+      .join("\n"),
+    end,
+  };
 }
 
 // Stryker disable next-line StringLiteral: equivalent for `commands`, whose children rename the command before any run
-const CONTAINERS = new Set(['commands', 'scripts', 'jobs']);
+const CONTAINERS = new Set(["commands", "scripts", "jobs"]);
 
 /** Every `run:` a lefthook.yml declares itself, outside `remotes:`, with its hook and command. */
 export function localRuns(yaml: string): Run[] {
   const lines = yaml.split(/\r?\n/);
   const runs: Run[] = [];
-  const at = { hook: '', command: '' };
+  const at = { hook: "", command: "" };
   // Stryker disable next-line EqualityOperator: equivalent, one past the end reads `undefined`, which is no key
   for (let i = 0; i < lines.length; i++) {
     const pair = runLine(at, String(lines[i]));
-    if (pair?.[0] !== 'run') continue;
+    if (pair?.[0] !== "run") continue;
     let value = pair[1];
-    if (['|', '>', '|-', '>-'].includes(value)) {
+    if (["|", ">", "|-", ">-"].includes(value)) {
       const body = blockBody(lines, i);
       value = body.text;
       i = body.end;
@@ -210,24 +270,35 @@ export function localRuns(yaml: string): Run[] {
 }
 
 /** Track which hook and command `line` sits under; return its `key: value` when it is inside one. */
-function runLine(at: { hook: string; command: string }, line: string): [string, string] | undefined {
+function runLine(
+  at: { hook: string; command: string },
+  line: string,
+): [string, string] | undefined {
   if (!/^\s/.test(line)) {
     at.hook = keyValue(line)?.[0] ?? at.hook;
     return undefined;
   }
-  if (at.hook === 'remotes') return undefined;
+  if (at.hook === "remotes") return undefined;
   const text = line.trim();
   const pair = keyValue(listItem(text) ?? text);
-  if (pair && pair[1] === '' && !CONTAINERS.has(pair[0])) at.command = pair[0];
+  if (pair && pair[1] === "" && !CONTAINERS.has(pair[0])) at.command = pair[0];
   return pair;
 }
 
 /** True when a hand-written step repeats what a preset station already runs. */
-export function duplicateOf(run: Run, stations: Station[]): Station | undefined {
+export function duplicateOf(
+  run: Run,
+  stations: Station[],
+): Station | undefined {
   // Stryker disable next-line Regex: equivalent, a run of blanks splits into empty words no station is named
   const words = run.run.split(/\s+/);
   return stations.find((s) => {
-    if (s.id === 'commitlint') return run.hook === 'commit-msg' && words.some((w) => w === 'commitlint' || w.endsWith('/commitlint')) && words.includes('--edit');
+    if (s.id === "commitlint")
+      return (
+        run.hook === "commit-msg" &&
+        words.some((w) => w === "commitlint" || w.endsWith("/commitlint")) &&
+        words.includes("--edit")
+      );
     // Every station but commitlint runs a script.
     return words.includes(String(s.script));
   });
@@ -235,8 +306,10 @@ export function duplicateOf(run: Run, stations: Station[]): Station | undefined 
 
 /** A git URL without a trailing `.git` or `/`, the way two spellings of one remote compare equal. */
 // Stryker disable next-line Regex: equivalent for the slash, which both sides lose the same way
-const bareRemote = (url: string): string => url.replace(/\/$/, '').replace(/\.git$/, '');
-const sameRemote = (a: string, b: string): boolean => bareRemote(a) === bareRemote(b);
+const bareRemote = (url: string): string =>
+  url.replace(/\/$/, "").replace(/\.git$/, "");
+const sameRemote = (a: string, b: string): boolean =>
+  bareRemote(a) === bareRemote(b);
 
 export interface CheckResult {
   ok: boolean;
@@ -253,11 +326,11 @@ interface Reporter {
 }
 
 /** Hooks whose preset is `piped: true` (stop at the first failure). A lock keeps this equal to the presets. */
-export const PIPED_HOOKS = ['pre-push'];
+export const PIPED_HOOKS = ["pre-push"];
 
 /** True when the repo's own `<hook>:` block sets `parallel: true`, which lefthook refuses beside `piped`. */
 export function setsParallel(yaml: string, hook: string): boolean {
-  const lines = yaml.split('\n');
+  const lines = yaml.split("\n");
   // A missing hook slices from line 0, and lefthook.yml's first line is never indented.
   for (const line of lines.slice(lines.indexOf(`${hook}:`) + 1)) {
     if (/^\S/.test(line)) return false;
@@ -267,64 +340,127 @@ export function setsParallel(yaml: string, hook: string): boolean {
 }
 
 /** The lefthook.yml half of the check; returns the pinned tag. */
-function checkLefthook(repo: string, stations: Stations, expected: string, { error, warn }: Reporter): string | undefined {
-  const file = join(repo, 'lefthook.yml');
+function checkLefthook(
+  repo: string,
+  stations: Stations,
+  expected: string,
+  { error, warn }: Reporter,
+): string | undefined {
+  const file = join(repo, "lefthook.yml");
   if (!existsSync(file)) {
-    error('no-lefthook', 'there is no lefthook.yml', 'run `hookset init`');
+    error("no-lefthook", "there is no lefthook.yml", "run `hookset init`");
     return undefined;
   }
   const yaml = readText(file);
   for (const run of localRuns(yaml)) {
     const dup = duplicateOf(run, stations.stations);
-    if (dup) error('duplicate', `${run.hook} → ${run.command} repeats the ${dup.id} station the preset already runs`, `delete ${run.hook}.commands.${run.command} from lefthook.yml`);
+    if (dup)
+      error(
+        "duplicate",
+        `${run.hook} → ${run.command} repeats the ${dup.id} station the preset already runs`,
+        `delete ${run.hook}.commands.${run.command} from lefthook.yml`,
+      );
   }
-  const remote = parseRemotes(yaml).find((r) => sameRemote(r.gitUrl, stations.remote));
+  const remote = parseRemotes(yaml).find((r) =>
+    sameRemote(r.gitUrl, stations.remote),
+  );
   if (!remote) {
-    error('no-remote', `lefthook.yml does not pull the presets from ${stations.remote}`, 'run `hookset init --force`');
+    error(
+      "no-remote",
+      `lefthook.yml does not pull the presets from ${stations.remote}`,
+      "run `hookset init --force`",
+    );
     return undefined;
   }
   for (const [hook, preset] of Object.entries(stations.presets)) {
-    if (!remote.configs.includes(preset)) error('missing-preset', `the ${hook} preset is not pulled (${preset})`, `add \`- ${preset}\` under the remote's configs`);
+    if (!remote.configs.includes(preset))
+      error(
+        "missing-preset",
+        `the ${hook} preset is not pulled (${preset})`,
+        `add \`- ${preset}\` under the remote's configs`,
+      );
   }
   for (const hook of PIPED_HOOKS) {
-    if (setsParallel(yaml, hook)) error('parallel-with-piped', `${hook} sets \`parallel: true\`, and the ${hook} preset is \`piped\`: lefthook refuses both, so the hook cannot run`, `delete \`parallel: true\` from ${hook} in lefthook.yml`);
+    if (setsParallel(yaml, hook))
+      error(
+        "parallel-with-piped",
+        `${hook} sets \`parallel: true\`, and the ${hook} preset is \`piped\`: lefthook refuses both, so the hook cannot run`,
+        `delete \`parallel: true\` from ${hook} in lefthook.yml`,
+      );
   }
-  const ref = remote.ref ?? '';
+  const ref = remote.ref ?? "";
   if (!ref.startsWith(stations.tagPrefix)) {
-    error('unpinned', `the presets remote is pinned to ${ref || 'the default branch'}, not a ${stations.tagPrefix}<version> tag`, `set \`ref: ${expected}\``);
+    error(
+      "unpinned",
+      `the presets remote is pinned to ${ref || "the default branch"}, not a ${stations.tagPrefix}<version> tag`,
+      `set \`ref: ${expected}\``,
+    );
     return undefined;
   }
-  if (ref !== expected) warn('behind', `the presets are pinned to ${ref}; this hookset is ${expected}`, `set \`ref: ${expected}\` (\`hookset init\` does it)`);
+  if (ref !== expected)
+    warn(
+      "behind",
+      `the presets are pinned to ${ref}; this hookset is ${expected}`,
+      `set \`ref: ${expected}\` (\`hookset init\` does it)`,
+    );
   return ref;
 }
 
 /** The package.json half: something installs the hooks, and each enforced station has its script. */
-function checkScripts(repo: string, stations: Stations, { error, warn }: Reporter): void {
-  const manifest = join(repo, 'package.json');
+function checkScripts(
+  repo: string,
+  stations: Stations,
+  { error, warn }: Reporter,
+): void {
+  const manifest = join(repo, "package.json");
   if (!existsSync(manifest)) {
-    error('no-package', 'there is no package.json to declare the station scripts in', 'add a private package.json with lefthook as a devDependency');
+    error(
+      "no-package",
+      "there is no package.json to declare the station scripts in",
+      "add a private package.json with lefthook as a devDependency",
+    );
     return;
   }
-  const scripts = new Map(Object.entries((JSON.parse(readText(manifest)) as { scripts?: Record<string, string> }).scripts ?? {}));
+  const scripts = new Map(
+    Object.entries(
+      (JSON.parse(readText(manifest)) as { scripts?: Record<string, string> })
+        .scripts ?? {},
+    ),
+  );
   // Stryker disable next-line StringLiteral: equivalent, no fallback text says `lefthook install`
-  if (!(scripts.get('prepare') ?? '').includes('lefthook install')) error('not-installed', 'nothing installs the hooks: package.json has no `prepare` running `lefthook install`', 'add `"prepare": "lefthook install || true"`');
+  if (!(scripts.get("prepare") ?? "").includes("lefthook install"))
+    error(
+      "not-installed",
+      "nothing installs the hooks: package.json has no `prepare` running `lefthook install`",
+      'add `"prepare": "lefthook install || true"`',
+    );
   for (const s of stations.stations) {
     if (s.script === undefined || scripts.has(s.script)) continue;
-    if (s.mode === 'enforce') error('missing-script', `the ${s.id} station runs \`npm run ${s.script}\`, and package.json does not declare it`, `add "${s.script}" to package.json scripts: ${s.detail}`);
-    else warn('station-off', `the ${s.id} station is not declared yet (${s.mode})`, `add "${s.script}" to package.json scripts when the repo has it: ${s.detail}`);
+    if (s.mode === "enforce")
+      error(
+        "missing-script",
+        `the ${s.id} station runs \`npm run ${s.script}\`, and package.json does not declare it`,
+        `add "${s.script}" to package.json scripts: ${s.detail}`,
+      );
+    else
+      warn(
+        "station-off",
+        `the ${s.id} station is not declared yet (${s.mode})`,
+        `add "${s.script}" to package.json scripts when the repo has it: ${s.detail}`,
+      );
   }
 }
 
 /** Every .yml/.yaml under `.github`, relative to the repo and sorted, so problems come in file order. */
 function githubYaml(repo: string): string[] {
-  const root = join(repo, '.github');
+  const root = join(repo, ".github");
   if (!existsSync(root)) return [];
   return (
     readdirSync(root, { recursive: true })
       .map(String)
       .filter((rel) => /\.ya?ml$/.test(rel))
       // Stryker disable next-line StringLiteral: equivalent on POSIX, where no path holds a backslash
-      .map((rel) => `.github/${rel.replaceAll('\\', '/')}`)
+      .map((rel) => `.github/${rel.replaceAll("\\", "/")}`)
       .sort()
   );
 }
@@ -337,7 +473,11 @@ const USES = /^\s*(?:-\s+)?uses:\s*['"]?([^\s'"#@]+)@([^\s'"#]+)/;
  * run executes whatever it names that day; a commit SHA cannot move. Docker images and the hookset
  * remote itself (which callers pin by `hookset@<version>` tag) are exempt.
  */
-function checkActions(repo: string, stations: Stations, { error }: Reporter): void {
+function checkActions(
+  repo: string,
+  stations: Stations,
+  { error }: Reporter,
+): void {
   const own = `${new URL(stations.remote).pathname.slice(1)}/`;
   for (const file of githubYaml(repo)) {
     readText(join(repo, file))
@@ -347,10 +487,15 @@ function checkActions(repo: string, stations: Stations, { error }: Reporter): vo
         if (uses === null) return;
         const action = String(uses[1]);
         const ref = String(uses[2]);
-        if (action.startsWith('docker://') || `${action}/`.startsWith(own) || /^[0-9a-f]{40}$/.test(ref)) return;
-        const source = action.split('/').slice(0, 2).join('/');
+        if (
+          action.startsWith("docker://") ||
+          `${action}/`.startsWith(own) ||
+          /^[0-9a-f]{40}$/.test(ref)
+        )
+          return;
+        const source = action.split("/").slice(0, 2).join("/");
         error(
-          'unpinned-action',
+          "unpinned-action",
           `${file}:${String(i + 1)} runs ${action}@${ref}, a ref that can move to other code`,
           `pin the commit the ref names today: \`uses: ${action}@<40-char sha> # ${ref}\` (\`git ls-remote https://github.com/${source} ${ref}\`)`,
         );
@@ -363,66 +508,153 @@ export function checkRepo(repo: string, pkg: string): CheckResult {
   const stations = loadStations(pkg);
   const expected = `${stations.tagPrefix}${packageVersion(pkg)}`;
   const problems: Problem[] = [];
-  const error: Report = (id, message, fix) => void problems.push({ id, severity: 'error', message, fix });
-  const warn: Report = (id, message, fix) => void problems.push({ id, severity: 'warning', message, fix });
+  const error: Report = (id, message, fix) =>
+    void problems.push({ id, severity: "error", message, fix });
+  const warn: Report = (id, message, fix) =>
+    void problems.push({ id, severity: "warning", message, fix });
   const pinned = checkLefthook(repo, stations, expected, { error, warn });
   checkScripts(repo, stations, { error, warn });
   checkActions(repo, stations, { error, warn });
-  const claudeDir = join(repo, '.claude');
-  if (existsSync(join(claudeDir, 'hookset.json'))) problems.push(...checkClaude(repo, pkg, stations));
-  else if (existsSync(claudeDir)) warn('claude-not-adopted', 'the repo has a .claude/ directory without the hookset Claude pack', 'run `hookset init --claude`');
-  return { ok: !problems.some((p) => p.severity === 'error'), pinned, expected, problems };
+  const claudeDir = join(repo, ".claude");
+  if (existsSync(join(claudeDir, "hookset.json")))
+    problems.push(...checkClaude(repo, pkg, stations));
+  else if (existsSync(claudeDir))
+    warn(
+      "claude-not-adopted",
+      "the repo has a .claude/ directory without the hookset Claude pack",
+      "run `hookset init --claude`",
+    );
+  return {
+    ok: !problems.some((p) => p.severity === "error"),
+    pinned,
+    expected,
+    problems,
+  };
 }
 
-function settingsCommands(repo: string): { event: string; matcher: string; command: string }[] {
-  const file = join(repo, '.claude', 'settings.json');
+function settingsCommands(
+  repo: string,
+): { event: string; matcher: string; command: string }[] {
+  const file = join(repo, ".claude", "settings.json");
   // Stryker disable next-line ArrayDeclaration: equivalent, a stray entry names no event, so it wires nothing
   if (!existsSync(file)) return [];
-  const settings = JSON.parse(readText(file)) as { hooks?: Record<string, { matcher?: string; hooks?: { command?: string }[] }[]> };
+  const settings = JSON.parse(readText(file)) as {
+    hooks?: Record<
+      string,
+      { matcher?: string; hooks?: { command?: string }[] }[]
+    >;
+  };
   return Object.entries(settings.hooks ?? {}).flatMap(([event, groups]) =>
     // Stryker disable next-line ArrayDeclaration,StringLiteral: equivalent, a missing matcher or command never names a pack hook
-    groups.flatMap((g) => (g.hooks ?? []).map((h) => ({ event, matcher: g.matcher ?? '', command: h.command ?? '' }))),
+    groups.flatMap((g) =>
+      (g.hooks ?? []).map((h) => ({
+        event,
+        matcher: g.matcher ?? "",
+        command: h.command ?? "",
+      })),
+    ),
   );
 }
 
-const hookCommand = (file: string): string => `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${file}"`;
+const hookCommand = (file: string): string =>
+  `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${file}"`;
 
 function checkClaude(repo: string, pkg: string, stations: Stations): Problem[] {
   const problems: Problem[] = [];
   for (const file of stations.claude.files) {
-    const vendored = join(repo, '.claude', 'hooks', file);
-    if (!existsSync(vendored)) problems.push({ id: 'claude-missing', severity: 'error', message: `.claude/hooks/${file} is missing`, fix: 'run `hookset init --claude`' });
-    else if (readText(vendored) !== readText(join(pkg, 'claude', file))) {
-      problems.push({ id: 'claude-drift', severity: 'error', message: `.claude/hooks/${file} differs from the hookset copy`, fix: 'run `hookset init --claude`; change the canonical copy in burgee, not the vendored one' });
+    const vendored = join(repo, ".claude", "hooks", file);
+    if (!existsSync(vendored))
+      problems.push({
+        id: "claude-missing",
+        severity: "error",
+        message: `.claude/hooks/${file} is missing`,
+        fix: "run `hookset init --claude`",
+      });
+    else if (readText(vendored) !== readText(join(pkg, "claude", file))) {
+      problems.push({
+        id: "claude-drift",
+        severity: "error",
+        message: `.claude/hooks/${file} differs from the hookset copy`,
+        fix: "run `hookset init --claude`; change the canonical copy in burgee, not the vendored one",
+      });
     }
   }
   const wired = settingsCommands(repo);
   for (const h of expectedClaudeHooks(stations)) {
-    if (!wired.some((w) => w.event === h.event && w.matcher === h.matcher && w.command.includes(`.claude/hooks/${h.file}`))) {
-      problems.push({ id: 'claude-unwired', severity: 'error', message: `.claude/settings.json does not run ${h.file} on ${h.event} (${h.matcher})`, fix: 'run `hookset init --claude`' });
+    if (
+      !wired.some(
+        (w) =>
+          w.event === h.event &&
+          w.matcher === h.matcher &&
+          w.command.includes(`.claude/hooks/${h.file}`),
+      )
+    ) {
+      problems.push({
+        id: "claude-unwired",
+        severity: "error",
+        message: `.claude/settings.json does not run ${h.file} on ${h.event} (${h.matcher})`,
+        fix: "run `hookset init --claude`",
+      });
     }
   }
-  for (const skill of stations.claude.skills) problems.push(...checkSkill(repo, skill));
+  for (const skill of stations.claude.skills)
+    problems.push(...checkSkill(repo, skill));
   for (const mcp of stations.claude.mcp) problems.push(...checkMcp(repo, mcp));
   return problems;
 }
 
-const readJson = <T>(file: string, fallback: T): T => (existsSync(file) ? (JSON.parse(readText(file)) as T) : fallback);
-type McpJson = { mcpServers?: Record<string, unknown> } & Record<string, unknown>;
+const readJson = <T>(file: string, fallback: T): T =>
+  existsSync(file) ? (JSON.parse(readText(file)) as T) : fallback;
+type McpJson = { mcpServers?: Record<string, unknown> } & Record<
+  string,
+  unknown
+>;
 
 /** A pack MCP server the repo must run: in .mcp.json as hookset pins it, its index gitignored, enabled in settings.json. */
 export function checkMcp(repo: string, mcp: ClaudeMcp): Problem[] {
   const problems: Problem[] = [];
-  const server = readJson<McpJson>(join(repo, '.mcp.json'), {}).mcpServers?.[mcp.id];
-  if (server === undefined) problems.push({ id: `${mcp.id}-mcp-missing`, severity: 'error', message: `.mcp.json does not run the ${mcp.id} server: ${mcp.detail}`, fix: 'run `hookset init --claude`' });
-  else if (JSON.stringify(server) !== JSON.stringify(mcp.server)) problems.push({ id: `${mcp.id}-mcp-drift`, severity: 'error', message: `.mcp.json runs ${mcp.id} differently from the hookset pin (${mcp.server.args.join(' ')})`, fix: 'run `hookset init --claude`; change the pin in burgee packages/hookset/stations.json' });
-  const ignore = join(repo, '.gitignore');
-  if (!(existsSync(ignore) && readText(ignore).split(/\r?\n/).some((l) => l.trim() === mcp.ignore))) {
-    problems.push({ id: `${mcp.id}-not-ignored`, severity: 'error', message: `.gitignore does not list ${mcp.ignore}, the ${mcp.id} index`, fix: `add \`${mcp.ignore}\` to .gitignore (\`hookset init --claude\` does)` });
+  const server = readJson<McpJson>(join(repo, ".mcp.json"), {}).mcpServers?.[
+    mcp.id
+  ];
+  if (server === undefined)
+    problems.push({
+      id: `${mcp.id}-mcp-missing`,
+      severity: "error",
+      message: `.mcp.json does not run the ${mcp.id} server: ${mcp.detail}`,
+      fix: "run `hookset init --claude`",
+    });
+  else if (JSON.stringify(server) !== JSON.stringify(mcp.server))
+    problems.push({
+      id: `${mcp.id}-mcp-drift`,
+      severity: "error",
+      message: `.mcp.json runs ${mcp.id} differently from the hookset pin (${mcp.server.args.join(" ")})`,
+      fix: "run `hookset init --claude`; change the pin in burgee packages/hookset/stations.json",
+    });
+  const ignore = join(repo, ".gitignore");
+  if (!(
+    existsSync(ignore) &&
+    readText(ignore)
+      .split(/\r?\n/)
+      .some((l) => l.trim() === mcp.ignore)
+  )) {
+    problems.push({
+      id: `${mcp.id}-not-ignored`,
+      severity: "error",
+      message: `.gitignore does not list ${mcp.ignore}, the ${mcp.id} index`,
+      fix: `add \`${mcp.ignore}\` to .gitignore (\`hookset init --claude\` does)`,
+    });
   }
-  const settings = readJson<Settings>(join(repo, '.claude', 'settings.json'), {});
+  const settings = readJson<Settings>(
+    join(repo, ".claude", "settings.json"),
+    {},
+  );
   if (!(settings.enabledMcpjsonServers ?? []).includes(mcp.id)) {
-    problems.push({ id: `${mcp.id}-mcp-disabled`, severity: 'error', message: `.claude/settings.json does not enable the ${mcp.id} server, so every session asks first`, fix: `add "${mcp.id}" to enabledMcpjsonServers (\`hookset init --claude\` does)` });
+    problems.push({
+      id: `${mcp.id}-mcp-disabled`,
+      severity: "error",
+      message: `.claude/settings.json does not enable the ${mcp.id} server, so every session asks first`,
+      fix: `add "${mcp.id}" to enabledMcpjsonServers (\`hookset init --claude\` does)`,
+    });
   }
   return problems;
 }
@@ -430,20 +662,46 @@ export function checkMcp(repo: string, mcp: ClaudeMcp): Problem[] {
 /** A pack skill the repo must carry and fill in: present, still holding what it requires, no placeholder left. */
 export function checkSkill(repo: string, skill: ClaudeSkill): Problem[] {
   const file = join(repo, skill.path);
-  if (!existsSync(file)) return [{ id: `${skill.id}-skill-missing`, severity: 'error', message: `${skill.path} is missing: ${skill.detail}`, fix: `run \`hookset init --claude\`, then fill in every ${skill.placeholder} line` }];
+  if (!existsSync(file))
+    return [
+      {
+        id: `${skill.id}-skill-missing`,
+        severity: "error",
+        message: `${skill.path} is missing: ${skill.detail}`,
+        fix: `run \`hookset init --claude\`, then fill in every ${skill.placeholder} line`,
+      },
+    ];
   const text = readText(file);
   const problems: Problem[] = [];
-  const left = text.split(/\r?\n/).filter((l) => l.includes(skill.placeholder)).length;
-  if (left > 0) problems.push({ id: `${skill.id}-skill-unfilled`, severity: 'error', message: `${skill.path} still has ${String(left)} ${skill.placeholder} line${left === 1 ? '' : 's'}`, fix: `replace each ${skill.placeholder} line with this repo's real steps` });
+  const left = text
+    .split(/\r?\n/)
+    .filter((l) => l.includes(skill.placeholder)).length;
+  if (left > 0)
+    problems.push({
+      id: `${skill.id}-skill-unfilled`,
+      severity: "error",
+      message: `${skill.path} still has ${String(left)} ${skill.placeholder} line${left === 1 ? "" : "s"}`,
+      fix: `replace each ${skill.placeholder} line with this repo's real steps`,
+    });
   for (const need of skill.requires) {
-    if (!text.includes(need)) problems.push({ id: `${skill.id}-skill-incomplete`, severity: 'error', message: `${skill.path} has no \`${need}\``, fix: `put \`${need}\` back; the template shows where it goes` });
+    if (!text.includes(need))
+      problems.push({
+        id: `${skill.id}-skill-incomplete`,
+        severity: "error",
+        message: `${skill.path} has no \`${need}\``,
+        fix: `put \`${need}\` back; the template shows where it goes`,
+      });
   }
   return problems;
 }
 
 /** The pack's hooks, each PostToolUse one also on PostToolUseFailure (a failed Bash call lands there). */
 export function expectedClaudeHooks(stations: Stations): ClaudeHook[] {
-  return stations.claude.hooks.flatMap((h) => (h.event === 'PostToolUse' ? [h, { ...h, event: 'PostToolUseFailure' }] : [h]));
+  return stations.claude.hooks.flatMap((h) =>
+    h.event === "PostToolUse"
+      ? [h, { ...h, event: "PostToolUseFailure" }]
+      : [h],
+  );
 }
 
 /** The lefthook.yml `hookset init` writes into a repo with none. */
@@ -464,7 +722,7 @@ function remotesBlock(stations: Stations, ref: string): string {
     configs:
 ${Object.values(stations.presets)
   .map((p) => `      - ${p}`)
-  .join('\n')}
+  .join("\n")}
 `;
 }
 
@@ -479,46 +737,64 @@ export interface InitResult {
  * unless `force`, which puts the remotes block on top and keeps every hand-written step (`check`
  * then names the duplicates to delete). `claude` also vendors the Claude pack.
  */
-export function initRepo(repo: string, pkg: string, options: { force?: boolean; claude?: boolean } = {}): InitResult {
+export function initRepo(
+  repo: string,
+  pkg: string,
+  options: { force?: boolean; claude?: boolean } = {},
+): InitResult {
   const stations = loadStations(pkg);
   const ref = `${stations.tagPrefix}${packageVersion(pkg)}`;
   const written: string[] = [];
   const write = (rel: string, text: string): void => {
     const file = join(repo, rel);
     if (existsSync(file) && readText(file) === text) return;
-    mkdirSync(join(file, '..'), { recursive: true });
+    mkdirSync(join(file, ".."), { recursive: true });
     writeFileSync(file, text);
     written.push(rel);
   };
   const lefthook = nextLefthook(repo, stations, ref, options.force === true);
-  if ('refused' in lefthook) return { changed: false, written, refused: lefthook.refused };
-  write('lefthook.yml', lefthook.text);
+  if ("refused" in lefthook)
+    return { changed: false, written, refused: lefthook.refused };
+  write("lefthook.yml", lefthook.text);
   if (options.claude) {
-    for (const file of stations.claude.files) write(`.claude/hooks/${file}`, readText(join(pkg, 'claude', file)));
-    if (!existsSync(join(repo, '.claude', 'hookset.json'))) write('.claude/hookset.json', prettyJson({ ask: [], frozen: [] }));
+    for (const file of stations.claude.files)
+      write(`.claude/hooks/${file}`, readText(join(pkg, "claude", file)));
+    if (!existsSync(join(repo, ".claude", "hookset.json")))
+      write(".claude/hookset.json", prettyJson({ ask: [], frozen: [] }));
     // A skill is the repo's to fill in: written once from the template, never overwritten.
-    for (const skill of stations.claude.skills) if (!existsSync(join(repo, skill.path))) write(skill.path, readText(join(pkg, skill.template)));
-    write('.claude/settings.json', mergeSettings(repo, stations));
-    if (existsSync(join(repo, '.mcp.json'))) write('.mcp.json', mergeMcp(repo));
+    for (const skill of stations.claude.skills)
+      if (!existsSync(join(repo, skill.path)))
+        write(skill.path, readText(join(pkg, skill.template)));
+    write(".claude/settings.json", mergeSettings(repo, stations));
+    if (existsSync(join(repo, ".mcp.json"))) write(".mcp.json", mergeMcp(repo));
     // ponytail: the pack ships no MCP server, so init writes no index ignore; add mergeIgnore back with one.
-    const vendored = join(repo, '.claude', 'hooks', RETIRED.file);
-    // Only a copy hookset vendored: its header names the canonical copy.
-    if (existsSync(vendored) && readText(vendored).includes(RETIRED.vendoredMarker)) {
-      rmSync(vendored);
-      written.push(`.claude/hooks/${RETIRED.file}`);
-    }
+    if (removeRetiredHook(repo)) written.push(`.claude/hooks/${RETIRED.file}`);
   }
   return { changed: written.length > 0, written };
 }
 
 /** The lefthook.yml `init` leaves, or why it will not touch the one there. */
-function nextLefthook(repo: string, stations: Stations, ref: string, force: boolean): { text: string } | { refused: string } {
-  const file = join(repo, 'lefthook.yml');
+function nextLefthook(
+  repo: string,
+  stations: Stations,
+  ref: string,
+  force: boolean,
+): { text: string } | { refused: string } {
+  const file = join(repo, "lefthook.yml");
   if (!existsSync(file)) return { text: lefthookTemplate(stations, ref) };
   const yaml = readText(file);
-  if (parseRemotes(yaml).some((r) => sameRemote(r.gitUrl, stations.remote))) return { text: repin(yaml, ref, stations.remote) };
-  if (yaml.split(/\r?\n/).some((l) => l.startsWith('remotes:'))) return { refused: 'lefthook.yml already has a remotes: block; add the hookset remote to it by hand' };
-  if (!force) return { refused: 'lefthook.yml was written by hand; pass --force to add the presets on top of it' };
+  if (parseRemotes(yaml).some((r) => sameRemote(r.gitUrl, stations.remote)))
+    return { text: repin(yaml, ref, stations.remote) };
+  if (yaml.split(/\r?\n/).some((l) => l.startsWith("remotes:")))
+    return {
+      refused:
+        "lefthook.yml already has a remotes: block; add the hookset remote to it by hand",
+    };
+  if (!force)
+    return {
+      refused:
+        "lefthook.yml was written by hand; pass --force to add the presets on top of it",
+    };
   return { text: `${remotesBlock(stations, ref)}\n${yaml}` };
 }
 
@@ -527,18 +803,28 @@ function nextLefthook(repo: string, stations: Stations, ref: string, force: bool
  * first keeps that one's pin, which is not hookset's to move.
  */
 function repin(yaml: string, ref: string, remote: string): string {
-  const eol = yaml.includes('\r\n') ? '\r\n' : '\n';
+  const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
   const lines = yaml.split(/\r?\n/);
   // The caller has proved the hookset remote is listed.
-  const at = (scanRemotes(lines).find((r) => sameRemote(r.gitUrl, remote)) as Scanned).refAt;
+  const at = (
+    scanRemotes(lines).find((r) => sameRemote(r.gitUrl, remote)) as Scanned
+  ).refAt;
   if (at === undefined) return yaml;
   const line = String(lines[at]);
-  lines.splice(at, 1, `${line.slice(0, line.indexOf('ref:'))}ref: ${ref}`);
+  lines.splice(at, 1, `${line.slice(0, line.indexOf("ref:"))}ref: ${ref}`);
   return lines.join(eol);
 }
 
-type HookGroup = { matcher?: string; hooks: { type: string; command: string; timeout?: number }[] };
-type Settings = { hooks?: Record<string, HookGroup[]>; enabledMcpjsonServers?: string[]; enabledPlugins?: Record<string, boolean>; permissions?: { allow?: string[] } & Record<string, unknown> } & Record<string, unknown>;
+type HookGroup = {
+  matcher?: string;
+  hooks: { type: string; command: string; timeout?: number }[];
+};
+type Settings = {
+  hooks?: Record<string, HookGroup[]>;
+  enabledMcpjsonServers?: string[];
+  enabledPlugins?: Record<string, boolean>;
+  permissions?: { allow?: string[] } & Record<string, unknown>;
+} & Record<string, unknown>;
 
 /**
  * What hookset 1.x installed and no longer does (CodeGraph cost +21% over plain grep in the
@@ -546,23 +832,35 @@ type Settings = { hooks?: Record<string, HookGroup[]>; enabledMcpjsonServers?: s
  * a repo's own hooks, servers and permissions are never touched.
  */
 const RETIRED = {
-  file: 'codegraph.mjs',
-  vendoredMarker: 'Canonical copy: burgee packages/hookset/claude/',
-  hookPath: '.claude/hooks/codegraph.mjs',
-  server: 'codegraph',
+  file: "codegraph.mjs",
+  vendoredMarker: "Canonical copy: burgee packages/hookset/claude/",
+  hookPath: ".claude/hooks/codegraph.mjs",
+  server: "codegraph",
   /** The only `.mcp.json` entry removed: the old pin, byte for byte as JSON. */
-  pin: { type: 'stdio', command: 'npx', args: ['-y', '@colbymchenry/codegraph@1.6.4', 'serve', '--mcp', '--no-telemetry'], env: { CODEGRAPH_TELEMETRY: '0' } },
-  allow: 'mcp__codegraph__codegraph_explore',
+  pin: {
+    type: "stdio",
+    command: "npx",
+    args: [
+      "-y",
+      "@colbymchenry/codegraph@1.6.4",
+      "serve",
+      "--mcp",
+      "--no-telemetry",
+    ],
+    env: { CODEGRAPH_TELEMETRY: "0" },
+  },
+  allow: "mcp__codegraph__codegraph_explore",
 };
 
 /** The Anthropic plugin that gives Claude the language server's definitions, references and diagnostics. */
-const LSP_PLUGIN = 'typescript-lsp@claude-plugins-official';
+const LSP_PLUGIN = "typescript-lsp@claude-plugins-official";
 
 /** .mcp.json without the retired pack server (only when it is still the old pin); servers the repo added stay as they are. */
 function mergeMcp(repo: string): string {
-  const mcp = readJson<McpJson>(join(repo, '.mcp.json'), {});
+  const mcp = readJson<McpJson>(join(repo, ".mcp.json"), {});
   const kept = { ...mcp.mcpServers };
-  if (JSON.stringify(kept[RETIRED.server]) === JSON.stringify(RETIRED.pin)) delete kept[RETIRED.server];
+  if (JSON.stringify(kept[RETIRED.server]) === JSON.stringify(RETIRED.pin))
+    delete kept[RETIRED.server];
   mcp.mcpServers = kept;
   return prettyJson(mcp);
 }
@@ -577,12 +875,12 @@ const PRINT_WIDTH = 80; // Prettier's default
 const SCALAR_ITEM = /^(?:"(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*|true|false|null),?$/;
 
 export function prettyJson(value: unknown): string {
-  const lines = JSON.stringify(value, undefined, 2).split('\n');
+  const lines = JSON.stringify(value, undefined, 2).split("\n");
   const out: string[] = [];
   let skipTo = 0;
   for (const [i, open] of lines.entries()) {
     if (i < skipTo) continue;
-    if (!open.endsWith('[')) {
+    if (!open.endsWith("[")) {
       out.push(open);
       continue;
     }
@@ -592,73 +890,119 @@ export function prettyJson(value: unknown): string {
     const close = rest[count] as string;
     const line = `${open}${rest
       .slice(0, count)
-      .map((l) => l.replace(/,$/, ''))
-      .join(', ')}${close}`;
-    if (close.startsWith(']') && line.length <= PRINT_WIDTH) {
+      .map((l) => l.replace(/,$/, ""))
+      .join(", ")}${close}`;
+    if (close.startsWith("]") && line.length <= PRINT_WIDTH) {
       out.push(line);
       skipTo = i + count + 2;
     } else out.push(open);
   }
-  return `${out.join('\n')}\n`;
+  return `${out.join("\n")}\n`;
 }
 
-
 function mergeSettings(repo: string, stations: Stations): string {
-  const file = join(repo, '.claude', 'settings.json');
+  const file = join(repo, ".claude", "settings.json");
   const settings: Settings = existsSync(file)
     ? (JSON.parse(readText(file)) as Settings)
-    : { $schema: 'https://json.schemastore.org/claude-code-settings.json' };
-  const events = new Map(Object.entries(settings.hooks ?? {}));
-  for (const [event, groups] of events) {
-    const left = groups
-      .map((g) => ({ ...g, hooks: g.hooks.filter((c) => !c.command.includes(RETIRED.hookPath)) }))
-      .filter((g) => g.hooks.length > 0);
-    if (left.length > 0) events.set(event, left);
-    else events.delete(event);
-  }
+    : { $schema: "https://json.schemastore.org/claude-code-settings.json" };
+  const events = withoutRetiredHook(settings.hooks ?? {});
   for (const h of expectedClaudeHooks(stations)) {
     const groups = events.get(h.event) ?? [];
     events.set(h.event, groups);
-    const entry = { type: 'command', command: hookCommand(h.file), timeout: h.timeout };
+    const entry = {
+      type: "command",
+      command: hookCommand(h.file),
+      timeout: h.timeout,
+    };
     // Stryker disable next-line StringLiteral: equivalent, no pack hook has an empty matcher
-    const wired = groups.filter((g) => (g.matcher ?? '') === h.matcher).flatMap((g) => g.hooks).find((c) => c.command.includes(`.claude/hooks/${h.file}`));
+    const wired = groups
+      .filter((g) => (g.matcher ?? "") === h.matcher)
+      .flatMap((g) => g.hooks)
+      .find((c) => c.command.includes(`.claude/hooks/${h.file}`));
     // An entry wired before the pack set a timeout gets one; a repo's own timeout stays.
     if (wired) {
       if (wired.timeout === undefined) wired.timeout = h.timeout;
       continue;
     }
     // Stryker disable next-line StringLiteral: equivalent, as above
-    const group = groups.find((g) => (g.matcher ?? '') === h.matcher);
+    const group = groups.find((g) => (g.matcher ?? "") === h.matcher);
     if (group) group.hooks.push(entry);
     else groups.push({ matcher: h.matcher, hooks: [entry] });
   }
   settings.hooks = Object.fromEntries(events);
+  dropRetiredSettings(settings);
+  return prettyJson(settings);
+}
+
+/** Every event's groups with the retired hook's command taken out; a group or event left empty goes. */
+function withoutRetiredHook(
+  hooks: NonNullable<Settings["hooks"]>,
+): Map<string, NonNullable<Settings["hooks"]>[string]> {
+  const events = new Map(Object.entries(hooks));
+  for (const [event, groups] of events) {
+    const left = groups
+      .map((g) => ({
+        ...g,
+        hooks: g.hooks.filter((c) => !c.command.includes(RETIRED.hookPath)),
+      }))
+      .filter((g) => g.hooks.length > 0);
+    if (left.length > 0) events.set(event, left);
+    else events.delete(event);
+  }
+  return events;
+}
+
+/** Take the retired server and its allow rule back out, and enable the LSP plugin unless the repo set it false. */
+function dropRetiredSettings(settings: Settings): void {
   // The pack ships no MCP server now; only the retired one is taken back out.
-  const servers = settings.enabledMcpjsonServers?.filter((id) => id !== RETIRED.server);
+  const servers = settings.enabledMcpjsonServers?.filter(
+    (id) => id !== RETIRED.server,
+  );
   // Stryker disable next-line ConditionalExpression: equivalent, prettyJson drops an undefined key
   if (servers) settings.enabledMcpjsonServers = servers;
   const allow = settings.permissions?.allow?.filter((a) => a !== RETIRED.allow);
   if (allow) settings.permissions = { ...settings.permissions, allow };
   // An explicit false is the repo's choice and stays.
   const plugins = (settings.enabledPlugins ?? {}) as Record<string, boolean>;
-  settings.enabledPlugins = { ...plugins, [LSP_PLUGIN]: plugins[LSP_PLUGIN] ?? true };
-  return prettyJson(settings);
+  settings.enabledPlugins = {
+    ...plugins,
+    [LSP_PLUGIN]: plugins[LSP_PLUGIN] ?? true,
+  };
+}
+
+/** Delete the retired hook only if hookset vendored it (its header names the canonical copy); true when removed. */
+function removeRetiredHook(repo: string): boolean {
+  const vendored = join(repo, ".claude", "hooks", RETIRED.file);
+  let text: string;
+  try {
+    text = readText(vendored);
+  } catch {
+    return false;
+  }
+  if (!text.includes(RETIRED.vendoredMarker)) return false;
+  rmSync(vendored, { force: true });
+  return true;
 }
 
 /** `1 error, 2 warnings`: every problem the lines below list, counted by severity; a severity with none is left out. */
 function tally(problems: Problem[]): string {
   const counts: string[] = [];
-  for (const severity of ['error', 'warning'] as const) {
+  for (const severity of ["error", "warning"] as const) {
     const n = problems.filter((p) => p.severity === severity).length;
-    const plural = n === 1 ? '' : 's';
+    const plural = n === 1 ? "" : "s";
     if (n > 0) counts.push(`${String(n)} ${severity}${plural}`);
   }
-  return counts.join(', ');
+  return counts.join(", ");
 }
 
 /** The text a person reads for a check result. */
 export function checkText(result: CheckResult): string {
-  const lines = result.problems.map((p) => `${p.severity === 'error' ? '✗' : '!'} ${p.message}\n  fix: ${p.fix}`);
-  const head = result.ok ? `hookset: ok (${result.pinned ?? 'unpinned'})` : `hookset: ${tally(result.problems)}`;
-  return [head, ...lines].join('\n');
+  const lines = result.problems.map(
+    (p) =>
+      `${p.severity === "error" ? "✗" : "!"} ${p.message}\n  fix: ${p.fix}`,
+  );
+  const head = result.ok
+    ? `hookset: ok (${result.pinned ?? "unpinned"})`
+    : `hookset: ${tally(result.problems)}`;
+  return [head, ...lines].join("\n");
 }
