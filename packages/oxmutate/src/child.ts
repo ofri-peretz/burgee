@@ -22,6 +22,7 @@ import { BEAT_ENV, beatFile, CPU_SAMPLE_MS } from './heartbeat.js';
 import { treeRss } from './memory.js';
 import { resolveEsm } from './resolve.js';
 import { ACTIVE_MUTANT_ENV, TRACK_READS_ENV, argv, env, exit, killGroup, pid, serverGroups, stderr } from './runtime.js';
+import { inlineAllBut } from './inline-deps.js';
 import { instrumentedSources } from './vite-plugin.js';
 
 export interface ServerConfig {
@@ -116,7 +117,8 @@ const vitest = await vitestNode.createVitest(
     // spellings (top-level in Vitest 5, `experimental` in 4.x).
     fsModuleCache: false,
     experimental: { fsModuleCache: false },
-    ...(config.inlineDeps && { server: { deps: { inline: true } } }),
+    // Every dependency but oxmutate's own files (inline-deps.ts, burgee#1923).
+    ...(config.inlineDeps && { server: { deps: { inline: [inlineAllBut(path.dirname(fileURLToPath(import.meta.url)))] } } }),
   },
   // A private Vite cache per run, so no cache outside this run can answer for a mutated file.
   { plugins: [instrumentedSources(config.instrumentedMap)], cacheDir: path.join(path.dirname(config.instrumentedMap), 'vite-cache') },

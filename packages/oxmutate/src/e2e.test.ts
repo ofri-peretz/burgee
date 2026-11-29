@@ -576,6 +576,18 @@ it.skipIf(!native || !existsSync(bin) || !nightly)('says how the worker ended wh
   }
 }, 120_000);
 
+// A run whose every mutant ended in an error measured nothing: it exits 1 and says so, and its score
+// reads n/a, never the 100% a percentage over nothing gave, which let a lane over a broken setup pass
+// (burgee#1923). The fixture's one mutant arms a spec that kills its own worker.
+it.skipIf(!native || !existsSync(bin) || !nightly)('fails a run in which every mutant ended in an error', () => {
+  const dir = path.join(pkg, 'test/fixtures/all-errors');
+  const r = spawnSync(process.execPath, [bin, 'run', '--config', 'oxmutate.config.json', '--reporter', 'clear-text'], { cwd: dir, encoding: 'utf8' });
+  expect(r.status, r.stderr).toBe(1);
+  expect(r.stderr).toContain('oxmutate: all 1 mutant(s) ended in an error, so nothing was measured. fix:');
+  expect(r.stdout).toContain('  mutation score n/a: no mutant was scored');
+  expect(r.stdout).toContain('errors 1');
+}, 120_000);
+
 // A mutant whose worker went down is run once more, alone in a fresh worker, before it is a
 // RuntimeError: the crash may be a neighbour's (memory pressure on a busy machine). The fixture's hog
 // takes down every sibling worker of the run the first time it is armed, while the innocent sibling is

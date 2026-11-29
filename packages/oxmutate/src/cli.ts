@@ -199,6 +199,13 @@ const runCommand = defineCommand({
       stderr.write(`oxmutate: ${String(result.stats.staticAuditDisagreed)} mutant(s) reported as survivors by a group were killed when run alone; they are reported Killed. fix: run without static.group (--static-group 1); two of this file's mutants hide each other when armed together\n`);
       data['exitCode'] = ExitCode.RUNTIME;
     }
+    // Every mutant in error leaves nothing scored, and a score over nothing read 100% and passed
+    // (burgee#1923): a lane that measured nothing must not look like one that killed everything.
+    const errored = data['errors'] as number;
+    if (errored > 0 && result.score.total === 0) {
+      stderr.write(`oxmutate: all ${String(errored)} mutant(s) ended in an error, so nothing was measured. fix: run again with OXMUTATE_DEBUG_VITEST=1 to see what Vitest said, and check the Vitest config the run used\n`);
+      data['exitCode'] = ExitCode.RUNTIME;
+    }
     const floor = options_.thresholds.break;
     if (floor !== null && result.score.mutationScore < floor) {
       stderr.write(`oxmutate: mutation score ${result.score.mutationScore.toFixed(2)}% is below the break threshold ${String(floor)}%. fix: kill the survivors listed above, or lower thresholds.break deliberately\n`);
