@@ -593,13 +593,15 @@ it.skipIf(!native || !existsSync(bin) || !nightly)('fails a run in which every m
 // takes down every sibling worker of the run the first time it is armed, while the innocent sibling is
 // mid-test, and only itself after that. The sibling gets its real verdict; the hog, which crashes
 // alone too, stays a RuntimeError. Without the re-run both were RuntimeErrors.
+// OXMUTATE_FRESH_FIRST=0 keeps the sibling in the warm run: its 4 s test makes a fresh worker the
+// cheaper choice, and a mutant sent fresh first never runs beside the hog (burgee#1925).
 it.skipIf(!native || !existsSync(bin) || !nightly || process.platform === 'win32')('runs a mutant whose worker went down once alone: a neighbour\'s crash is not its verdict', () => {
   const dir = path.join(pkg, 'test/fixtures/hog');
   const reportDir = path.join(dir, 'reports');
   rmSync(reportDir, { recursive: true, force: true });
   mkdirSync(reportDir, { recursive: true });
   try {
-    spawnSync(process.execPath, [bin, 'run', '--config', 'oxmutate.config.json', '--report-dir', reportDir, '--reporter', 'json'], { cwd: dir, stdio: 'pipe' });
+    spawnSync(process.execPath, [bin, 'run', '--config', 'oxmutate.config.json', '--report-dir', reportDir, '--reporter', 'json'], { cwd: dir, stdio: 'pipe', env: { ...process.env, OXMUTATE_FRESH_FIRST: '0' } });
     const report = JSON.parse(readFileSync(path.join(reportDir, 'mutation.json'), 'utf8')) as {
       files: Record<string, { mutants: (ReportMutant & { mutatorName: string; statusReason?: string })[] }>;
       'x-oxmutate': { stats: { isolatedByCause: { crashed: number } } };
