@@ -128,6 +128,24 @@ async function inContainer(options: Options, o: Record<string, unknown>, root: s
   exit(code);
 }
 
+/** The run-level faults that fail a run whatever its score, each as the line oxmutate prints. */
+function resultFaults(result: RunResult, errored: number): string[] {
+  const faults: string[] = [];
+  const readersDisagreed = result.stats.staticReaders?.auditDisagreed ?? 0;
+  if (readersDisagreed > 0) {
+    faults.push(`oxmutate: ${String(readersDisagreed)} static mutant(s) that survived the files reading their value were killed in a file that loads it; they are reported Killed. fix: run with --no-static-readers; a test reads the value through a path the tracking does not see\n`);
+  }
+  if (result.stats.staticAuditDisagreed > 0) {
+    faults.push(`oxmutate: ${String(result.stats.staticAuditDisagreed)} mutant(s) reported as survivors by a group were killed when run alone; they are reported Killed. fix: run without static.group (--static-group 1); two of this file's mutants hide each other when armed together\n`);
+  }
+  // Every mutant in error leaves nothing scored, and a score over nothing read 100% and passed
+  // (burgee#1923): a lane that measured nothing must not look like one that killed everything.
+  if (errored > 0 && result.score.total === 0) {
+    faults.push(`oxmutate: all ${String(errored)} mutant(s) ended in an error, so nothing was measured. fix: run again with OXMUTATE_DEBUG_VITEST=1 to see what Vitest said, and check the Vitest config the run used\n`);
+  }
+  return faults;
+}
+
 const runCommand = defineCommand({
   name: 'run',
   description: 'Mutation-test the project in the current directory',
@@ -191,12 +209,8 @@ const runCommand = defineCommand({
       stderr.write(`oxmutate: the change weakened its tests: ${String(weakened.length)} mutant(s) the tests at ${result.frozen?.base ?? ''} detect now survive (${weakened.slice(0, WEAKENED_SHOWN).map((w) => `${w.file}:${String(w.line)} ${w.mutatorName}`).join('; ')}). fix: restore the assertions the change removed, or replace them with ones that kill these mutants\n`);
       data['exitCode'] = ExitCode.RUNTIME;
     }
-    if ((result.stats.staticReaders?.auditDisagreed ?? 0) > 0) {
-      stderr.write(`oxmutate: ${String(result.stats.staticReaders?.auditDisagreed ?? 0)} static mutant(s) that survived the files reading their value were killed in a file that loads it; they are reported Killed. fix: run with --no-static-readers; a test reads the value through a path the tracking does not see\n`);
-      data['exitCode'] = ExitCode.RUNTIME;
-    }
-    if (result.stats.staticAuditDisagreed > 0) {
-      stderr.write(`oxmutate: ${String(result.stats.staticAuditDisagreed)} mutant(s) reported as survivors by a group were killed when run alone; they are reported Killed. fix: run without static.group (--static-group 1); two of this file's mutants hide each other when armed together\n`);
+    for (const fault of resultFaults(result, data['errors'] as number)) {
+      stderr.write(fault);
       data['exitCode'] = ExitCode.RUNTIME;
     }
     const floor = options_.thresholds.break;

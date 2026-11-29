@@ -216,6 +216,13 @@ describe('the terminal summary', () => {
     expect(textSummary(r)).toBe(`oxmutate ${VERSION}: dry run only, 6.8 s\n  1 tests passed with every mutant compiled in and none active; 2 of 4 mutants are reached by a test\n`);
   });
 
+  it('says no mutant was scored, not 100%, when every mutant ended in an error (burgee#1923)', async () => {
+    const r = await run({ mutants: [mutant({ status: 'RuntimeError' }), mutant({ status: 'RuntimeError' })], score: { detected: 0, undetected: 0, total: 0, mutationScore: 100, covered: 100 } });
+    const lines = textSummary(r).split('\n');
+    expect(lines[1]).toBe('  mutation score n/a: no mutant was scored');
+    expect(lines[2]).toBe('  killed 0 · timeout 0 · survived 0 · no coverage 0 · ignored 0 · errors 2');
+  });
+
   it('counts every status, the phases, and lists the survivors with what to do next', async () => {
     const r = await run({
       mutants: [
