@@ -46,17 +46,14 @@ const git = async (repo: string, args: readonly string[], timeout: number): Prom
   if (!result.ok) throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}. fix: fetch the commit the case names`);
 };
 
-export const worktreesIn = (repo: string, options: { readonly timeout?: number } = {}): Worktrees => {
-  const timeout = options.timeout ?? GIT_TIMEOUT;
-  return {
-    add: async (ref) => {
-      // Stryker disable next-line StringLiteral: equivalent, any fresh directory under tmp serves; the names only help a person reading tmp
-      const dir = join(mkdtempSync(join(tmpdir(), 'replz-case-')), 'tree');
-      await git(repo, ['worktree', 'add', '--detach', dir, ref], timeout);
-      return { dir, remove: () => git(repo, ['worktree', 'remove', '--force', dir], timeout) };
-    },
-  };
-};
+export const worktreesIn = (repo: string, timeout = GIT_TIMEOUT): Worktrees => ({
+  add: async (ref) => {
+    // Stryker disable next-line StringLiteral: equivalent, any fresh directory under tmp serves; the names only help a person reading tmp
+    const dir = join(mkdtempSync(join(tmpdir(), 'replz-case-')), 'tree');
+    await git(repo, ['worktree', 'add', '--detach', dir, ref], timeout);
+    return { dir, remove: () => git(repo, ['worktree', 'remove', '--force', dir], timeout) };
+  },
+});
 
 /** `git log` on main, for `propose`. */
 export const logOf = async (repo: string, args: readonly string[]): Promise<string> => {

@@ -78,7 +78,7 @@ describe('the git deadline', () => {
     const repo = scratch('replay-repo-');
     await git(repo, 'init', '-q', '--template=', '-b', 'main');
     await git(repo, 'commit', '-q', '--allow-empty', '-m', 'first');
-    await expect(worktreesIn(repo, { timeout: 1 }).add('HEAD')).rejects.toThrow(
+    await expect(worktreesIn(repo, 1).add('HEAD')).rejects.toThrow(
       /^git worktree add --detach .+ HEAD timed out after 0\.001 s\. fix: a big tree can take minutes to check out or remove; run it by hand to see where it stops$/,
     );
   });
