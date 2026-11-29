@@ -3,6 +3,14 @@ title: Changelog
 description: "Every release of hookset, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.7.0
+
+### Minor Changes
+
+- [#1933](https://github.com/ofri-peretz/burgee/pull/1933) [`e856d8d`](https://github.com/ofri-peretz/burgee/commit/e856d8da2e288e5d9aab1eb8a7185f7c1f4c0ad1) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `init --claude` no longer installs the CodeGraph MCP server (+21% cost over plain grep in a measured bench, no Anthropic endorsement), and removes the CodeGraph wiring an earlier init left (hook, vendored file, enabled server, allowed tool, and the `.mcp.json` entry when it is the old pin). It enables Anthropic's `typescript-lsp@claude-plugins-official` plugin instead, never flipping an explicit `false`. `verify-before-stop` no longer judges `.claude/settings.local.json*` or `*.tmp.*` files, which sent turns back over Claude Code's own atomic-write temp files.
+
+- [#1934](https://github.com/ofri-peretz/burgee/pull/1934) [`f206c5d`](https://github.com/ofri-peretz/burgee/commit/f206c5d02ab9dd0a77740be6f28a224fb652bec4) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `init --claude` vendors a fifth Claude Code hook, `format-on-edit.mjs`: on PostToolUse for Edit, Write and MultiEdit it runs the repo's own `node_modules/.bin/prettier --write` on the file just written, only in a repo that formats with prettier (a config, `.prettierignore`, a `prettier` key or a `prettier --check` script). It never blocks and prints nothing; `HOOKSET_FORMAT=0` turns it off.
+
 ## 1.6.0
 
 ### Minor Changes
