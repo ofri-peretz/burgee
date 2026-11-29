@@ -1,5 +1,11 @@
 # hookset
 
+## 1.6.0
+
+### Minor Changes
+
+- [#1920](https://github.com/ofri-peretz/burgee/pull/1920) [`629f259`](https://github.com/ofri-peretz/burgee/commit/629f259134604fbdeab0066cf9b108940a90e5fe) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `hookset check` fails on a `uses:` under `.github` that names a tag or a branch instead of a commit SHA (`unpinned-action`), by file and line, with the `git ls-remote` that finds the commit. A tag can be moved to other code; a SHA cannot. Local actions, docker images and the hookset remote itself (pinned by its `hookset@<version>` tag) are exempt.
+
 ## 1.5.1
 
 ### Patch Changes
