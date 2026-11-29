@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkIntent, criteria, evidenceRows, expectedExit, fillTemplate, indexDrift, missingOutput, SLUG, statusOf, unevidenced } from './intents.js';
+import { checkIntent, criteria, evidenceRows, expectedExit, fillTemplate, FRONTMATTER, indexDrift, missingOutput, PROFILES, SDLC, SLUG, statusOf, unevidenced } from './intents.js';
 
 const intent = (status: string, extra = ''): string =>
   [`# Intent — a title`, '', `**Status:** ${status} · **Opened:** \`2026-11-23\``, '', '## What is wanted', 'x', '## Why now', 'x', '## Constraints', 'x', '## Success criteria', '- one', '- two', extra].join('\n');
@@ -302,5 +302,74 @@ describe('SLUG', () => {
 
   it.each(['A', 'a_b', '-a', 'a-', 'a--b', 'a b', '', 'x/a'])('refuses "%s"', (slug) => {
     expect(SLUG.test(slug)).toBe(false);
+  });
+});
+
+const blog = (status: string, extra = ''): string =>
+  ['---', 'kind: intent', 'slug: a', 'opened: 2026-08-30', `status: ${status}`, '---', '', '# Intent: a title', '', '## What', 'x', '## Why now', 'x', '## Constraints', 'x', '## How we will know it worked', '- one', '## Not doing', '- x', extra].join('\n');
+
+describe('the frontmatter profile', () => {
+  const layout = { dir: 'docs/sdlc/intents', profile: FRONTMATTER };
+
+  it('names the two profiles, sdlc being the default', () => {
+    expect(Object.keys(PROFILES)).toEqual(['sdlc', 'frontmatter']);
+    expect(PROFILES.sdlc).toBe(SDLC);
+    expect(PROFILES.frontmatter).toBe(FRONTMATTER);
+    expect(checkIntent('a', blog('open'), undefined)).not.toEqual([]);
+  });
+
+  it.each(['open', 'closed', 'withdrawn'])('finds nothing in a well-formed %s intent with no plan', (status) => {
+    expect(checkIntent('a', blog(status), undefined, layout)).toEqual([]);
+  });
+
+  it('needs no rejected alternatives in the plan: non-goals are the intent\'s own `## Not doing`', () => {
+    expect(checkIntent('a', blog('shipped', '## Outcome\n'), '## Risks\n', layout)).toEqual([]);
+  });
+
+  it('reads the status from the frontmatter only, and names its own statuses', () => {
+    expect(statusOf(blog('closed'), FRONTMATTER)).toBe('closed');
+    expect(statusOf(`# Intent: t\n\nstatus: open\n`, FRONTMATTER)).toBeUndefined();
+    expect(statusOf(blog('open'))).toBeUndefined();
+    expect(statusOf(intent('review'), FRONTMATTER)).toBeUndefined();
+    expect(checkIntent('a', blog('draft'), undefined, layout)).toEqual([
+      {
+        intent: 'a',
+        rule: 'status',
+        message: 'unknown or missing status "draft"',
+        fix: 'write `status: <open|shipped|closed|withdrawn>` in the frontmatter',
+      },
+    ]);
+  });
+
+  it('names its own title and sections in each fix', () => {
+    const text = blog('open').replace('# Intent: a title', '# Intent — a title').replace('## Not doing', '## Later');
+    expect(checkIntent('a', text, undefined, layout)).toEqual([
+      { intent: 'a', rule: 'title', message: 'no `# Intent: <title>` line', fix: 'make the first heading `# Intent: <short title>`' },
+      { intent: 'a', rule: 'section', message: 'lacks ## Not doing', fix: 'add a `## Not doing` section' },
+    ]);
+    expect(checkIntent('a', blog('open').replace('# Intent: a title', '# Intent: '), undefined, layout).map((f) => f.rule)).toEqual(['title']);
+  });
+
+  it('asks a shipped intent for the plan beside it', () => {
+    expect(checkIntent('a', blog('shipped', '## Outcome\n'), undefined, layout)).toEqual([
+      {
+        intent: 'a',
+        rule: 'spec',
+        message: 'is "shipped" but has no a.plan.md',
+        fix: 'write docs/sdlc/intents/a.plan.md, or set the status back to open',
+      },
+    ]);
+  });
+
+  it('counts `## Outcome` as evidence of a shipped intent', () => {
+    expect(unevidenced(blog('shipped', '## Outcome (2026-09-02)\n'), FRONTMATTER)).toBe(false);
+    expect(unevidenced(blog('shipped'), FRONTMATTER)).toBe(true);
+    expect(unevidenced(blog('closed'), FRONTMATTER)).toBe(false);
+    expect(unevidenced(intent('shipped', '## Outcome\n'))).toBe(true);
+  });
+
+  it('asks a shipped intent for the passed count of a name filter', () => {
+    expect(checkIntent('a', blog('shipped', evidence('`npx vitest run -t "x"`', 'ok')), '## Risks\n', layout).map((f) => f.rule)).toEqual(['filter-count']);
+    expect(checkIntent('a', blog('open', evidence('`npx vitest run -t "x"`', 'ok')), undefined, layout)).toEqual([]);
   });
 });

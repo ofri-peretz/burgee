@@ -517,6 +517,59 @@ describe('intent check', () => {
   });
 });
 
+describe('intent check --profile frontmatter', () => {
+  const BLOG = (status: string, extra = '') =>
+    `---\nkind: intent\nstatus: ${status}\n---\n\n# Intent: t\n\n## What\n\n## Why now\n\n## Constraints\n\n## How we will know it worked\n\n- one\n\n## Not doing\n\n- x\n${extra}`;
+  const flat = (dir: string, files: Record<string, string>): void => {
+    mkdirSync(join(dir, 'docs', 'sdlc', 'intents', 'sub'), { recursive: true });
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'docs', 'sdlc', 'intents', name), text);
+  };
+
+  it('reads <slug>.intent.md files and the <slug>.plan.md beside each, naming the plan in each fix', async () => {
+    const dir = repo();
+    flat(dir, {
+      'b.intent.md': BLOG('shipped'),
+      'b.plan.md': '## Risks\n',
+      'a.intent.md': BLOG('open'),
+      'a.plan.md': '## Risks\n',
+      'c.intent.md': BLOG('shipped', '## Outcome\n'),
+      'README.md': '| [`a/`](a/intent.md) | shipped |\n',
+      'notes.md': 'not an intent',
+    });
+    const r = await run(dir, ['intent', 'check', '--dir', 'docs/sdlc/intents', '--profile', 'frontmatter']);
+    expect(r.stdout.split('\n')).toEqual([
+      'c: is "shipped" but has no c.plan.md. fix: write docs/sdlc/intents/c.plan.md, or set the status back to open',
+      'a: the index says "shipped", the intent says "open". fix: set the index row\'s status to "open"',
+      '3 intents, 2 problems, 1 shipped with no evidence',
+      '',
+    ]);
+    expect(r.code).toBe(1);
+    expect((await json(dir, ['intent', 'check', '--dir', 'docs/sdlc/intents', '--profile', 'frontmatter'])).data['noEvidence']).toEqual(['b']);
+  });
+
+  it('re-runs the evidence of a shipped flat intent', async () => {
+    const dir = repo();
+    flat(dir, {
+      's.intent.md': BLOG('shipped', '| Criterion | Command | Output |\n| - | - | - |\n| C1 | `echo hi` | `hi` |'),
+      's.plan.md': '## Risks\n',
+      'o.intent.md': BLOG('open', '| Criterion | Command | Output |\n| - | - | - |\n| C1 | `exit 9` | x |'),
+    });
+    const r = await run(dir, ['intent', 'check', '--dir', 'docs/sdlc/intents', '--profile', 'frontmatter', '--evidence']);
+    expect(r.stdout).toBe('2 intents, 0 problems, 0 shipped with no evidence, 1 re-run, 0 not re-run\n');
+    expect(r.code).toBe(0);
+  });
+
+  it('reads the default profile as sdlc, and refuses one it does not know, naming the profiles', async () => {
+    const dir = repo();
+    intents(dir, { 'a/intent.md': INTENT('review') });
+    expect((await run(dir, ['intent', 'check', '--profile', 'sdlc'])).stdout).toBe('1 intents, 0 problems, 0 shipped with no evidence\n');
+    const r = await json(dir, ['intent', 'check', '--profile', 'blog']);
+    expect(r.code).toBe(2);
+    expect(r.error?.message).toBe('no intent profile "blog"');
+    expect(r.error?.fix).toBe('pass --profile sdlc or --profile frontmatter');
+  });
+});
+
 describe('the program', () => {
   it('declares its commands and what each does to files', async () => {
     const r = await runBurgee(program, { argv: ['--schema'] });

@@ -18,35 +18,97 @@ export interface Finding {
   readonly fix: string;
 }
 
+/**
+ * The format a repository writes its intents in (D-20261129-provedone-intent-profiles): where each
+ * one lives, how it names its title and status, and which sections it must hold. The files stay as
+ * the repository wrote them; the profile is how provedone reads them.
+ */
+export interface IntentProfile {
+  /** `undefined`: a folder per intent holding `intent.md`. Else flat `<slug>.intent.md` files, the design file being `<slug>` plus this suffix. */
+  readonly flat: string | undefined;
+  readonly title: RegExp;
+  readonly titleLine: string;
+  readonly statusOf: (intent: string) => string | undefined;
+  readonly statusFix: string;
+  readonly statuses: readonly string[];
+  readonly sections: readonly string[];
+  /** The statuses that need a design file, and the status a fix sets one back to. */
+  readonly needsSpec: readonly string[];
+  readonly back: string;
+  readonly shipped: string;
+  /** What the design file must record as rejected; `undefined` when a required intent section already holds the non-goals. */
+  readonly rejection: RegExp | undefined;
+  readonly evidence: RegExp;
+}
+
+/** burgee's and eslint's format: `<slug>/intent.md`, `# Intent — <title>`, `**Status:**` under it. */
+export const SDLC: IntentProfile = {
+  flat: undefined,
+  title: /^# Intent — \S/mu,
+  titleLine: '# Intent — <title>',
+  statusOf: (intent) => /^\*\*Status:\*\*\s*([a-z]+)/mu.exec(intent)?.[1],
+  statusFix: `write \`**Status:** <${STATUSES.join('|')}>\` under the title`,
+  statuses: STATUSES,
+  sections: INTENT_SECTIONS,
+  needsSpec: ['approved', 'shipped'],
+  back: 'review',
+  shipped: 'shipped',
+  rejection: REJECTION,
+  evidence: EVIDENCE,
+};
+
+const FRONTMATTER_STATUSES = ['open', 'shipped', 'closed', 'withdrawn'] as const;
+
+/** blog's format: flat `<slug>.intent.md` beside `<slug>.plan.md`, the status in YAML frontmatter, `## Not doing` for non-goals. */
+export const FRONTMATTER: IntentProfile = {
+  flat: '.plan.md',
+  title: /^# Intent: \S/mu,
+  titleLine: '# Intent: <title>',
+  statusOf: (intent) => /^status:[ \t]*([a-z]+)/mu.exec(/^---\n([\s\S]*?)\n---(?:\n|$)/u.exec(intent)?.[1] ?? '')?.[1],
+  statusFix: `write \`status: <${FRONTMATTER_STATUSES.join('|')}>\` in the frontmatter`,
+  statuses: FRONTMATTER_STATUSES,
+  sections: ['## What', '## Why now', '## Constraints', '## Not doing'],
+  needsSpec: ['shipped'],
+  back: 'open',
+  shipped: 'shipped',
+  rejection: undefined,
+  evidence: /^## (Outcome|Shipped)\b|^\| *Criterion *\|/mu,
+};
+
+/** The profiles `intent check --profile` takes, by name; the first is the default. */
+export const PROFILES = { sdlc: SDLC, frontmatter: FRONTMATTER } as const satisfies Record<string, IntentProfile>;
+
 /** The status an intent's header declares, or undefined. */
-export const statusOf = (intent: string): string | undefined => /^\*\*Status:\*\*\s*([a-z]+)/mu.exec(intent)?.[1];
+export const statusOf = (intent: string, profile: IntentProfile = SDLC): string | undefined => profile.statusOf(intent);
 
 /** Where a repository keeps its intents, and what it calls the design file beside each `intent.md`. */
 export interface IntentLayout {
   /** The intents directory as the fix lines show it (default `.sdlc/intents`). */
   readonly dir?: string;
-  /** The design file's name: burgee's `spec.md` (the default), eslint's `design.md`. */
+  /** The design file's name: burgee's `spec.md` (the default), eslint's `design.md`. A flat profile names its own. */
   readonly spec?: string;
+  /** The format the intents are written in (default {@link SDLC}). */
+  readonly profile?: IntentProfile;
 }
 
-/** Every finding for one intent: its `intent.md` text and, when it has one, its design file's text. */
-export const checkIntent = (slug: string, intent: string, spec: string | undefined, { dir = '.sdlc/intents', spec: name = 'spec.md' }: IntentLayout = {}): Finding[] => {
+/** Every finding for one intent: its intent text and, when it has one, its design file's text. */
+export const checkIntent = (slug: string, intent: string, spec: string | undefined, { dir = '.sdlc/intents', spec: named = 'spec.md', profile = SDLC }: IntentLayout = {}): Finding[] => {
   const found: Finding[] = [];
   const add = (rule: string, message: string, fix: string): void => {
     found.push({ intent: slug, rule, message, fix });
   };
-  if (!/^# Intent — \S/mu.test(intent)) add('title', 'no `# Intent — <title>` line', 'make the first line `# Intent — <short title>`');
-  const status = statusOf(intent);
-  if (!(STATUSES as readonly (string | undefined)[]).includes(status)) {
-    add('status', `unknown or missing status "${String(status)}"`, `write \`**Status:** <${STATUSES.join('|')}>\` under the title`);
-  }
-  for (const heading of INTENT_SECTIONS) if (!intent.includes(heading)) add('section', `lacks ${heading}`, `add a \`${heading}\` section`);
+  const name = profile.flat === undefined ? named : `${slug}${profile.flat}`;
+  const path = profile.flat === undefined ? `${dir}/${slug}/${name}` : `${dir}/${name}`;
+  if (!profile.title.test(intent)) add('title', `no \`${profile.titleLine}\` line`, `make the first ${profile.flat === undefined ? 'line' : 'heading'} \`${profile.titleLine.replace('<title>', '<short title>')}\``);
+  const status = profile.statusOf(intent);
+  if (!(profile.statuses as readonly (string | undefined)[]).includes(status)) add('status', `unknown or missing status "${String(status)}"`, profile.statusFix);
+  for (const heading of profile.sections) if (!intent.includes(heading)) add('section', `lacks ${heading}`, `add a \`${heading}\` section`);
   if (section(intent, SUCCESS_HEADINGS) === undefined) add('success', 'no `## Success criteria`', 'add `## Success criteria`: each line checkable by a person or a command');
-  if ((status === 'approved' || status === 'shipped') && spec === undefined) {
-    add('spec', `is "${String(status)}" but has no ${name}`, `write ${dir}/${slug}/${name}, or set the status back to review`);
+  if ((profile.needsSpec as readonly (string | undefined)[]).includes(status) && spec === undefined) {
+    add('spec', `is "${String(status)}" but has no ${name}`, `write ${path}, or set the status back to ${profile.back}`);
   }
-  if (spec !== undefined && !REJECTION.test(spec)) add('rejected', `${name} records nothing rejected`, `add \`## Rejected alternatives\` or \`## Out of scope\` to ${name}`);
-  if (status === 'shipped') {
+  if (spec !== undefined && profile.rejection !== undefined && !profile.rejection.test(spec)) add('rejected', `${name} records nothing rejected`, `add \`## Rejected alternatives\` or \`## Out of scope\` to ${name}`);
+  if (status === profile.shipped) {
     for (const row of countless(intent)) {
       add(
         'filter-count',
@@ -75,8 +137,8 @@ const countless = (intent: string): EvidenceRow[] =>
     (row) => row.command !== undefined && NAME_FILTER.test(row.command) && !codeSpans(row.output).some((span) => PASSED_COUNT.test(span)),
   );
 
-/** True when a shipped intent records no evidence: no `## Shipped`, no `## Restated`, no evidence table. */
-export const unevidenced = (intent: string): boolean => statusOf(intent) === 'shipped' && !EVIDENCE.test(intent);
+/** True when a shipped intent records no evidence: none of its profile's evidence headings, no evidence table. */
+export const unevidenced = (intent: string, profile: IntentProfile = SDLC): boolean => profile.statusOf(intent) === profile.shipped && !profile.evidence.test(intent);
 
 /** One finding per index row of `readme` whose status cell disagrees with the intent's own header. */
 export const indexDrift = (readme: string, statuses: ReadonlyMap<string, string | undefined>): Finding[] =>
