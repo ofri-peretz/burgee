@@ -127,10 +127,13 @@ describe('the beat', () => {
     expect(existsSync(file)).toBe(false);
   });
 
+  // The first beat is written inside the call, so its stamp is no older than the call. Measuring its
+  // age after the read put a write-then-read on the clock, which a Windows runner took 338 ms over.
   it('beats at once, not a beat later', () => {
     const file = beatFile(dir, 5);
+    const before = realNow();
     startHeartbeat(file);
-    expect(beatAge(file, realNow())).toBeLessThan(HEARTBEAT_MS);
+    expect(beatAge(file, before)).toBeLessThanOrEqual(0);
   });
 
   it('starts nothing without a beat file, and leaves a running beat alone', async () => {
