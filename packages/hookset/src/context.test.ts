@@ -9,6 +9,7 @@ import { scratchDirs } from './__fixtures__/scratch-dir.js';
 import { checkContext, contextText, measureContext, tokensOf, type ContextResult } from './context.js';
 
 const scratch = scratchDirs();
+const pkgRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
 function repo(files: Record<string, string>): string {
   const root = scratch('hookset-context-');
@@ -270,13 +271,21 @@ describe('contextText', () => {
 });
 
 describe('measureContext: MCP servers', () => {
-  it("counts a pack server at the size stations.json records, and names any other server as unmeasured", () => {
+  it("names every server as unmeasured while the pack records no server size", () => {
     const root = repo({ '.mcp.json': JSON.stringify({ mcpServers: { codegraph: {}, figma: {} } }) });
     const measured = measureContext(root);
-    expect(measured.entries).toEqual([{ file: '.mcp.json#codegraph', chars: 8652, userOnly: false }]);
-    expect(measured.tokens).toBe(2163);
-    expect(measured.unmeasured).toEqual(['figma']);
+    expect(measured.entries).toEqual([]);
+    expect(measured.unmeasured).toEqual(['codegraph', 'figma']);
     expect(measureContext(repo({ '.mcp.json': '{}' })).unmeasured).toEqual([]);
+  });
+
+  it('counts a server at the size a pack records for it', () => {
+    const stations = JSON.parse(readFileSync(join(pkgRoot, 'stations.json'), 'utf8')) as { claude: { mcp: unknown[] } };
+    stations.claude.mcp = [{ id: 'figma', contextChars: 400 }];
+    const pkg = repo({ 'stations.json': JSON.stringify(stations) });
+    const measured = measureContext(repo({ '.mcp.json': JSON.stringify({ mcpServers: { codegraph: {}, figma: {} } }) }), pkg);
+    expect(measured.entries).toEqual([{ file: '.mcp.json#figma', chars: 400, userOnly: false }]);
+    expect(measured.unmeasured).toEqual(['codegraph']);
   });
 });
 

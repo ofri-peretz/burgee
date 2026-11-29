@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { scratchDirs } from './__fixtures__/scratch-dir.js';
 import {
+  checkMcp,
   checkRepo,
   checkText,
   duplicateOf,
@@ -56,17 +57,15 @@ const ALL_SCRIPTS = JSON.stringify({
 const at = (hook: string, run: string): string | undefined => duplicateOf({ hook, command: 'x', run }, STATIONS.stations)?.id;
 const unwired = (file: string, event: string, matcher: string): Problem => ({ id: 'claude-unwired', severity: 'error', message: `.claude/settings.json does not run ${file} on ${event} (${matcher})`, fix: 'run `hookset init --claude`' });
 const cmd = (file: string): { type: string; command: string } => ({ type: 'command', command: `node .claude/hooks/${file}` });
-const TIMEOUT: Record<string, number> = { 'guard-bash.mjs': 10, 'stop-after-3.mjs': 10, 'verify-before-stop.mjs': 30, 'codegraph.mjs': 30, 'worktree-sweep.mjs': 30 };
+const TIMEOUT: Record<string, number> = { 'guard-bash.mjs': 10, 'stop-after-3.mjs': 10, 'verify-before-stop.mjs': 30, 'worktree-sweep.mjs': 30 };
 const command = (file: string): { type: string; command: string; timeout?: number }[] => [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${file}"`, timeout: TIMEOUT[file] ?? 30 }];
 
 /** A verify skill a repo has filled in: the template's required lines, no placeholder left. */
+const group = (...commands: string[]): { matcher: string; hooks: { type: string; command: string; timeout: number }[] } => ({
+  matcher: '',
+  hooks: commands.map((c) => ({ type: 'command', command: c, timeout: 30 })),
+});
 const FILLED_SKILL = '---\nname: verify\ndescription: run the CLI\n---\n\n## Feature map\n\n| Feature | Reach it by | Working means |\n| --- | --- | --- |\n| help | `x --help` | exit 0 |\n';
-/** What check says about a repo that has not wired the codegraph MCP server. */
-const CODEGRAPH_UNWIRED: Problem[] = [
-  { id: 'codegraph-mcp-missing', severity: 'error', message: '.mcp.json does not run the codegraph server: CodeGraph, a prebuilt symbol graph Claude queries instead of grepping; codegraph.mjs builds its index on SessionStart', fix: 'run `hookset init --claude`' },
-  { id: 'codegraph-not-ignored', severity: 'error', message: '.gitignore does not list .codegraph/, the codegraph index', fix: 'add `.codegraph/` to .gitignore (`hookset init --claude` does)' },
-  { id: 'codegraph-mcp-disabled', severity: 'error', message: '.claude/settings.json does not enable the codegraph server, so every session asks first', fix: 'add "codegraph" to enabledMcpjsonServers (`hookset init --claude` does)' },
-];
 const fillSkill = (dir: string): void => writeFileSync(join(dir, '.claude/skills/verify/SKILL.md'), FILLED_SKILL);
 
 const STATION_OFF: Problem[] = [
@@ -123,7 +122,6 @@ describe('the package', () => {
       { event: 'PostToolUse', matcher: 'Edit|Write|MultiEdit|NotebookEdit', file: 'verify-before-stop.mjs', timeout: 30 },
       { event: 'PostToolUseFailure', matcher: 'Edit|Write|MultiEdit|NotebookEdit', file: 'verify-before-stop.mjs', timeout: 30 },
       { event: 'Stop', matcher: '', file: 'verify-before-stop.mjs', timeout: 30 },
-      { event: 'SessionStart', matcher: '', file: 'codegraph.mjs', timeout: 30 },
       { event: 'SessionStart', matcher: '', file: 'worktree-sweep.mjs', timeout: 30 },
     ]);
   });
@@ -371,7 +369,6 @@ describe('checkRepo', () => {
         { id: 'claude-missing', severity: 'error', message: '.claude/hooks/guard-bash.mjs is missing', fix: 'run `hookset init --claude`' },
         { id: 'claude-missing', severity: 'error', message: '.claude/hooks/stop-after-3.mjs is missing', fix: 'run `hookset init --claude`' },
         { id: 'claude-missing', severity: 'error', message: '.claude/hooks/verify-before-stop.mjs is missing', fix: 'run `hookset init --claude`' },
-        { id: 'claude-missing', severity: 'error', message: '.claude/hooks/codegraph.mjs is missing', fix: 'run `hookset init --claude`' },
         { id: 'claude-missing', severity: 'error', message: '.claude/hooks/worktree-sweep.mjs is missing', fix: 'run `hookset init --claude`' },
         unwired('guard-bash.mjs', 'PreToolUse', 'Bash'),
         unwired('guard-bash.mjs', 'PreToolUse', 'Edit|Write|MultiEdit|NotebookEdit'),
@@ -383,7 +380,6 @@ describe('checkRepo', () => {
         unwired('verify-before-stop.mjs', 'PostToolUse', 'Edit|Write|MultiEdit|NotebookEdit'),
         unwired('verify-before-stop.mjs', 'PostToolUseFailure', 'Edit|Write|MultiEdit|NotebookEdit'),
         unwired('verify-before-stop.mjs', 'Stop', ''),
-        unwired('codegraph.mjs', 'SessionStart', ''),
         unwired('worktree-sweep.mjs', 'SessionStart', ''),
         {
           id: 'verify-skill-missing',
@@ -391,7 +387,6 @@ describe('checkRepo', () => {
           message: '.claude/skills/verify/SKILL.md is missing: the skill that boots the app, drives the change and checks what it shows, with a feature map',
           fix: 'run `hookset init --claude`, then fill in every TODO(verify) line',
         },
-        ...CODEGRAPH_UNWIRED,
       ],
     });
     initRepo(dir, PKG, { claude: true });
@@ -431,29 +426,98 @@ describe('checkRepo', () => {
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUse (Edit|Write|MultiEdit|NotebookEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUseFailure (Edit|Write|MultiEdit|NotebookEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on Stop ()',
-      '.claude/settings.json does not run codegraph.mjs on SessionStart ()',
       '.claude/settings.json does not run worktree-sweep.mjs on SessionStart ()',
-      '.claude/settings.json does not enable the codegraph server, so every session asks first',
     ]);
     writeFileSync(join(dir, '.claude/settings.json'), '{}');
-    expect(checkRepo(dir, PKG).problems).toHaveLength(13);
+    expect(checkRepo(dir, PKG).problems).toHaveLength(11);
   });
 
-  it('wants the codegraph server pinned in .mcp.json, its index gitignored, and the server enabled', () => {
-    const dir = repo({ 'package.json': ALL_SCRIPTS, 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/hookset.json': '{}', '.gitignore': 'node_modules' });
+  it('checks a pack MCP server: pinned in .mcp.json, its index gitignored, enabled in settings', () => {
+    const server = { type: 'stdio', command: 'npx', args: ['-y', 'x@1', 'serve'] };
+    const mcp = { id: 'x', detail: 'an index', server, contextChars: 1, contextSource: 't', ignore: '.x/', allow: [] };
+    const dir = repo({ '.mcp.json': JSON.stringify({ mcpServers: { x: server } }), '.gitignore': '.x/\n', '.claude/settings.json': JSON.stringify({ enabledMcpjsonServers: ['x'] }) });
+    expect(checkMcp(dir, mcp)).toEqual([]);
+    writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { x: { ...server, args: ['y'] } } }));
+    expect(checkMcp(dir, mcp).map((p) => p.id)).toEqual(['x-mcp-drift']);
+    expect(checkMcp(repo({}), mcp).map((p) => p.id)).toEqual(['x-mcp-missing', 'x-not-ignored', 'x-mcp-disabled']);
+  });
+
+  it('runs the MCP checks for every server a pack lists, though this pack lists none', () => {
+    const stations = { ...STATIONS, claude: { files: [], hooks: [], skills: [], mcp: [{ id: 'x', detail: '', server: {}, contextChars: 1, contextSource: 't', ignore: '.x/', allow: [] }] } };
+    const pkg = repo({ 'stations.json': JSON.stringify(stations), 'package.json': read(PKG, 'package.json') });
+    const ids = checkRepo(repo({ '.claude/hookset.json': '{}' }), pkg).problems.map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(['x-mcp-missing', 'x-not-ignored', 'x-mcp-disabled']));
+  });
+
+  it('wires no MCP server and no codegraph file into a fresh repo', () => {
+    const dir = repo({ 'package.json': ALL_SCRIPTS, 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/hookset.json': '{}' });
     initRepo(dir, PKG, { claude: true });
     fillSkill(dir);
-    expect(read(dir, '.gitignore')).toBe('node_modules\n# MCP server indexes, rebuilt per session by .claude/hooks (hookset)\n.codegraph/\n');
-    expect(JSON.parse(read(dir, '.mcp.json'))).toEqual({ mcpServers: { codegraph: STATIONS.claude.mcp[0]?.server } });
+    expect(existsSync(join(dir, '.mcp.json'))).toBe(false);
+    expect(existsSync(join(dir, '.claude/hooks/codegraph.mjs'))).toBe(false);
     expect(checkRepo(dir, PKG).problems).toEqual([]);
-    const mcp = { mcpServers: { mine: { command: 'x' }, codegraph: { command: 'codegraph', args: ['serve', '--mcp'] } } };
-    writeFileSync(join(dir, '.mcp.json'), JSON.stringify(mcp));
-    expect(checkRepo(dir, PKG).problems.map((p) => p.id)).toEqual(['codegraph-mcp-drift']);
-    // init puts the pin back and keeps the repo's own servers.
+  });
+
+  it('removes the retired codegraph wiring it installed, and keeps what the repo added', () => {
+    const OLD_PIN = { type: 'stdio', command: 'npx', args: ['-y', '@colbymchenry/codegraph@1.6.4', 'serve', '--mcp', '--no-telemetry'], env: { CODEGRAPH_TELEMETRY: '0' } };
+    const OWN = 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/mine.mjs"';
+    const dir = repo({
+      'lefthook.yml': lefthookTemplate(STATIONS, REF),
+      '.claude/hooks/codegraph.mjs': '// codegraph. Canonical copy: burgee packages/hookset/claude/.\n',
+      '.claude/settings.json': JSON.stringify({
+        hooks: { SessionStart: [group('node "$CLAUDE_PROJECT_DIR/.claude/hooks/codegraph.mjs"', OWN)], Notification: [group('node "$CLAUDE_PROJECT_DIR/.claude/hooks/codegraph.mjs"')] },
+        enabledMcpjsonServers: ['codegraph', 'mine'],
+        permissions: { allow: ['Bash(ls)', 'mcp__codegraph__codegraph_explore'] },
+      }),
+      '.mcp.json': JSON.stringify({ mcpServers: { codegraph: OLD_PIN, mine: { command: 'x' } } }),
+    });
+    const result = initRepo(dir, PKG, { claude: true });
+    expect(result.written).toContain('.claude/hooks/codegraph.mjs');
+    expect(existsSync(join(dir, '.claude/hooks/codegraph.mjs'))).toBe(false);
+    const settings = JSON.parse(read(dir, '.claude/settings.json')) as { hooks: Record<string, { hooks: { command: string }[] }[]>; enabledMcpjsonServers: string[]; permissions: { allow: string[] } };
+    expect(settings.hooks['SessionStart']?.flatMap((g) => g.hooks.map((h) => h.command))).toEqual([OWN, 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/worktree-sweep.mjs"']);
+    expect(settings.hooks['Notification']).toBeUndefined();
+    expect(settings.enabledMcpjsonServers).toEqual(['mine']);
+    expect(settings.permissions.allow).toEqual(['Bash(ls)']);
+    expect(JSON.parse(read(dir, '.mcp.json'))).toEqual({ mcpServers: { mine: { command: 'x' } } });
+    expect(initRepo(dir, PKG, { claude: true }).written).toEqual([]);
+  });
+
+  it('keeps a codegraph.mjs the repo wrote itself', () => {
+    const dir = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/hooks/codegraph.mjs': '// our own index hook\n' });
+    expect(initRepo(dir, PKG, { claude: true }).written).not.toContain('.claude/hooks/codegraph.mjs');
+    expect(read(dir, '.claude/hooks/codegraph.mjs')).toBe('// our own index hook\n');
+  });
+
+  it('leaves permissions that have no allow list as they are', () => {
+    const dir = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/settings.json': JSON.stringify({ permissions: { deny: ['Bash(rm)'] } }) });
     initRepo(dir, PKG, { claude: true });
-    expect(Object.keys((JSON.parse(read(dir, '.mcp.json')) as { mcpServers: object }).mcpServers)).toEqual(['mine', 'codegraph']);
-    expect(read(dir, '.gitignore').match(/\.codegraph\//g)).toHaveLength(1);
-    expect(checkRepo(dir, PKG).problems).toEqual([]);
+    expect((JSON.parse(read(dir, '.claude/settings.json')) as { permissions: unknown }).permissions).toEqual({ deny: ['Bash(rm)'] });
+  });
+
+  it('keeps a codegraph server that differs from the old pin, and a codegraph.mjs the repo wrote', () => {
+    const own = { type: 'stdio', command: 'codegraph', args: ['serve'] };
+    const dir = repo({
+      'lefthook.yml': lefthookTemplate(STATIONS, REF),
+      '.claude/hooks/codegraph.mjs': '// mine\n',
+      '.mcp.json': JSON.stringify({ mcpServers: { codegraph: own } }),
+    });
+    initRepo(dir, PKG, { claude: true });
+    expect(read(dir, '.claude/hooks/codegraph.mjs')).toBe('// mine\n');
+    expect(JSON.parse(read(dir, '.mcp.json'))).toEqual({ mcpServers: { codegraph: own } });
+  });
+
+  it('enables the typescript-lsp plugin, merging into enabledPlugins and never flipping an explicit false', () => {
+    const LSP = 'typescript-lsp@claude-plugins-official';
+    const fresh = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF) });
+    initRepo(fresh, PKG, { claude: true });
+    expect((JSON.parse(read(fresh, '.claude/settings.json')) as { enabledPlugins: object }).enabledPlugins).toEqual({ [LSP]: true });
+    const merged = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/settings.json': JSON.stringify({ enabledPlugins: { 'other@x': true } }) });
+    initRepo(merged, PKG, { claude: true });
+    expect((JSON.parse(read(merged, '.claude/settings.json')) as { enabledPlugins: object }).enabledPlugins).toEqual({ 'other@x': true, [LSP]: true });
+    const off = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/settings.json': JSON.stringify({ enabledPlugins: { [LSP]: false } }) });
+    initRepo(off, PKG, { claude: true });
+    expect((JSON.parse(read(off, '.claude/settings.json')) as { enabledPlugins: object }).enabledPlugins).toEqual({ [LSP]: false });
   });
 
   it('wants the verify skill to keep its name and its feature map', () => {
@@ -535,13 +599,10 @@ describe('initRepo', () => {
         '.claude/hooks/guard-bash.mjs',
         '.claude/hooks/stop-after-3.mjs',
         '.claude/hooks/verify-before-stop.mjs',
-        '.claude/hooks/codegraph.mjs',
         '.claude/hooks/worktree-sweep.mjs',
         '.claude/hookset.json',
         '.claude/skills/verify/SKILL.md',
         '.claude/settings.json',
-        '.mcp.json',
-        '.gitignore',
       ],
     });
     expect(read(dir, '.claude/skills/verify/SKILL.md')).toBe(readFileSync(join(PKG, 'claude/skills/verify/SKILL.md'), 'utf8'));
@@ -565,10 +626,9 @@ describe('initRepo', () => {
               { matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: command('verify-before-stop.mjs') },
             ],
             Stop: [{ matcher: '', hooks: command('verify-before-stop.mjs') }],
-            SessionStart: [{ matcher: '', hooks: [...command('codegraph.mjs'), ...command('worktree-sweep.mjs')] }],
+            SessionStart: [{ matcher: '', hooks: command('worktree-sweep.mjs') }],
           },
-          enabledMcpjsonServers: ['codegraph'],
-          permissions: { allow: ['mcp__codegraph__codegraph_explore'] },
+          enabledPlugins: { 'typescript-lsp@claude-plugins-official': true },
         },
       ),
     );
@@ -587,16 +647,13 @@ describe('initRepo', () => {
       '.claude/hooks/guard-bash.mjs',
       '.claude/hooks/stop-after-3.mjs',
       '.claude/hooks/verify-before-stop.mjs',
-      '.claude/hooks/codegraph.mjs',
       '.claude/hooks/worktree-sweep.mjs',
       '.claude/skills/verify/SKILL.md',
       '.claude/settings.json',
-      '.mcp.json',
-      '.gitignore',
     ]);
     expect(read(dir, '.claude/hookset.json')).toBe('{"frozen":["a/**"]}');
     const merged = JSON.parse(read(dir, '.claude/settings.json')) as { permissions: unknown; hooks: Record<string, { matcher?: string; hooks: { command: string }[] }[]> };
-    expect(merged.permissions).toEqual({ allow: ['Bash(ls)', 'mcp__codegraph__codegraph_explore'] });
+    expect(merged.permissions).toEqual({ allow: ['Bash(ls)'] });
     expect(Object.keys(merged.hooks)).toEqual(['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop', 'SessionStart']);
     expect(merged.hooks['PreToolUse']?.map((g) => [g.matcher, g.hooks.length])).toEqual([
       ['Bash', 2],
@@ -697,9 +754,7 @@ describe('the checks, at their edges', () => {
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUse (Edit|Write|MultiEdit|NotebookEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on PostToolUseFailure (Edit|Write|MultiEdit|NotebookEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on Stop ()',
-      '.claude/settings.json does not run codegraph.mjs on SessionStart ()',
       '.claude/settings.json does not run worktree-sweep.mjs on SessionStart ()',
-      '.claude/settings.json does not enable the codegraph server, so every session asks first',
     ]);
   });
 

@@ -42,7 +42,7 @@ describe('the pack as consumers lint it', () => {
   // cannot be fixed where it is reported. agents' oxlint (unicorn/prefer-string-starts-ends-with) rejected
   // `/^Merge /.test(…)` in guard-bash 1.4.1: a regex that is only an anchored literal is startsWith/endsWith.
   const ANCHORED_LITERAL = /\/\^[\w :-]+\/[a-z]*\.test\(|\/[\w :-]+\$\/[a-z]*\.test\(/u;
-  it.each(['guard-bash.mjs', 'stop-after-3.mjs', 'verify-before-stop.mjs', 'codegraph.mjs', 'worktree-sweep.mjs'])(
+  it.each(['guard-bash.mjs', 'stop-after-3.mjs', 'verify-before-stop.mjs', 'worktree-sweep.mjs'])(
     '%s tests no anchored literal with a regex',
     (file) => {
       const hits = readFileSync(join(CLAUDE, file), 'utf8')
@@ -178,7 +178,7 @@ describe('stop-after-3', () => {
 describe('verify-before-stop', () => {
   it('passes its own cases', () => {
     const r = spawnSync(process.execPath, [join(CLAUDE, 'verify-before-stop.mjs'), '--self-test'], { encoding: 'utf8' });
-    expect(r.stdout).toBe('ok: 19 cases\n');
+    expect(r.stdout).toBe('ok: 20 cases\n');
   });
 
   it('sends a turn back once when code changed after the last passing test run, and lets it end after a pass', () => {
@@ -218,23 +218,6 @@ describe('verify-before-stop', () => {
     writeFileSync(join(dir, 'README.md'), '# x\n');
     const stop = { session_id: `vitest-vbs-ign-${String(process.pid)}`, hook_event_name: 'Stop', cwd: dir };
     expect(hook('verify-before-stop.mjs', stop, { CLAUDE_PROJECT_DIR: dir })).toBe('');
-  });
-});
-
-describe('codegraph', () => {
-  it('passes its own cases', () => {
-    const r = spawnSync(process.execPath, [join(CLAUDE, 'codegraph.mjs'), '--self-test'], { encoding: 'utf8' });
-    expect(r.stdout).toMatch(/^ok: \d+ cases\n$/);
-    expect(r.status).toBe(0);
-  });
-
-  it('prints nothing and starts nothing with no codegraph server, off, or on any other event', () => {
-    const dir = scratch('hookset-codegraph-');
-    expect(hook('codegraph.mjs', { hook_event_name: 'SessionStart' }, { CLAUDE_PROJECT_DIR: dir })).toBe('');
-    writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { codegraph: { args: ['-y', '@colbymchenry/codegraph@1.6.4'] } } }));
-    expect(hook('codegraph.mjs', { hook_event_name: 'PreToolUse', tool_name: 'Grep', tool_input: { pattern: 'fooBar' } }, { CLAUDE_PROJECT_DIR: dir })).toBe('');
-    expect(hook('codegraph.mjs', { hook_event_name: 'SessionStart' }, { CLAUDE_PROJECT_DIR: dir, HOOKSET_CODEGRAPH: '0' })).toBe('');
-    expect(hook('codegraph.mjs', 'not json')).toBe('');
   });
 });
 

@@ -100,11 +100,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/codegraph.mjs\"",
-            "timeout": 30
-          },
-          {
-            "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree-sweep.mjs\"",
             "timeout": 30
           }
@@ -112,8 +107,7 @@
       }
     ]
   },
-  "enabledMcpjsonServers": ["codegraph"],
-  "permissions": {
-    "allow": ["mcp__codegraph__codegraph_explore"]
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true
   }
 }

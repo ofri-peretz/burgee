@@ -38,9 +38,6 @@ private until it has run in every Interlace repo. Intent: [`.sdlc/intents/hookse
     uncommitted code; ending a turn while uncommitted code differs from it sends the turn back once
     to run the tests or the verify skill. Docs and the globs under `verifyIgnore` in
     `.claude/hookset.json` do not count; the second stop of a turn always ends it.
-  - `codegraph.mjs` (SessionStart): builds the CodeGraph index in the background (`init` on a
-    fresh clone, `sync` otherwise) when `.mcp.json` runs the `codegraph` server, which `init
-    --claude` adds at the pinned version along with `.codegraph/` in `.gitignore`.
   - `worktree-sweep.mjs` (SessionStart): at most once a day per clone, starts the repo's own
     `hookset worktrees --prune` in the background, which removes only worktrees that hold no work.
     `HOOKSET_WORKTREES=0` turns it off, `HOOKSET_WORKTREES_OLDER_THAN=<days>` sets the age, and
@@ -51,11 +48,10 @@ private until it has run in every Interlace repo. Intent: [`.sdlc/intents/hookse
     `## Feature map`.
 
 - **`hookset init`** writes the smallest `lefthook.yml` that pulls the presets (`--force` adds them
-  to a hand-written one, `--claude` vendors and wires the pack). **`hookset check`** exits 1 on a
+  to a hand-written one, `--claude` vendors and wires the pack, enables the `typescript-lsp` plugin, and removes the retired CodeGraph wiring). **`hookset check`** exits 1 on a
   missing station script, an unpinned remote, a workflow `uses:` that names a tag or branch
   instead of a commit SHA, a hand-written step that repeats a preset, a
-  vendored Claude hook that drifted, a verify skill that is missing or not filled in, or a
-  codegraph server that is missing, drifted from its pin, not enabled or not gitignored. Both take `--json`.
+  vendored Claude hook that drifted, or a verify skill that is missing or not filled in. Both take `--json`.
 
 ## In another repo's CI
 
