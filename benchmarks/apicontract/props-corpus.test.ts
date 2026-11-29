@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { foldProps, propsRow, renderPropsSummary, type PropsRow } from './props-corpus.js';
+import { budgetFor, foldProps, propsRow, renderPropsSummary, TIMING_TIMEOUT_MS, type PropsRow } from './props-corpus.js';
 
 const tally = (checked: number, failed = 0, discarded = 0): { checked: number; discarded: number; failed: number } => ({ checked, discarded, failed });
 
@@ -135,5 +135,18 @@ describe('foldProps', () => {
     const text = renderPropsSummary(foldProps(rows, { runs: 1000, seed: 1 }), 'r');
     expect(text).toContain('Contracts that did not run (unmeasured):\n\n- `b` (document): no input format reads bad.json. fix: pass a document one of these reads: openapi\n- `c` (document): boom\n');
     expect(renderPropsSummary(foldProps(rows.slice(0, 2), { runs: 1000, seed: 1 }), 'r')).not.toContain('Contracts that did not run');
+  });
+});
+
+describe('budgetFor', () => {
+  it('gives the timing pairs (the GitHub and Stripe specs) a budget they finish in, and every other contract the flag', () => {
+    // Measured 2026-11-29 on a 4-core box: the six timing pairs passed in 307-381 s, over 300 s.
+    expect(TIMING_TIMEOUT_MS).toBeGreaterThanOrEqual(2 * 381_000);
+    expect(budgetFor(true, 300_000)).toBe(TIMING_TIMEOUT_MS);
+    expect(budgetFor(false, 300_000)).toBe(300_000);
+  });
+
+  it('never shortens a budget the flag raised past the timing budget', () => {
+    expect(budgetFor(true, 2 * TIMING_TIMEOUT_MS)).toBe(2 * TIMING_TIMEOUT_MS);
   });
 });
