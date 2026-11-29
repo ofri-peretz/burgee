@@ -566,6 +566,6 @@ exports[`the schema an agent reads > is pinned whole 1`] = `
     "tty": "text",
   },
   "schemaVersion": 1,
-  "version": "5.1.0",
+  "version": "1.2.3",
 }
 `;
