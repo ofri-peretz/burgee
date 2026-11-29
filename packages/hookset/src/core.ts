@@ -536,7 +536,7 @@ type HookGroup = { matcher?: string; hooks: { type: string; command: string; tim
 type Settings = { hooks?: Record<string, HookGroup[]>; enabledMcpjsonServers?: string[]; enabledPlugins?: Record<string, boolean>; permissions?: { allow?: string[] } & Record<string, unknown> } & Record<string, unknown>;
 
 /**
- * What hookset 1.x installed and no longer does (CodeGraph cost +21% over plain grep in the
+ * What hookset 1.x installed and no longer does (CodeGraph cost +22.5% over plain grep in the
  * 2026-11 bench, scripts/codegraph-bench). `init` removes these where it recognises them as its own;
  * a repo's own hooks, servers and permissions are never touched.
  */
