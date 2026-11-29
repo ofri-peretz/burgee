@@ -476,6 +476,12 @@ describe('checkRepo', () => {
     expect(initRepo(dir, PKG, { claude: true }).written).toEqual([]);
   });
 
+  it('leaves permissions that have no allow list as they are', () => {
+    const dir = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/settings.json': JSON.stringify({ permissions: { deny: ['Bash(rm)'] } }) });
+    initRepo(dir, PKG, { claude: true });
+    expect((JSON.parse(read(dir, '.claude/settings.json')) as { permissions: unknown }).permissions).toEqual({ deny: ['Bash(rm)'] });
+  });
+
   it('keeps a codegraph server that differs from the old pin, and a codegraph.mjs the repo wrote', () => {
     const own = { type: 'stdio', command: 'codegraph', args: ['serve'] };
     const dir = repo({

@@ -500,7 +500,7 @@ export function initRepo(repo: string, pkg: string, options: { force?: boolean; 
     for (const skill of stations.claude.skills) if (!existsSync(join(repo, skill.path))) write(skill.path, readText(join(pkg, skill.template)));
     write('.claude/settings.json', mergeSettings(repo, stations));
     if (existsSync(join(repo, '.mcp.json'))) write('.mcp.json', mergeMcp(repo));
-    if (existsSync(join(repo, '.gitignore'))) write('.gitignore', mergeIgnore(repo, stations));
+    // ponytail: the pack ships no MCP server, so init writes no index ignore; add mergeIgnore back with one.
     const vendored = join(repo, '.claude', 'hooks', RETIRED.file);
     // Only a copy hookset vendored: its header names the canonical copy.
     if (existsSync(vendored) && readText(vendored).includes(RETIRED.vendoredMarker)) {
@@ -565,17 +565,6 @@ function mergeMcp(repo: string): string {
   if (JSON.stringify(kept[RETIRED.server]) === JSON.stringify(RETIRED.pin)) delete kept[RETIRED.server];
   mcp.mcpServers = kept;
   return prettyJson(mcp);
-}
-
-/** .gitignore with each pack server's index folder appended when it is not listed yet. */
-function mergeIgnore(repo: string, stations: Stations): string {
-  const file = join(repo, '.gitignore');
-  const text = existsSync(file) ? readText(file) : '';
-  const lines = text.split(/\r?\n/).map((l) => l.trim());
-  const missing = stations.claude.mcp.map((m) => m.ignore).filter((i) => !lines.includes(i));
-  if (missing.length === 0) return text;
-  const sep = text === '' || text.endsWith('\n') ? '' : '\n';
-  return `${text}${sep}# MCP server indexes, rebuilt per session by .claude/hooks (hookset)\n${missing.join('\n')}\n`;
 }
 
 /**
@@ -646,6 +635,7 @@ function mergeSettings(repo: string, stations: Stations): string {
   settings.hooks = Object.fromEntries(events);
   // The pack ships no MCP server now; only the retired one is taken back out.
   const servers = settings.enabledMcpjsonServers?.filter((id) => id !== RETIRED.server);
+  // Stryker disable next-line ConditionalExpression: equivalent, prettyJson drops an undefined key
   if (servers) settings.enabledMcpjsonServers = servers;
   const allow = settings.permissions?.allow?.filter((a) => a !== RETIRED.allow);
   if (allow) settings.permissions = { ...settings.permissions, allow };
