@@ -476,6 +476,12 @@ describe('checkRepo', () => {
     expect(initRepo(dir, PKG, { claude: true }).written).toEqual([]);
   });
 
+  it('keeps a codegraph.mjs the repo wrote itself', () => {
+    const dir = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/hooks/codegraph.mjs': '// our own index hook\n' });
+    expect(initRepo(dir, PKG, { claude: true }).written).not.toContain('.claude/hooks/codegraph.mjs');
+    expect(read(dir, '.claude/hooks/codegraph.mjs')).toBe('// our own index hook\n');
+  });
+
   it('leaves permissions that have no allow list as they are', () => {
     const dir = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/settings.json': JSON.stringify({ permissions: { deny: ['Bash(rm)'] } }) });
     initRepo(dir, PKG, { claude: true });

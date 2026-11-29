@@ -661,7 +661,7 @@ function removeRetiredHook(repo: string): boolean {
     return false;
   }
   if (!text.includes(RETIRED.vendoredMarker)) return false;
-  rmSync(vendored, { force: true });
+  rmSync(vendored);
   return true;
 }
 
