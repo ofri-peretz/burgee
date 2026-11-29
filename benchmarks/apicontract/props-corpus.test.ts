@@ -103,6 +103,10 @@ describe('foldProps', () => {
     expect(summary.checked).toEqual({ agreement: 10_000, 'round-trip': 10_000, normalise: 10_000, soundness: 2000 });
     expect(summary.counterexamples).toEqual({ agreement: 1, 'round-trip': 0, normalise: 0, soundness: 1 });
     expect(summary.failing).toEqual([{ id: 'p', kind: 'pair' }]);
+    expect(summary.notRun).toEqual([
+      { id: 'b', kind: 'document', error: 'no input format reads bad.json. fix: pass a document one of these reads: openapi' },
+      { id: 'c', kind: 'document', error: 'boom' },
+    ]);
     expect(summary.medianMs).toBe(2000);
   });
 
@@ -125,5 +129,11 @@ describe('foldProps', () => {
     expect(text).toContain('| soundness | 2000 | 1 |');
     expect(text).toContain('2 contract(s) did not run (unread, crashed or timed out): unmeasured, not passed.');
     expect(text).toContain('- `p` (replay: `contractdiff props <new> --against <old> --runs 1000 --seed 1`)');
+  });
+
+  it('names each contract that did not run and why, so an unmeasured contract is never anonymous', () => {
+    const text = renderPropsSummary(foldProps(rows, { runs: 1000, seed: 1 }), 'r');
+    expect(text).toContain('Contracts that did not run (unmeasured):\n\n- `b` (document): no input format reads bad.json. fix: pass a document one of these reads: openapi\n- `c` (document): boom\n');
+    expect(renderPropsSummary(foldProps(rows.slice(0, 2), { runs: 1000, seed: 1 }), 'r')).not.toContain('Contracts that did not run');
   });
 });
