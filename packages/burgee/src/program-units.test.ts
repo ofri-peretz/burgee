@@ -29,7 +29,11 @@ async function brand(argv: string[]): Promise<{ flag?: string; files: string[]; 
 
 describe('the schema an agent reads', () => {
   it('is pinned whole', async () => {
-    const { stdout, code } = await runCommand(program, ['--schema']);
+    // The program's version is its entry's nearest package.json (V4); under vitest that would be
+    // vitest's own, so each dependency bump rewrote the snapshot. A scratch entry holds it still.
+    const entryDir = scratch();
+    writeFileSync(join(entryDir, 'package.json'), JSON.stringify({ name: 'burgee-schema-entry', version: '1.2.3' }));
+    const { stdout, code } = await runCommand(program, ['--schema'], { entry: join(entryDir, 'cli.mjs') });
     expect(code).toBe(0);
     expect(JSON.parse(stdout)).toMatchSnapshot();
   });
