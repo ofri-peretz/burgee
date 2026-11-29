@@ -19,10 +19,10 @@ import { ExitCode } from 'burgee';
 import { declaredPool } from './declared-pool.js';
 import { VITEST_SAID } from './dry-failure.js';
 import { BEAT_ENV, beatFile, CPU_SAMPLE_MS } from './heartbeat.js';
+import { inlineAllBut } from './inline-deps.js';
 import { treeRss } from './memory.js';
 import { resolveEsm } from './resolve.js';
 import { ACTIVE_MUTANT_ENV, TRACK_READS_ENV, argv, env, exit, killGroup, pid, serverGroups, stderr } from './runtime.js';
-import { inlineAllBut } from './inline-deps.js';
 import { instrumentedSources } from './vite-plugin.js';
 
 export interface ServerConfig {

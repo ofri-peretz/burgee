@@ -13,5 +13,6 @@ const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A `server.deps.inline` pattern matching every module id outside `ownDir` (oxmutate's dist). */
 export function inlineAllBut(ownDir: string): RegExp {
   const dir = ownDir.replaceAll('\\', '/').replace(/\/+$/, '');
+  // eslint-disable-next-line secure-coding/detect-non-literal-regexp -- the one run-time part is oxmutate's own install directory, escaped above
   return new RegExp(`^(?!.*${escape(dir)}/)`);
 }
