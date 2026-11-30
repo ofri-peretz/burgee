@@ -17,20 +17,24 @@ of that number (CPU, process start, I/O, repeated work), and the fix that matche
 ## Why now
 
 Anthropic moved parts of its stack to Rust. That is a long-running, high-volume, CPU-bound server,
-the case where native pays. Our hot paths are different, measured on this machine on 2026-11-29
-(load ~111, mean of 10 runs):
+the case where native pays. Our hot paths are short-lived processes. Measured by
+`packages/hookset/scripts/startup-bench/bench.mjs` (mean of 10 runs, numbers in its
+`results.json`, 2026-11-30, cloud container, load 0.1):
 
-| Command                                | Time     |
-| :------------------------------------- | :------- |
-| `/usr/bin/true`                        | 150.9 ms |
-| `node -e 0`                            | 121.3 ms |
-| `guard-bash.mjs` (PreToolUse Bash)     | 117.5 ms |
-| `stop-after-3.mjs` (PostToolUse)       | 120.4 ms |
-| `verify-before-stop.mjs` (PostToolUse) | 128.5 ms |
+| Command                                | Time    |
+| :------------------------------------- | :------ |
+| `/usr/bin/true`                        | 3.3 ms  |
+| `node -e 0`                            | 31.3 ms |
+| `guard-bash.mjs` (PreToolUse Bash)     | 42.1 ms |
+| `stop-after-3.mjs` (PostToolUse)       | 52.3 ms |
+| `verify-before-stop.mjs` (PostToolUse) | 99.5 ms |
 
-A native binary that does nothing costs as much as Node doing the hook's work, so a Rust port of
-the Claude hooks saves about nothing. What costs is the count: each tool call starts 2–4 hook
-processes, and endpoint security scans each start.
+On an idle machine Node's start is about 28 ms of each hook and the hook's own work 11–68 ms, so a
+native port would save at most the start. Under heavy load the start cost grows for every
+process alike: a first reading on 2026-11-29 on a laptop at load ~111 put `/usr/bin/true` at the
+same ~120 ms as the Node hooks, but that run left no file, so its numbers are _unmeasured_ here
+until the bench runs at that load. Either way the count is what
+multiplies: each tool call starts 2–4 hook processes, and endpoint security scans each start.
 
 Pre-push `weight-page` already runs esbuild (Go). It timed out at its 2m budget on a
 changelog-only push because a `.md` under `packages/` counted as an input. The fix was its
@@ -62,4 +66,4 @@ trigger (this PR), not its language.
 - Does one dispatcher per event beat the startup cost of loading every check, at our check count?
 - Which CI paths (lint, type-check, the scorecard) are CPU-bound rather than start-bound? Not
   measured yet; oxlint/tsgo are the native candidates if they are.
-- Can Node's compile cache (`module.enableCompileCache`) cut the remaining ~120 ms per start?
+- Can Node's compile cache (`module.enableCompileCache`) cut the ~28 ms of each Node start (startup-bench)?
