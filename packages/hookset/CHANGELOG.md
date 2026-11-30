@@ -1,5 +1,11 @@
 # hookset
 
+## 1.7.1
+
+### Patch Changes
+
+- [#1949](https://github.com/ofri-peretz/burgee/pull/1949) [`2225078`](https://github.com/ofri-peretz/burgee/commit/2225078920e56175f9ef3a20fa42297cd8f1b888) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - The Claude pack passes oxlint's correctness, suspicious and perf categories, so a consumer that lints its whole tree (serverless does) no longer fails on the vendored `guard-bash.mjs` and `verify-before-stop.mjs`. A pack test runs oxlint over every hook to keep it that way.
+
 ## 1.7.0
 
 ### Minor Changes
