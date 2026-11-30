@@ -16,6 +16,7 @@ dropGitEnv();
  * (windows-lane-holds R3c), and this is its fix: these files run after the pool, one at a time.
  */
 export const SHELL_DRIVING = [
+  'scripts/auto-merge-spec-gate-lock.test.ts',
   'scripts/bot-merge-hold-lock.test.ts',
   'scripts/changelog-section.test.ts',
   'scripts/deploy-lock.test.ts',
