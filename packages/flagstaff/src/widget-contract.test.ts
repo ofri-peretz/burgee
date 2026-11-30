@@ -22,7 +22,6 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { type Clock, type FrameWriter, frameWriter, type Writer } from './loop.js';
 import { type Component } from './plugin.js';
-// eslint-disable-next-line import-next/consistent-type-specifier-style -- a declaration file has no module to load: inline `type` specifiers leave `import './widget-contract.js'` behind under verbatimModuleSyntax, and that fails at runtime
 import type { Clock as PinnedClock, Component as PinnedComponent, FrameWriter as PinnedFrameWriter, frameWriter as pinnedFrameWriter, Writer as PinnedWriter } from './widget-contract.js';
 
 const pkgRoot = fileURLToPath(new URL('..', import.meta.url));

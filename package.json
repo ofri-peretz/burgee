@@ -130,7 +130,7 @@
     "eslint-plugin-drizzle-security": "^2.0.2",
     "eslint-plugin-express-security": "^4.0.2",
     "eslint-plugin-gemini-security": "^2.0.2",
-    "eslint-plugin-import-next": "^3.0.2",
+    "eslint-plugin-import-next": "^4.2.3",
     "eslint-plugin-jwt-security": "^4.0.2",
     "eslint-plugin-knex-security": "^2.0.2",
     "eslint-plugin-lambda-security": "^3.0.2",
