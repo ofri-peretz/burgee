@@ -1,5 +1,11 @@
 # replz
 
+## 1.3.0
+
+### Minor Changes
+
+- [#1936](https://github.com/ofri-peretz/burgee/pull/1936) [`7602270`](https://github.com/ofri-peretz/burgee/commit/76022705d3efb97f052080627f93d90d7e6e1799) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `replz scorecard --ci` scores pass^3 per CI check from its re-runs: every completed workflow run in the window is read through `gh`, a run that passed after re-runs counts its earlier attempts as failures on passing code, and `--json` lists each check under `checks`, the least reliable first. `minPassK` in the band file holds it.
+
 ## 1.2.1
 
 ### Patch Changes
