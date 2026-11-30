@@ -45,7 +45,8 @@ visible checks miss; `replz` grades the checks against bugs that happened, but o
 ## Success criteria
 
 - `npx <runner> --check` exits non-zero when a scenario fails, proven on a seeded regression.
-- At least one package (burgee) has ≥ 20 scenarios drawn from real failures (E-14 sizing).
+- At least one package (burgee) has ≥ 20 scenarios drawn from real failures: Anthropic's
+  "start with 20–50 tasks drawn from real failures" (interlace `docs/ai-sdlc/EVIDENCE.md#e-14`).
 - The builder agent's session cannot read the scenario files: a test runs the agent's
   read-deny configuration against the scenario path and expects a refusal.
 - Per merged PR, the satisfaction score is recorded; the scorecard reports the share of merged
