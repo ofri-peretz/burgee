@@ -262,6 +262,29 @@ describe('runScorecard on a real repository', () => {
     writeFileSync(join(dir, '.sdlc/replz/triage.json'), JSON.stringify({ dismissed: { x: '', 1: ' ' } }));
     await expect(runScorecard(options)).rejects.toThrow('.sdlc/replz/triage.json dismisses 1, x without a pull request number and a reason');
   });
+
+  it('reads CI through gh when asked, resolving the repository unless a slug is given', async () => {
+    const dir = scratch('scorecard-ci-');
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.email', 'a@b.c');
+    git(dir, 'config', 'user.name', 'a');
+    git(dir, 'commit', '-q', '--allow-empty', '-m', `feat: a (#1)\n\n${RECEIPT}`);
+    const asked: string[] = [];
+    const ci = (args: readonly string[]): Promise<string> => {
+      asked.push(args.find((arg) => arg.startsWith('repos/')) as string);
+      if (asked.at(-1) === 'repos/{owner}/{repo}') return Promise.resolve('o/r\n');
+      return Promise.resolve(asked.length === 2 ? '{"workflow":"ci.yml","attempt":2,"conclusion":"success"}\n' : '');
+    };
+    const options = { repo: dir, ref: 'main', days: 1, cases: '.sdlc/replz/cases', git: (args: readonly string[]) => Promise.resolve(git(dir, ...args)), now: () => new Date('2026-11-20T05:00:00Z'), ci };
+    const data = await runScorecard(options);
+    expect(data).toMatchObject({ passK: { value: 0.125 }, checks: [{ workflow: 'ci.yml', runs: 1, attempts: 2, reruns: 1, passK: 0.125 }] });
+    expect(asked).toHaveLength(1 + 10);
+    expect(asked[1]).toMatch(/^repos\/o\/r\/actions\/runs\?/u);
+    asked.length = 0;
+    await runScorecard({ ...options, slug: 'x/y' });
+    expect(asked[0]).toMatch(/^repos\/x\/y\/actions\/runs\?/u);
+    expect(await runScorecard({ ...options, ci: undefined })).toMatchObject({ passK: { value: null }, checks: [] });
+  });
 });
 
 describe('the edges of each reader', () => {
@@ -400,7 +423,7 @@ describe('the edges of the score', () => {
     ];
     const card = scorecard({ commits, since: '2026-11-01', traced: new Map([['f', commits.slice(1).map((commit) => commit.sha)]]), cased: new Set([1]) });
     const text = scorecardText(card);
-    expect(text.split('\n').slice(0, 11)).toEqual([
+    expect(text.split('\n').slice(0, 13)).toEqual([
       'verification scorecard since 2026-11-01: 12 merged pull requests, 1 fixes or reverts (0 untraceable)',
       '',
       'escape rate        91.7%  11 of 12 merged pull requests: 1 confirmed, 10 to triage, 0 dismissed',
@@ -411,9 +434,11 @@ describe('the edges of the score', () => {
       '                          next: run `replz run --set test --record` to score the reviewer and the checks on the case set',
       'false alarms  unmeasured  no recorded run',
       '                          next: run `replz run --set test --record` to score the reviewer and the checks on the case set',
+      'pass^3        unmeasured  CI not read',
+      '                          next: run `replz scorecard --ci` to read the CI runs and their re-runs through gh',
       '',
     ]);
-    expect(text.split('\n').slice(11)).toEqual([
+    expect(text.split('\n').slice(13)).toEqual([
       'escapes (newest first):',
       '  #1 2026-11-20 confirmed traced fixed by #100  feat: 0 (#1)',
       ...Array.from({ length: 9 }, (_, index) => `  #${String(index + 2)} 2026-11-${String(19 - index)} suspect   traced fixed by #100  feat: ${String(index + 1)} (#${String(index + 2)})`),
@@ -433,6 +458,17 @@ describe('the edges of a band', () => {
   const card = scorecard({ commits: COMMITS, since: '2026-11-01', traced: new Map([['s8', ['s4']]]), cased: new Set() });
   const report = { bugs: 4, controls: 2, recall: [{ stage: 'final', found: 1 }], falseAlarms: 0 };
   const ran = scorecard({ commits: COMMITS, since: '2026-11-01', traced: new Map([['s8', ['s4']]]), cased: new Set(), history: { date: '2026-11-20', set: 'test', report } });
+
+  it('holds pass^3 to its band once CI is read, and leaves it out until then', () => {
+    const ci = [{ workflow: 'ci.yml', runs: 3, attempts: 4, reruns: 1, passK: 0.422 }];
+    const read = scorecard({ commits: COMMITS, since: '2026-11-01', traced: new Map(), cased: new Set(), ci });
+    expect(read.checks).toEqual(ci);
+    expect(card.checks).toEqual([]);
+    expect(scorecardText(read)).toContain('pass^3             42.2%  1 re-run across 3 green CI runs (4 attempts)');
+    expect(breaches(read, { minPassK: 0.422 })).toEqual([]);
+    expect(breaches(read, { minPassK: 0.5 })).toEqual([`pass^3 42.2% is below its band 50.0%. fix: ${read.passK.next}`]);
+    expect(breaches(card, { minPassK: 0.99 })).toEqual([]);
+  });
 
   it('holds a value equal to its band inside it', () => {
     expect(breaches(ran, { maxEscapeRate: 0.4, minReceipts: 0.6, minRecall: 0.25 })).toEqual([]);
