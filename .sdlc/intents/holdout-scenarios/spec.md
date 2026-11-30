@@ -2,6 +2,9 @@
 
 Intent: [`intent.md`](./intent.md). **Status:** review (awaiting the Design→Build gate).
 
+> burgee#1944 landed this file on `main` through `auto-merge.yml` before the owner read it.
+> Landing is not acceptance: Build starts only once the owner sets this status to `approved`.
+
 Scope is one family for three weeks: `packages/hookset/`. The runner stays a script under
 `scripts/holdout/` until the trial passes; the package the intent asks for is cut from it after
 that, not before (see Out of scope).
@@ -46,7 +49,7 @@ code to exfiltrate scenarios at CI time is out of model: that is a diff a human 
   its in-family dependencies), so its definition always comes from `main`. Job `pack` (no
   environment, `permissions: contents: read`) checks out the PR head and runs `npm pack` for
   hookset and every workspace package it depends on, uploading the tarballs. Job `score`
-  (environment `holdout`, `permissions: checks: write`) checks out the base commit, installs the
+  (environment `holdout`, `permissions: checks: write, pull-requests: read`) checks out the base commit, installs the
   tarballs with `--ignore-scripts` into an empty project and runs R5.
 - **R7 Score and gate.** Score = passed / total. During the trial the check is
   **report-only** (conclusion `neutral` whatever the score). After it, the gate is relative, not
@@ -58,8 +61,10 @@ code to exfiltrate scenarios at CI time is out of model: that is a diff a human 
   sees is a count and opaque ids, so it cannot iterate its way to the hidden test. The full
   verdict (actual output per failed step) is in the run's `output.text` sealed to the same
   public key; the owner opens it with `op read … | node scripts/holdout/open.mjs`.
-- **R9 Canary.** Every sealed scenario carries a random `canary` string. A step in `score` and a
-  weekly check grep every PR diff and the owner's local session logs (`~/.claude/projects/**`,
+- **R9 Canary.** Every sealed scenario carries a random `canary` string. The `score` job fetches the PR diff with
+  `gh pr diff <n>` (the number from the `workflow_run` event's `pull_requests[0]`, so `score`
+  also needs `pull-requests: read`) and greps it; a failed fetch is exit 2, never a pass. A
+  weekly check greps every merged PR diff and the owner's local session logs (`~/.claude/projects/**`,
   local only, nothing uploaded) for any canary. A hit means a scenario leaked to a builder: the
   scenario is retired, and the trial stops (see Trial).
 - **R10 Spent scenarios graduate.** When a holdout catches a defect, the fix PR's author (a
@@ -119,7 +124,8 @@ Files, in build order:
 5. `.github/workflows/holdout.yml` — R6, R8; environment `holdout` set up by the owner.
 6. `scripts/holdout/metrics.mjs` — R11.
 7. 20 sealed hookset scenarios, written by a session that has never built in
-   `packages/hookset/` this trial, drawn from the 16 `fix(hookset)` commits since 2026-11-09 and
+   `packages/hookset/` this trial, drawn from the 16 fix commits touching `packages/hookset/` since 2026-11-09 (13 of them
+   `fix(hookset)`, three scoped elsewhere) and
    from hookset issues (intent success criterion: ≥ 20 from real failures).
 
 Key setup, once, by the owner, the private key held only in pipes:
