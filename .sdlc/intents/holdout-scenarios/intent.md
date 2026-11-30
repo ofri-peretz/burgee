@@ -5,7 +5,7 @@
 > `docs/ai-sdlc/AI-SDLC.md`. Ranked first of five gaps. Umbrella: interlace
 > `docs/intents/software-factory/intent.md`.
 
-**Status:** draft · **Opened:** `2026-11-29` · **Owner:** `@ofri-peretz`
+**Status:** review · **Opened:** `2026-11-29` · **Owner:** `@ofri-peretz`
 
 ---
 
@@ -53,6 +53,10 @@ visible checks miss; `replz` grades the checks against bugs that happened, but o
   PRs at or above threshold and defects found by holdouts per 100 PRs.
 
 ## Open questions
+
+Both answered in [`spec.md`](./spec.md), piloted on hookset: holdouts are sealed in-tree to a
+public key whose private half is a CI environment secret (R1), and the check reports only for a
+three-week trial, then blocks on a regression against `main` rather than a fixed threshold (R7).
 
 - Where do holdouts live so the builder cannot read them without a new repo: encrypted in-tree
   with the key as a CI secret, a deny-read rule on the path, or a git submodule of an existing
