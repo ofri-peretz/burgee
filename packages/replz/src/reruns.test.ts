@@ -6,7 +6,7 @@ const green = (workflow: string, attempt: number): CiRun => ({ workflow, attempt
 
 describe('runQueries', () => {
   it('reads the window in slices of SLICE_HOURS, so no slice reaches the API cap of 1,000 runs', () => {
-    const queries = runQueries('o/r', '2026-11-29', new Date('2026-11-29T07:00:00Z'));
+    const queries = runQueries('o/r', '2026-11-29', new Date('2026-11-29T06:00:00Z'));
     expect(SLICE_HOURS).toBe(3);
     expect(queries.map((query) => query[2])).toEqual([
       'repos/o/r/actions/runs?per_page=100&status=completed&created=2026-11-29T00:00:00Z..2026-11-29T02:59:59Z',
@@ -16,6 +16,11 @@ describe('runQueries', () => {
     expect(queries[0]).toEqual(['api', '--paginate', queries[0]?.[2], '--jq', '.workflow_runs[] | {workflow: .path, attempt: .run_attempt, conclusion}']);
   });
 
+  it('keeps each slice exactly SLICE_HOURS long over a long window', () => {
+    const queries = runQueries('o/r', '2026-01-01', new Date('2026-07-20T00:00:00Z'));
+    expect(queries.at(-1)?.[2]).toContain('created=2026-07-20T00:00:00Z..2026-07-20T02:59:59Z');
+  });
+
   it('asks for nothing when the window starts after now', () => {
     expect(runQueries('o/r', '2026-11-30', new Date('2026-11-29T23:59:59Z'))).toEqual([]);
   });
@@ -23,7 +28,7 @@ describe('runQueries', () => {
 
 describe('parseRuns', () => {
   it('reads one run per line and skips blank lines', () => {
-    expect(parseRuns('{"workflow":"a.yml","attempt":2,"conclusion":"success"}\n\n{"workflow":"b.yml","attempt":1,"conclusion":null}\n')).toEqual([
+    expect(parseRuns('{"workflow":"a.yml","attempt":2,"conclusion":"success"}\n  \n{"workflow":"b.yml","attempt":1,"conclusion":null}\n')).toEqual([
       green('a.yml', 2),
       { workflow: 'b.yml', attempt: 1, conclusion: null },
     ]);
@@ -34,6 +39,7 @@ describe('parseRuns', () => {
     expect(() => parseRuns(line.repeat(1000), 'repos/o/r/actions/runs?created=x')).toThrow(
       'repos/o/r/actions/runs?created=x returned 1000 runs, the most the API lists. fix: read a shorter window (--days), or lower SLICE_HOURS in replz',
     );
+    expect(() => parseRuns(line.repeat(1000))).toThrow(/^a runs query returned 1000 runs/u);
     expect(parseRuns(line.repeat(999))).toHaveLength(999);
   });
 });
@@ -83,6 +89,11 @@ describe('passKMeasure', () => {
       'find why each fails and then passes on the same commit, and fix the test or the runner: g.yml (7 re-runs), f.yml (6 re-runs), e.yml (5 re-runs), d.yml (4 re-runs), c.yml (3 re-runs) and 2 more',
     );
     expect(passKMeasure(passK([green('a.yml', 1), green('a.yml', 1)]))).toEqual({ value: 1, of: '0 re-runs across 2 green CI runs (2 attempts)', next: 'no check needed a re-run: keep the checks' });
+  });
+
+  it('lists exactly five checks with nothing more to count', () => {
+    const five = passK(['a', 'b', 'c', 'd', 'e'].map((name) => green(`${name}.yml`, 2)));
+    expect(passKMeasure(five).next).toBe('find why each fails and then passes on the same commit, and fix the test or the runner: a.yml (1 re-run), b.yml (1 re-run), c.yml (1 re-run), d.yml (1 re-run), e.yml (1 re-run)');
   });
 
   it('counts each extra attempt as a re-run', () => {
