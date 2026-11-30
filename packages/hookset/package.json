@@ -61,6 +61,7 @@
     "burgee": "^2.2.4"
   },
   "devDependencies": {
+    "oxlint": "^1.96.0",
     "vitest": "^5.0.1"
   },
   "publishConfig": {

@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -51,6 +52,16 @@ describe('the pack as consumers lint it', () => {
       expect(hits).toEqual([]);
     },
   );
+
+  // serverless denies oxlint's correctness, suspicious and perf categories over its whole tree, vendored
+  // hooks included; guard-bash 1.7.0 failed it twice (consistent-function-scoping, prefer-set-has).
+  it('passes oxlint with the categories consumers deny', () => {
+    const bin = join(dirname(createRequire(import.meta.url).resolve('oxlint/package.json')), 'bin/oxlint');
+    const args = ['--disable-nested-config', '--deny=correctness', '--deny=suspicious', '--deny=perf', '--format=unix', CLAUDE];
+    const r = spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8' });
+    expect(r.stdout.split('\n').filter((line) => line.includes('[Error/'))).toEqual([]);
+    expect(r.status).toBe(0);
+  });
 });
 
 describe('guard-bash', () => {
