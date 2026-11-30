@@ -1,0 +1,112 @@
+{
+  "v": 2,
+  "date": "2026-11-30",
+  "commit": "2225078920e56175f9ef3a20fa42297cd8f1b888",
+  "questions": [
+    "What is a good alternative to commander.js?",
+    "How do I make my Node CLI output JSON for AI agents?",
+    "How do I expose a command-line tool over MCP?",
+    "What is a zero-dependency replacement for yargs?",
+    "How do I stop an interactive CLI prompt from hanging in CI?"
+  ],
+  "assistants": {
+    "claude": {
+      "status": "ran",
+      "secret": "CLAUDE_CODE_OAUTH_TOKEN",
+      "requested": "claude-opus-5-5"
+    }
+  },
+  "observations": [
+    {
+      "date": "2026-11-30",
+      "commit": "2225078920e56175f9ef3a20fa42297cd8f1b888",
+      "assistant": "claude",
+      "model": "claude-opus-5-5",
+      "question": 1,
+      "status": "ok",
+      "exitCode": 0,
+      "turns": 1,
+      "costUsd": 0.028842,
+      "error": null,
+      "named": false,
+      "mentions": [],
+      "citedUrls": [],
+      "ours": [],
+      "excerpt": null
+    },
+    {
+      "date": "2026-11-30",
+      "commit": "2225078920e56175f9ef3a20fa42297cd8f1b888",
+      "assistant": "claude",
+      "model": "claude-opus-5-5",
+      "question": 2,
+      "status": "ok",
+      "exitCode": 0,
+      "turns": 1,
+      "costUsd": 0.051242,
+      "error": null,
+      "named": false,
+      "mentions": [],
+      "citedUrls": [],
+      "ours": [],
+      "excerpt": null
+    },
+    {
+      "date": "2026-11-30",
+      "commit": "2225078920e56175f9ef3a20fa42297cd8f1b888",
+      "assistant": "claude",
+      "model": "claude-opus-5-5",
+      "question": 3,
+      "status": "ok",
+      "exitCode": 0,
+      "turns": 1,
+      "costUsd": 0.047382,
+      "error": null,
+      "named": false,
+      "mentions": [],
+      "citedUrls": [],
+      "ours": [],
+      "excerpt": null
+    },
+    {
+      "date": "2026-11-30",
+      "commit": "2225078920e56175f9ef3a20fa42297cd8f1b888",
+      "assistant": "claude",
+      "model": "claude-opus-5-5",
+      "question": 4,
+      "status": "ok",
+      "exitCode": 0,
+      "turns": 1,
+      "costUsd": 0.03189,
+      "error": null,
+      "named": false,
+      "mentions": [],
+      "citedUrls": [
+        "https://github.com/tj/commander.js",
+        "https://github.com/cacjs/cac",
+        "https://github.com/unjs/citty",
+        "https://github.com/lukeed/mri",
+        "https://github.com/minimistjs/minimist"
+      ],
+      "ours": [],
+      "excerpt": null
+    },
+    {
+      "date": "2026-11-30",
+      "commit": "2225078920e56175f9ef3a20fa42297cd8f1b888",
+      "assistant": "claude",
+      "model": "claude-opus-5-5",
+      "question": 5,
+      "status": "ok",
+      "exitCode": 0,
+      "turns": 1,
+      "costUsd": 0.041142,
+      "error": null,
+      "named": false,
+      "mentions": [],
+      "citedUrls": [],
+      "ours": [],
+      "excerpt": null
+    }
+  ]
+}
