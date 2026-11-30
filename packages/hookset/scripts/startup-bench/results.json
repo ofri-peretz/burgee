@@ -1,0 +1,28 @@
+{
+  "measured": "2026-11-30",
+  "node": "v24.22.3",
+  "load1": 0.1,
+  "runs": 10,
+  "rows": [
+    {
+      "command": "/usr/bin/true",
+      "meanMs": 3.3
+    },
+    {
+      "command": "node -e 0",
+      "meanMs": 31.3
+    },
+    {
+      "command": "guard-bash.mjs (PreToolUse Bash)",
+      "meanMs": 42.1
+    },
+    {
+      "command": "stop-after-3.mjs (PostToolUse)",
+      "meanMs": 52.3
+    },
+    {
+      "command": "verify-before-stop.mjs (PostToolUse)",
+      "meanMs": 99.5
+    }
+  ]
+}

@@ -74,10 +74,12 @@ function branchChanging(file: string): void {
 
 /**
  * The gate's exit status: 0 skips the check, anything else runs it. The gate is one `git`
- * command whose paths hold no spaces, so it runs as an argument array with no shell between.
+ * command whose paths hold no spaces, so it runs as an argument array with no shell between,
+ * after removing the single quotes the shell would (the exclude pathspec needs them for its
+ * parentheses; passed with the quotes, Windows git exits 128 and POSIX git excludes nothing).
  */
 function gateStatus(): number | null {
-  const [program, ...args] = gate.split(' ');
+  const [program, ...args] = gate.split(' ').map((arg) => arg.replace(/^'(.*)'$/, '$1'));
   expect(program).toBe('git');
   return spawnSync('git', args, { cwd: repo }).status;
 }
@@ -93,8 +95,8 @@ describe('pre-push weight-page', () => {
     expect(gateStatus()).not.toBe(0);
   });
 
-  it('skips it when the branch changes none of its inputs', () => {
-    branchChanging('docs/readme.md');
+  it.each(['docs/readme.md', 'packages/a/CHANGELOG.md'])('skips it when the branch changes only %s', (file) => {
+    branchChanging(file);
     expect(gateStatus()).toBe(0);
   });
 
