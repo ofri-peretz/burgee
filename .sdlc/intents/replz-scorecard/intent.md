@@ -68,8 +68,11 @@ benchmarks, and suspects that only sat next to the bug). burgee's confirmed esca
 - `replz scorecard` prints the four measures with `next:` lines in every repo. **Met** (table above).
 - Every traced escape in burgee's window is confirmed as a case or dismissed with a reason. **Met**.
 - The weekly workflow fails when a band is left. Burgee first, then each repo through hookset.
-- **Next (step 2):** pass^k per check from CI reruns, and per-station firing counts (hookset hook
-  blocks, CI gate failures), so each station gets its own catch rate.
+- **Step 2, pass^k per check from CI reruns. Built** (2026-11-30, `packages/replz/src/reruns.ts`,
+  `replz scorecard --ci`). On burgee's last 7 days (`replz scorecard --ci --days 7`, exit 0):
+  pass^3 98.8%, 29 re-runs across 7321 green CI runs (7350 attempts), most in `compat.yml` (18).
+- **Next (step 2):** per-station firing counts (hookset hook blocks, CI gate failures), so each
+  station gets its own catch rate; then `--ci` in the weekly workflow with a `minPassK` band.
 - Receipts above 90% and the escape rate falling for four weeks in burgee.
 
 ## Defaults taken

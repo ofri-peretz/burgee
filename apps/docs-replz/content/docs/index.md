@@ -68,6 +68,7 @@ replz check                                    # the config and every case, and 
 replz run --set test                           # the score on the held-out cases
 replz run --set tune --max-findings 5 --record # a cheaper run, appended to the history
 replz scorecard                                # escapes, receipts, recall and false alarms, each with its next fix
+replz scorecard --ci                           # and pass^3 per CI check, from its re-runs
 replz mine --write .sdlc/replz/rule-candidates.md # lint-rule candidates from findings reviewers keep writing
 replz compare                                  # the same inputs through origin/main and the working tree
 ```
@@ -94,6 +95,7 @@ the last `--days` (30). Every measure ends in a `next:` line that names the fix:
 | receipts | merged pull requests carrying a provedone `Verified-by:` | the pull requests without one |
 | recall | bug cases the reviewer found at the last stage, from the last `run --record` | the check a missed case lacks |
 | false alarms | clean controls the reviewer flagged, from the same run | the check or item to narrow |
+| pass^3 | with `--ci`: the chance three runs in a row of a check pass, on runs that passed in the end | the checks that needed a re-run |
 
 A fix that names the pull request it repairs (`regressed in #12`) or a revert counts as named. A
 fix that names none is traced with SZZ: the code lines it removed or changed are blamed at its
@@ -101,6 +103,12 @@ parent (`git blame -w -M -C`), and the pull requests that last touched them are 
 Blank, comment and import lines are not blamed, and a fix that follows an upstream release
 (`follow`, `re-vendor`, `re-grade`, `bump`) is not a fix to our own bug. A fix that only adds lines
 has nothing to blame and is counted as untraceable.
+
+`--ci` reads every completed workflow run in the window through `gh` (one query per three hours,
+under the API's 1,000-run cap). A run whose last attempt passed failed on every attempt before it,
+on code that passes: per workflow file, the pass rate is runs over attempts, and pass^3 is that
+rate cubed. A run that never passed is left out, since its failure may be a real bug. `--json`
+lists each check under `checks`, the least reliable first; `minPassK` in the band file holds it.
 
 A traced escape is a suspect until it is triaged: a `bug-<pr>.yaml` case confirms it, and
 `.sdlc/replz/triage.json` dismisses it with a reason, `{ "dismissed": { "1813": "<why it is not

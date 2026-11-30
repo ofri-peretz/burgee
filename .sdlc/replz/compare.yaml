@@ -6,4 +6,6 @@ inputs: .sdlc/replz/compare-inputs
 normalize:
   # The version line moves on every release.
   - 'replz \d+\.\d+\.\d+'
-approved: []
+approved:
+  - { input: "help.txt", base: 507f6837e3a7, head: 1f941b51bd3b, reason: "scorecard gains --ci, so its summary names pass^3 (burgee#1936)" }
+  - { input: "scorecard-help.txt", base: 56f02648683a, head: f83d2e3e7744, reason: "scorecard gains --ci and --slug, and its description names pass^3 (burgee#1936)" }
