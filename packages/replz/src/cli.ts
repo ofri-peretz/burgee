@@ -15,6 +15,7 @@ import { CONFIG, type Config, parseConfig } from './config.js';
 import { candidatesMarkdown, findingsOf, ghQueries, mine, parseComments } from './mine.js';
 import { LOG_ARGS, parseLog, propose, toYaml } from './propose.js';
 import { refusing } from './refusal.js';
+import { type CiRun, parseRuns, passK, runQueries } from './reruns.js';
 import { replayCase, type Shell, type Worktrees } from './run.js';
 import { type CaseResult, score, toText } from './score.js';
 import { breaches, type Git, type HistoryEntry, isFix, isRevert, MAIN_LOG_ARGS, parseMainLog, type Ratchet, scorecard, scorecardText, traceFix, TRIAGE } from './scorecard.js';
@@ -150,6 +151,10 @@ export interface ScorecardOptions {
   readonly cases: string;
   readonly ratchet?: string | undefined;
   readonly git: Git;
+  /** `gh`, to read the CI runs and their re-runs (`--ci`); CI is not read without it. */
+  readonly ci?: ((args: readonly string[]) => Promise<string>) | undefined;
+  /** `owner/name`; the repository `gh` resolves in `repo` when absent. */
+  readonly slug?: string | undefined;
   readonly now: () => Date;
 }
 
@@ -179,6 +184,17 @@ const lastRun = (repo: string): HistoryEntry | undefined => {
   return last === undefined || last === '' ? undefined : (JSON.parse(last) as HistoryEntry);
 };
 
+/** Every completed CI run created in the window, one time slice after another. */
+const ciRuns = async (gh: (args: readonly string[]) => Promise<string>, slug: string | undefined, since: string, now: Date): Promise<CiRun[]> => {
+  const name = slug ?? (await gh(['api', 'repos/{owner}/{repo}', '--jq', '.full_name'])).trim();
+  const runs: CiRun[] = [];
+  for (const query of runQueries(name, since, now)) {
+    // eslint-disable-next-line reliability/no-await-in-loop -- one slice at a time, so a rate limit stops the read instead of failing every slice at once
+    runs.push(...parseRuns(await gh(query), query[2]));
+  }
+  return runs;
+};
+
 export const runScorecard = async (options: ScorecardOptions): Promise<Data> => {
   const commits = parseMainLog(await options.git([...MAIN_LOG_ARGS, options.ref]));
   const since = new Date(options.now().getTime() - options.days * DAY).toISOString().slice(0, 'yyyy-mm-dd'.length);
@@ -187,7 +203,8 @@ export const runScorecard = async (options: ScorecardOptions): Promise<Data> => 
     // eslint-disable-next-line reliability/no-await-in-loop -- one fix at a time: each runs a diff and blames, and parallel blames thrash the pack cache
     traced.set(commit.sha, await traceFix(options.git, commit.sha));
   }
-  const card = scorecard({ commits, since, traced, cased: casedPrs(options.repo, options.cases), dismissed: readDismissed(options.repo), history: lastRun(options.repo) });
+  const ci = options.ci === undefined ? undefined : passK(await ciRuns(options.ci, options.slug, since, options.now()));
+  const card = scorecard({ commits, since, traced, cased: casedPrs(options.repo, options.cases), dismissed: readDismissed(options.repo), history: lastRun(options.repo), ci });
   if (options.ratchet !== undefined) {
     const ratchet = JSON.parse(readFileSync(existing(options.repo, options.ratchet, '--ratchet'), 'utf8')) as Ratchet;
     const broken = breaches(card, ratchet);
@@ -389,18 +406,21 @@ export const program = defineProgram({
     }),
     defineCommand({
       name: 'scorecard',
-      description: 'Score how well the checks catch bugs, from history alone: escapes, receipts, recall and false alarms, each with its next fix',
+      description: 'Score how well the checks catch bugs, from history alone: escapes, receipts, recall, false alarms and (with --ci) pass^3, each with its next fix',
       effects: 'read_only',
       examples: [
         { command: 'replz scorecard', description: 'the last 30 days on origin/main' },
         { command: 'replz scorecard --ratchet .sdlc/bands/verification-scorecard.json', description: 'fail when a measure leaves its band' },
+        { command: 'replz scorecard --ci', description: 'also score pass^3 per CI check from its re-runs, through gh' },
       ],
       options: {
         repo: repoOption,
         cases: casesOption,
         ref: { type: 'string', default: 'origin/main', description: 'the history to read', placeholder: 'ref' },
         days: { type: 'number', default: DEFAULT_DAYS, description: 'how many days back a pull request counts', placeholder: 'n' },
-        ratchet: { type: 'string', description: 'a JSON file of bands (maxEscapeRate, minReceipts, minRecall); exit 1 when one is broken', placeholder: 'path' },
+        ratchet: { type: 'string', description: 'a JSON file of bands (maxEscapeRate, minReceipts, minRecall, minPassK); exit 1 when one is broken', placeholder: 'path' },
+        ci: { type: 'boolean', default: false, description: 'read the CI runs through gh and score pass^3 per check from their re-runs' },
+        slug: { type: 'string', description: 'the GitHub repository for --ci, owner/name (default: the one gh resolves in --repo)', placeholder: 'owner/name' },
       },
       run: refusing(({ options }) =>
         runScorecard({
@@ -410,6 +430,8 @@ export const program = defineProgram({
           cases: options.cases as string,
           ratchet: options.ratchet as string | undefined,
           git: (args) => logOf(options.repo as string, args),
+          ci: options.ci === true ? (args) => ghOf(options.repo as string, args) : undefined,
+          slug: options.slug as string | undefined,
           now: () => new Date(),
         }),
       ),

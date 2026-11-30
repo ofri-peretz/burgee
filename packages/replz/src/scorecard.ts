@@ -15,6 +15,7 @@
 import { verdict } from 'provedone/receipt';
 
 import { blamed, prOf } from './propose.js';
+import { type CheckRuns, passKMeasure } from './reruns.js';
 import { type Report } from './score.js';
 
 /** One first-parent commit on main. */
@@ -157,6 +158,10 @@ export interface Scorecard {
   readonly receipts: Measure;
   readonly recall: Measure;
   readonly falseAlarms: Measure;
+  /** pass^3 on the CI runs that passed, from their re-runs (`--ci`). */
+  readonly passK: Measure;
+  /** Each check's green runs, the least reliable first; empty until CI is read. */
+  readonly checks: readonly CheckRuns[];
   /** Escapes in the window by triage status. */
   readonly triage: { readonly confirmed: number; readonly dismissed: number; readonly suspect: number };
   /** Escapes in the window that are neither a case nor dismissed: the triage backlog, newest first. */
@@ -184,6 +189,8 @@ export interface ScorecardInput {
   /** The pull requests a person or agent dismissed as escapes, each with its reason (`TRIAGE`). */
   readonly dismissed?: ReadonlyMap<number, string> | undefined;
   readonly history?: HistoryEntry | undefined;
+  /** Each check's green CI runs in the window (`passK`); absent when CI was not read. */
+  readonly ci?: readonly CheckRuns[] | undefined;
 }
 
 /** Rates are kept to three decimals: a tenth of a percent, the finest the text prints. */
@@ -276,6 +283,8 @@ export const scorecard = (input: ScorecardInput): Scorecard => {
     escapeRate: escapeMeasure(triage, merged.length, uncased),
     receipts: receiptMeasure(merged.length, unreceipted),
     ...runMeasures(input.history),
+    passK: passKMeasure(input.ci),
+    checks: input.ci ?? [],
     triage,
     uncased,
     unreceipted,
@@ -345,6 +354,7 @@ export const scorecardText = (card: Scorecard): string => {
     ...row('receipts', card.receipts),
     ...row('recall', card.recall),
     ...row('false alarms', card.falseAlarms),
+    ...row('pass^3', card.passK),
   ];
   if (card.escapes.length > 0) {
     lines.push('', 'escapes (newest first):');
@@ -354,11 +364,12 @@ export const scorecardText = (card: Scorecard): string => {
   return lines.join('\n');
 };
 
-/** The bands a scorecard is held to: the escape rate may not rise, receipts and recall may not fall. */
+/** The bands a scorecard is held to: the escape rate may not rise, receipts, recall and pass^3 may not fall. */
 export interface Ratchet {
   readonly maxEscapeRate?: number;
   readonly minReceipts?: number;
   readonly minRecall?: number;
+  readonly minPassK?: number;
 }
 
 /** One band: a measured value, its limit if one is set, and which side of it is out. */
@@ -384,4 +395,5 @@ export const breaches = (card: Scorecard, ratchet: Ratchet): string[] => [
   ...breach({ label: 'escape rate', measure: card.escapeRate, limit: ratchet.maxEscapeRate, ceiling: true }),
   ...breach({ label: 'receipts', measure: card.receipts, limit: ratchet.minReceipts, ceiling: false }),
   ...breach({ label: 'recall', measure: card.recall, limit: ratchet.minRecall, ceiling: false }),
+  ...breach({ label: 'pass^3', measure: card.passK, limit: ratchet.minPassK, ceiling: false }),
 ];
