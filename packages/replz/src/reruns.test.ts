@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CiRun, passK, passKMeasure, parseRuns, PASS_K, runQueries, SLICE_HOURS, WAITED, waitQueries } from './reruns.js';
+import { type CiRun, firing, firingText, passK, passKMeasure, parseRuns, PASS_K, runQueries, SLICE_HOURS, WAITED, waitQueries } from './reruns.js';
 
 const green = (workflow: string, attempt: number): CiRun => ({ workflow, attempt, conclusion: 'success' });
 
@@ -86,6 +86,56 @@ describe('passK', () => {
       { workflow: 'a.yml', runs: 1, attempts: 2, reruns: 1, passK: 0.5 },
       { workflow: 'b.yml', runs: 1, attempts: 2, reruns: 1, passK: 0.5 },
     ]);
+  });
+});
+
+describe('firing', () => {
+  const red = (workflow: string): CiRun => ({ workflow, attempt: 1, conclusion: 'failure' });
+
+  it('counts, per check, the runs that ended red: each one a time the check stopped a change', () => {
+    const runs = [green('ci.yml', 1), red('ci.yml'), red('ci.yml'), green('lint.yml', 2), red('lint.yml'), green('docs.yml', 1)];
+    expect(firing(runs)).toEqual([
+      { workflow: 'ci.yml', runs: 3, failed: 2 },
+      { workflow: 'lint.yml', runs: 2, failed: 1 },
+      { workflow: 'docs.yml', runs: 1, failed: 0 },
+    ]);
+  });
+
+  it('leaves out cancelled, skipped and approval-held runs: none of them ran the check to an end', () => {
+    const runs: CiRun[] = [{ workflow: 'ci.yml', attempt: 1, conclusion: 'cancelled' }, { workflow: 'ci.yml', attempt: 1, conclusion: 'skipped' }, { workflow: 'ci.yml', attempt: 1, conclusion: WAITED }, { workflow: 'ci.yml', attempt: 1, conclusion: null }];
+    expect(firing(runs)).toEqual([]);
+  });
+
+  it('breaks ties by name', () => {
+    expect(firing([red('b.yml'), red('a.yml')]).map((check) => check.workflow)).toEqual(['a.yml', 'b.yml']);
+  });
+});
+
+describe('firingText', () => {
+  it('lists each check as failed / ran, and names the checks that never failed as the ones to prune or prove', () => {
+    const text = firingText([
+      { workflow: 'ci.yml', runs: 3, failed: 2 },
+      { workflow: 'docs.yml', runs: 4, failed: 0 },
+      { workflow: 'pages.yml', runs: 1, failed: 0 },
+    ]);
+    expect(text).toEqual([
+      'CI checks that stopped a run (failed / ran):',
+      '  ci.yml: 2 / 3',
+      '  docs.yml: 0 / 4',
+      '  pages.yml: 0 / 1',
+      'never failed in the window: docs.yml, pages.yml. next: prove each can fail (break what it guards and watch it go red), or drop it',
+    ]);
+  });
+
+  it('names five checks that never failed and counts the rest', () => {
+    const silent = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => ({ workflow: `${name}.yml`, runs: 1, failed: 0 }));
+    expect(firingText(silent).at(-1)).toBe('never failed in the window: a.yml, b.yml, c.yml, d.yml, e.yml and 2 more. next: prove each can fail (break what it guards and watch it go red), or drop it');
+    expect(firingText(silent.slice(0, 5)).at(-1)).toMatch(/^never failed in the window: a\.yml, b\.yml, c\.yml, d\.yml, e\.yml\. next/u);
+  });
+
+  it('says nothing when CI was not read, and leaves out the never-failed line when every check failed once', () => {
+    expect(firingText([])).toEqual([]);
+    expect(firingText([{ workflow: 'ci.yml', runs: 1, failed: 1 }])).toEqual(['CI checks that stopped a run (failed / ran):', '  ci.yml: 1 / 1']);
   });
 });
 

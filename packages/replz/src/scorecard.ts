@@ -15,7 +15,7 @@
 import { verdict } from 'provedone/receipt';
 
 import { blamed, prOf } from './propose.js';
-import { type CheckRuns, passKMeasure } from './reruns.js';
+import { type CheckFiring, type CheckRuns, firingText, passKMeasure } from './reruns.js';
 import { type Report } from './score.js';
 
 /** One first-parent commit on main. */
@@ -162,6 +162,8 @@ export interface Scorecard {
   readonly passK: Measure;
   /** Each check's green runs, the least reliable first; empty until CI is read. */
   readonly checks: readonly CheckRuns[];
+  /** Each check's runs that ended red, the most first; empty until CI is read. */
+  readonly firing: readonly CheckFiring[];
   /** Escapes in the window by triage status. */
   readonly triage: { readonly confirmed: number; readonly dismissed: number; readonly suspect: number };
   /** Escapes in the window that are neither a case nor dismissed: the triage backlog, newest first. */
@@ -191,6 +193,8 @@ export interface ScorecardInput {
   readonly history?: HistoryEntry | undefined;
   /** Each check's green CI runs in the window (`passK`); absent when CI was not read. */
   readonly ci?: readonly CheckRuns[] | undefined;
+  /** Each check's red and green runs in the window (`firing`); absent when CI was not read. */
+  readonly firing?: readonly CheckFiring[] | undefined;
 }
 
 /** Rates are kept to three decimals: a tenth of a percent, the finest the text prints. */
@@ -285,6 +289,7 @@ export const scorecard = (input: ScorecardInput): Scorecard => {
     ...runMeasures(input.history),
     passK: passKMeasure(input.ci),
     checks: input.ci ?? [],
+    firing: input.firing ?? [],
     triage,
     uncased,
     unreceipted,
@@ -356,6 +361,8 @@ export const scorecardText = (card: Scorecard): string => {
     ...row('false alarms', card.falseAlarms),
     ...row('pass^3', card.passK),
   ];
+  const fired = firingText(card.firing);
+  if (fired.length > 0) lines.push('', ...fired);
   if (card.escapes.length > 0) {
     lines.push('', 'escapes (newest first):');
     for (const escape of card.escapes.slice(0, SHOWN)) lines.push(`  #${String(escape.pr)} ${escape.date} ${escape.status.padEnd('confirmed'.length)} ${escape.how.padEnd('traced'.length)} fixed by ${escape.fixedBy.join(', ')}  ${escape.subject}`);

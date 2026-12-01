@@ -89,7 +89,44 @@ export const passK = (runs: readonly CiRun[], k = PASS_K): CheckRuns[] => {
     .sort((a, b) => a.passK - b.passK || a.workflow.localeCompare(b.workflow));
 };
 
+/** How many checks a line names before it counts the rest. */
 const LIST = 5;
+
+/** One check's runs that ran to an end, and how many of them ended red. */
+export interface CheckFiring {
+  readonly workflow: string;
+  /** Runs whose last attempt passed or failed. */
+  readonly runs: number;
+  /** Runs whose last attempt failed: each a time the check stopped a change. */
+  readonly failed: number;
+}
+
+/** The conclusions of a run that ran its check to an end. */
+const ENDED = new Set(['success', 'failure']);
+
+/**
+ * How often each check fired: the runs it ended red, the most first. A check that never fails in
+ * the window catches nothing there, so it is the one to prove (break what it guards) or prune.
+ */
+export const firing = (runs: readonly CiRun[]): CheckFiring[] => {
+  const by = new Map<string, { runs: number; failed: number }>();
+  for (const run of runs.filter((found) => ENDED.has(found.conclusion ?? ''))) {
+    const entry = by.get(run.workflow) ?? { runs: 0, failed: 0 };
+    by.set(run.workflow, { runs: entry.runs + 1, failed: entry.failed + (run.conclusion === 'failure' ? 1 : 0) });
+  }
+  return [...by.entries()].map(([workflow, counts]) => ({ workflow, ...counts })).sort((a, b) => b.failed - a.failed || a.workflow.localeCompare(b.workflow));
+};
+
+/** The scorecard's lines for `firing`: each check as failed / ran, then the ones that never failed. */
+export const firingText = (checks: readonly CheckFiring[]): string[] => {
+  if (checks.length === 0) return [];
+  const lines = ['CI checks that stopped a run (failed / ran):', ...checks.map((check) => `  ${check.workflow}: ${String(check.failed)} / ${String(check.runs)}`)];
+  const silent = checks.filter((check) => check.failed === 0).map((check) => check.workflow);
+  const rest = silent.length > LIST ? ` and ${String(silent.length - LIST)} more` : '';
+  if (silent.length > 0) lines.push(`never failed in the window: ${silent.slice(0, LIST).join(', ')}${rest}. next: prove each can fail (break what it guards and watch it go red), or drop it`);
+  return lines;
+};
+
 const reruns = (count: number): string => `${String(count)} re-run${count === 1 ? '' : 's'}`;
 
 /** The scorecard's pass^k: every green run together, with the checks that needed a re-run as its next step. */

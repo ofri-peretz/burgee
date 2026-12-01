@@ -15,7 +15,7 @@ import { CONFIG, type Config, parseConfig } from './config.js';
 import { candidatesMarkdown, findingsOf, ghQueries, mine, parseComments } from './mine.js';
 import { LOG_ARGS, parseLog, propose, toYaml } from './propose.js';
 import { refusing } from './refusal.js';
-import { type CiRun, parseRuns, passK, runQueries, WAITED, waitQueries } from './reruns.js';
+import { type CiRun, firing, parseRuns, passK, runQueries, WAITED, waitQueries } from './reruns.js';
 import { replayCase, type Shell, type Worktrees } from './run.js';
 import { type CaseResult, score, toText } from './score.js';
 import { breaches, type Git, type HistoryEntry, isFix, isRevert, MAIN_LOG_ARGS, parseMainLog, type Ratchet, scorecard, scorecardText, traceFix, TRIAGE } from './scorecard.js';
@@ -212,8 +212,9 @@ export const runScorecard = async (options: ScorecardOptions): Promise<Data> => 
     // eslint-disable-next-line reliability/no-await-in-loop -- one fix at a time: each runs a diff and blames, and parallel blames thrash the pack cache
     traced.set(commit.sha, await traceFix(options.git, commit.sha));
   }
-  const ci = options.ci === undefined ? undefined : passK(await ciRuns(options.ci, options.slug, since, options.now()));
-  const card = scorecard({ commits, since, traced, cased: casedPrs(options.repo, options.cases), dismissed: readDismissed(options.repo), history: lastRun(options.repo), ci });
+  const runs = options.ci === undefined ? undefined : await ciRuns(options.ci, options.slug, since, options.now());
+  const ci = runs === undefined ? undefined : passK(runs);
+  const card = scorecard({ commits, since, traced, cased: casedPrs(options.repo, options.cases), dismissed: readDismissed(options.repo), history: lastRun(options.repo), ci, firing: runs === undefined ? undefined : firing(runs) });
   if (options.ratchet !== undefined) {
     const ratchet = JSON.parse(readFileSync(existing(options.repo, options.ratchet, '--ratchet'), 'utf8')) as Ratchet;
     const broken = breaches(card, ratchet);
