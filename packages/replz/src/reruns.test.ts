@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CiRun, passK, passKMeasure, parseRuns, PASS_K, runQueries, SLICE_HOURS } from './reruns.js';
+import { type CiRun, passK, passKMeasure, parseRuns, PASS_K, runQueries, SLICE_HOURS, WAITED, waitQueries } from './reruns.js';
 
 const green = (workflow: string, attempt: number): CiRun => ({ workflow, attempt, conclusion: 'success' });
 
@@ -13,7 +13,7 @@ describe('runQueries', () => {
       'repos/o/r/actions/runs?per_page=100&status=completed&created=2026-11-29T03:00:00Z..2026-11-29T05:59:59Z',
       'repos/o/r/actions/runs?per_page=100&status=completed&created=2026-11-29T06:00:00Z..2026-11-29T08:59:59Z',
     ]);
-    expect(queries[0]).toEqual(['api', '--paginate', queries[0]?.[2], '--jq', '.workflow_runs[] | {workflow: .path, attempt: .run_attempt, conclusion}']);
+    expect(queries[0]).toEqual(['api', '--paginate', queries[0]?.[2], '--jq', '.workflow_runs[] | {id, workflow: .path, attempt: .run_attempt, conclusion}']);
   });
 
   it('keeps each slice exactly SLICE_HOURS long over a long window', () => {
@@ -23,6 +23,22 @@ describe('runQueries', () => {
 
   it('asks for nothing when the window starts after now', () => {
     expect(runQueries('o/r', '2026-11-30', new Date('2026-11-29T23:59:59Z'))).toEqual([]);
+  });
+});
+
+describe('waitQueries', () => {
+  it("asks for the conclusion of each attempt before a green run's last one", () => {
+    expect(WAITED).toBe('action_required');
+    expect(waitQueries('o/r', { id: 7, workflow: 'ci.yml', attempt: 3, conclusion: 'success' })).toEqual([
+      ['api', 'repos/o/r/actions/runs/7/attempts/1', '--jq', '.conclusion'],
+      ['api', 'repos/o/r/actions/runs/7/attempts/2', '--jq', '.conclusion'],
+    ]);
+  });
+
+  it('asks nothing of a run with no id, one that did not pass, or a first attempt', () => {
+    expect(waitQueries('o/r', green('ci.yml', 2))).toEqual([]);
+    expect(waitQueries('o/r', { id: 7, workflow: 'ci.yml', attempt: 2, conclusion: 'failure' })).toEqual([]);
+    expect(waitQueries('o/r', { id: 7, workflow: 'ci.yml', attempt: 1, conclusion: 'success' })).toEqual([]);
   });
 });
 
@@ -52,6 +68,11 @@ describe('passK', () => {
       { workflow: 'ci.yml', runs: 3, attempts: 4, reruns: 1, passK: 0.422 },
       { workflow: 'lint.yml', runs: 1, attempts: 1, reruns: 0, passK: 1 },
     ]);
+  });
+
+  it('counts only the attempts that ran: one that waited for approval is not a failure', () => {
+    const runs: CiRun[] = [{ ...green('ci.yml', 3), waited: 1 }, { ...green('ci.yml', 2), waited: 1 }];
+    expect(passK(runs)).toEqual([{ workflow: 'ci.yml', runs: 2, attempts: 3, reruns: 1, passK: 0.296 }]);
   });
 
   it('leaves out runs that never passed, were cancelled or skipped: they say nothing about a flake', () => {

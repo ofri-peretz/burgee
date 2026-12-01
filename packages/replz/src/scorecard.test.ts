@@ -285,6 +285,32 @@ describe('runScorecard on a real repository', () => {
     expect(asked[0]).toMatch(/^repos\/x\/y\/actions\/runs\?/u);
     expect(await runScorecard({ ...options, ci: undefined })).toMatchObject({ passK: { value: null }, checks: [] });
   });
+
+  it('does not count an attempt that waited for approval and never ran as a failure', async () => {
+    const dir = scratch('scorecard-ci-approval-');
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.email', 'a@b.c');
+    git(dir, 'config', 'user.name', 'a');
+    git(dir, 'commit', '-q', '--allow-empty', '-m', `feat: a (#1)\n\n${RECEIPT}`);
+    const asked: string[] = [];
+    const conclusions: Record<string, string> = { 'repos/x/y/actions/runs/7/attempts/1': 'action_required', 'repos/x/y/actions/runs/8/attempts/1': 'action_required', 'repos/x/y/actions/runs/8/attempts/2': 'failure' };
+    const ci = (args: readonly string[]): Promise<string> => {
+      const path = args.find((arg) => arg.startsWith('repos/')) as string;
+      asked.push(path);
+      if (path in conclusions) return Promise.resolve(`${conclusions[path] as string}\n`);
+      return Promise.resolve(asked.length === 1 ? '{"id":7,"workflow":"ci.yml","attempt":2,"conclusion":"success"}\n{"id":8,"workflow":"e2e.yml","attempt":3,"conclusion":"success"}\n{"id":9,"workflow":"lint.yml","attempt":1,"conclusion":"success"}\n' : '');
+    };
+    const options = { repo: dir, ref: 'main', days: 1, cases: '.sdlc/replz/cases', git: (args: readonly string[]) => Promise.resolve(git(dir, ...args)), now: () => new Date('2026-11-20T05:00:00Z'), ci, slug: 'x/y' };
+    const data = await runScorecard(options);
+    expect(data).toMatchObject({
+      checks: [
+        { workflow: 'e2e.yml', runs: 1, attempts: 2, reruns: 1, passK: 0.125 },
+        { workflow: 'ci.yml', runs: 1, attempts: 1, reruns: 0, passK: 1 },
+        { workflow: 'lint.yml', runs: 1, attempts: 1, reruns: 0, passK: 1 },
+      ],
+    });
+    expect(asked.filter((path) => path.includes('/attempts/'))).toEqual(Object.keys(conclusions));
+  });
 });
 
 describe('the edges of each reader', () => {

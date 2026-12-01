@@ -4,6 +4,8 @@
  * is a failure on code that passes. Per check, the pass rate on that code is runs over attempts, and
  * pass^k (Anthropic's "Demystifying evals for AI agents") is that rate to the k: the chance k runs
  * in a row all pass. A run that never passed is left out, since its failures may be a real bug.
+ * An attempt that waited for approval (`action_required`, a first-time or bot contributor's run)
+ * never ran, so it is not a failure: `waitQueries` reads each earlier attempt's conclusion.
  *
  * The runs come from `gh api`, called by the command, as `mine` reads review comments.
  */
@@ -11,10 +13,14 @@ import { type Measure } from './scorecard.js';
 
 /** One completed workflow run, as the `gh api` queries in `runQueries` print it. */
 export interface CiRun {
+  /** The run's id, for reading its earlier attempts. */
+  readonly id?: number;
   /** The workflow file, `.github/workflows/<name>.yml`: stable where a run's display name is not. */
   readonly workflow: string;
   readonly attempt: number;
   readonly conclusion: string | null;
+  /** Earlier attempts that waited for approval and never ran: not failures. */
+  readonly waited?: number;
 }
 
 /** One check's green runs. */
@@ -43,10 +49,19 @@ export const runQueries = (slug: string, since: string, now: Date): readonly (re
   const queries: string[][] = [];
   for (let start = Date.parse(`${since}T00:00:00Z`); start <= now.getTime(); start += SLICE_HOURS * HOUR) {
     const range = `${stamp(start)}..${stamp(start + SLICE_HOURS * HOUR - SECOND)}`;
-    queries.push(['api', '--paginate', `repos/${slug}/actions/runs?per_page=100&status=completed&created=${range}`, '--jq', '.workflow_runs[] | {workflow: .path, attempt: .run_attempt, conclusion}']);
+    queries.push(['api', '--paginate', `repos/${slug}/actions/runs?per_page=100&status=completed&created=${range}`, '--jq', '.workflow_runs[] | {id, workflow: .path, attempt: .run_attempt, conclusion}']);
   }
   return queries;
 };
+
+/** An attempt GitHub held for approval: it never ran, so it says nothing about a flake. */
+export const WAITED = 'action_required';
+
+/** The `gh api` calls that read the conclusion of each attempt before a green run's last one. */
+export const waitQueries = (slug: string, run: CiRun): readonly (readonly string[])[] =>
+  run.id === undefined || run.conclusion !== 'success'
+    ? []
+    : Array.from({ length: run.attempt - 1 }, (_, index) => ['api', `repos/${slug}/actions/runs/${String(run.id)}/attempts/${String(index + 1)}`, '--jq', '.conclusion']);
 
 /** The lines one query printed, one JSON run each; a slice at the API cap has lost runs, so it throws. */
 export const parseRuns = (lines: string, query = 'a runs query'): CiRun[] => {
@@ -67,7 +82,7 @@ export const passK = (runs: readonly CiRun[], k = PASS_K): CheckRuns[] => {
   const by = new Map<string, { runs: number; attempts: number }>();
   for (const run of runs.filter((found) => found.conclusion === 'success')) {
     const entry = by.get(run.workflow) ?? { runs: 0, attempts: 0 };
-    by.set(run.workflow, { runs: entry.runs + 1, attempts: entry.attempts + run.attempt });
+    by.set(run.workflow, { runs: entry.runs + 1, attempts: entry.attempts + run.attempt - (run.waited ?? 0) });
   }
   return [...by.entries()]
     .map(([workflow, { runs: count, attempts }]) => ({ workflow, runs: count, attempts, reruns: attempts - count, passK: round((count / attempts) ** k) }))

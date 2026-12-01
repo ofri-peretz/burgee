@@ -15,7 +15,7 @@ import { CONFIG, type Config, parseConfig } from './config.js';
 import { candidatesMarkdown, findingsOf, ghQueries, mine, parseComments } from './mine.js';
 import { LOG_ARGS, parseLog, propose, toYaml } from './propose.js';
 import { refusing } from './refusal.js';
-import { type CiRun, parseRuns, passK, runQueries } from './reruns.js';
+import { type CiRun, parseRuns, passK, runQueries, WAITED, waitQueries } from './reruns.js';
 import { replayCase, type Shell, type Worktrees } from './run.js';
 import { type CaseResult, score, toText } from './score.js';
 import { breaches, type Git, type HistoryEntry, isFix, isRevert, MAIN_LOG_ARGS, parseMainLog, type Ratchet, scorecard, scorecardText, traceFix, TRIAGE } from './scorecard.js';
@@ -192,7 +192,16 @@ const ciRuns = async (gh: (args: readonly string[]) => Promise<string>, slug: st
     // eslint-disable-next-line reliability/no-await-in-loop -- one slice at a time, so a rate limit stops the read instead of failing every slice at once
     runs.push(...parseRuns(await gh(query), query[2]));
   }
-  return runs;
+  const read: CiRun[] = [];
+  for (const run of runs) {
+    let waited = 0;
+    for (const query of waitQueries(name, run)) {
+      // eslint-disable-next-line reliability/no-await-in-loop -- only re-run green runs ask, one attempt at a time, as the slices are read
+      if ((await gh(query)).trim() === WAITED) waited += 1;
+    }
+    read.push(waited === 0 ? run : { ...run, waited });
+  }
+  return read;
 };
 
 export const runScorecard = async (options: ScorecardOptions): Promise<Data> => {

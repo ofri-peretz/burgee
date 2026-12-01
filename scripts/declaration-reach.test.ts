@@ -283,7 +283,11 @@ const specifiers = published.flatMap(({ pkg }) =>
  * there (the tsc-alias and @swc/cli trials). `skipLibCheck` is off, so an import inside a family
  * `.d.ts` that fails to resolve is reported instead of silently becoming `any`.
  */
-describe('every typed subpath resolves under each moduleResolution', () => {
+// The first setup pays for a cold type-check of every published declaration: 37 s on a macOS
+// runner (burgee#1953), past the 30 s default.
+const TYPECHECK_MS = 120_000;
+
+describe('every typed subpath resolves under each moduleResolution', { timeout: TYPECHECK_MS }, () => {
   let consumer = '';
   beforeAll(() => {
     consumer = mkdtempSync(join(tmpdir(), 'node10-consumer-'));
