@@ -978,6 +978,7 @@ describe('checkRepo: actions pinned to a commit', () => {
         '  review:',
         '    steps:',
         `      - uses: ofri-peretz/burgee/.github/actions/triggerlist-review@${REF}`,
+        '      - uses: some/kit.yml-tools@v1@2',
         '',
       ].join('\n'),
     });
@@ -988,6 +989,8 @@ describe('checkRepo: actions pinned to a commit', () => {
         message: `.github/workflows/review.yml:6 runs ofri-peretz/burgee/.github/actions/triggerlist-review@${REF}, and an action's ref cannot hold an @: GitHub fails the workflow before any job starts`,
         fix: `pin the commit the tag names: \`uses: ofri-peretz/burgee/.github/actions/triggerlist-review@<40-char sha> # ${REF}\` (\`git ls-remote https://github.com/ofri-peretz/burgee ${REF}\`)`,
       },
+      // An action whose name holds `.yml` is still an action, not a reusable workflow.
+      expect.objectContaining({ id: 'unreadable-action-ref', message: expect.stringContaining('review.yml:7 runs some/kit.yml-tools@v1@2') }),
     ]);
   });
 

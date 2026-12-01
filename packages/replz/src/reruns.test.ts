@@ -148,6 +148,18 @@ describe('firingText', () => {
     ]);
   });
 
+  it('marks and names every check with even one run that never started', () => {
+    const text = firingText([
+      { workflow: 'a.yml', runs: 2, failed: 1, unread: 1 },
+      { workflow: 'b.yml', runs: 3, failed: 1, unread: 1 },
+    ]);
+    expect(text.slice(2)).toEqual([
+      '  a.yml: 1 / 2, 1 never started',
+      '  b.yml: 1 / 3, 1 never started',
+      'never started (GitHub failed the run before any job, as it does for a workflow file it cannot read): a.yml, b.yml. next: fix the file; `actionlint` names the error',
+    ]);
+  });
+
   it('does not call a check whose every run never started one that never failed: it never ran', () => {
     expect(firingText([{ workflow: 'review.yml', runs: 0, failed: 0, unread: 3 }]).join('\n')).not.toContain('never failed');
   });
