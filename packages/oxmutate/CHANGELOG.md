@@ -1,5 +1,11 @@
 # oxmutate
 
+## 2.19.3
+
+### Patch Changes
+
+- [#1961](https://github.com/ofri-peretz/burgee/pull/1961) [`88e21c2`](https://github.com/ofri-peretz/burgee/commit/88e21c2e24d72ae072cfd0aee2a9ff119eb86efa) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - A mutant switch that opens an expression statement no longer joins the line before it in code written without semicolons. The switch opened its line with `(`, so `const u = m ?? {}` followed by `tokens += u.a` became `const u = (…)(…)`, and the dry run failed with "Cannot access 'u' before initialization". Such a switch now leads with `void 0` and a comma: `void` cannot continue the previous line, and the comma leaves the statement's value as it was.
+
 ## 2.19.2
 
 ### Patch Changes
