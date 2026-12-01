@@ -177,6 +177,8 @@ struct Collector<'a> {
     placements: Vec<Placement>,
     mutants: Vec<Raw>,
     next_id: u32,
+    /// Where each expression statement starts: see `Emitter::statement_starts`.
+    statement_starts: std::collections::HashSet<u32>,
 }
 
 // ── Node classes ───────────────────────────────────────────────────────────────────────────────
@@ -785,6 +787,9 @@ impl<'a> Visit<'a> for Collector<'a> {
             }
         }
         let span = kind.span();
+        if matches!(kind, AstKind::ExpressionStatement(_)) {
+            self.statement_starts.insert(span.start);
+        }
         let placer = if self.stack.is_empty() { None } else { self.placer_for(&kind, span) };
         let placement = placer.map(|placer| {
             let case_colon = match &kind {
@@ -909,6 +914,10 @@ struct Emitter<'a> {
     src: &'a str,
     placements: Vec<Placement>,
     mutants: Vec<(Raw, String)>, // with final ids
+    /// A switch that opens an expression statement opens its line with `(`. Without semicolons
+    /// that line is read as a call on the line before (`const u = m ?? {}` then `tokens += u.a`
+    /// became `const u = (..)(..)`, a TDZ error: subagent-gateway model-mix-core.mjs, 2026-12-01).
+    statement_starts: std::collections::HashSet<u32>,
 }
 
 impl Emitter<'_> {
@@ -970,7 +979,9 @@ impl Emitter<'_> {
                 for (m, id) in &live {
                     expr = format!("(oxmAct(\"{id}\") ? ({}) : {expr})", guard_paren_regex(self.applied(m)));
                 }
-                expr
+                // `void` cannot continue the line before, so ASI ends it; the comma binds loosest, so
+                // the statement's value is unchanged, also when an outer switch nests this one.
+                if self.statement_starts.contains(&p.span.start) { format!("void 0, {expr}") } else { expr }
             }
             Placer::Track => head + &inner, // handled above
             Placer::SwitchCase => {
@@ -1028,7 +1039,7 @@ pub fn instrument(path: &str, source: &str, options: &Options) -> Result<Instrum
     if let Some(e) = parsed.diagnostics.errors().next() {
         return Err(format!("{path}: {e}"));
     }
-    let mut c = Collector { src: source, options, stack: Vec::new(), skip_depth: 0, ignored: None, placements: Vec::new(), mutants: Vec::new(), next_id: 0 };
+    let mut c = Collector { src: source, options, stack: Vec::new(), skip_depth: 0, ignored: None, placements: Vec::new(), mutants: Vec::new(), next_id: 0, statement_starts: std::collections::HashSet::new() };
     c.visit_program(&parsed.program);
 
     let lines = Lines::new(source);
@@ -1080,7 +1091,7 @@ pub fn instrument(path: &str, source: &str, options: &Options) -> Result<Instrum
         let (pa, pb) = (&c.placements[a], &c.placements[b]);
         pa.span.start.cmp(&pb.span.start).then(pb.span.end.cmp(&pa.span.end)).then(pa.depth.cmp(&pb.depth))
     });
-    let emitter = Emitter { src: source, placements: c.placements, mutants: with_ids };
+    let emitter = Emitter { src: source, placements: c.placements, mutants: with_ids, statement_starts: c.statement_starts };
     let mut cursor = 0;
     let body = emitter.render(0, source.len() as u32, &order, &mut cursor);
     // A hashbang must stay the first line (bellpull cli.ts and every other package's cli.ts,
