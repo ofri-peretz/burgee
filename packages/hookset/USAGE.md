@@ -12,10 +12,11 @@ private until it has run in every Interlace repo. Intent: [`.sdlc/intents/hookse
   | Hook       | Step                                                                 | Repo script                                       | Mode     |
   | :--------- | :------------------------------------------------------------------- | :------------------------------------------------ | :------- |
   | commit-msg | `hookset-commitlint`                                                 | (commitlint config)                               | enforce  |
+  | commit-msg | `hookset-provedone`                                                  | `hook:provedone` (a `Verified-by:` receipt)       | enforce  |
   | pre-commit | `hookset-staged`                                                     | `hook:staged` (gets the staged paths; under 10 s) | enforce  |
   | pre-push   | `hookset-verify`                                                     | `hook:verify` (typecheck, affected tests, build)  | enforce  |
   | pre-push   | `hookset-mutation`                                                   | `hook:mutation`                                   | optional |
-  | pre-push   | `hookset-test-integrity`, `hookset-proofline`, `hookset-triggerlist` | `hook:<id>`                                       | observe  |
+  | pre-push   | `hookset-test-integrity`, `hookset-triggerlist`                      | `hook:<id>`                                       | observe  |
 
   Stations that are not enforced are wired with `npm run --if-present`, so a repo that has not
   declared one passes. The list is data: [`stations.json`](./stations.json).

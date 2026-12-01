@@ -45,15 +45,13 @@ station and what calls it.
 `hookset check` is the gate. In a repository with no `lefthook.yml` it says so, with the fix:
 
 ```text title="npx hookset check" exit="1"
-hookset: 1 error, 4 warnings
+hookset: 1 error, 3 warnings
 ✗ there is no lefthook.yml
   fix: run `hookset init`
 ! the mutation station is not declared yet (optional)
   fix: add "hook:mutation" to package.json scripts when the repo has it: changed-lines mutation testing
 ! the test-integrity station is not declared yet (observe)
   fix: add "hook:test-integrity" to package.json scripts when the repo has it: no .only, .skip or weakened assertion in the diff
-! the proofline station is not declared yet (observe)
-  fix: add "hook:proofline" to package.json scripts when the repo has it: the change carries its Checked line
 ! the triggerlist station is not declared yet (observe)
   fix: add "hook:triggerlist" to package.json scripts when the repo has it: protected paths changed only with their trigger
 ```
@@ -91,8 +89,6 @@ hookset: ok (hookset@1.0.0)
   fix: add "hook:mutation" to package.json scripts when the repo has it: changed-lines mutation testing
 ! the test-integrity station is not declared yet (observe)
   fix: add "hook:test-integrity" to package.json scripts when the repo has it: no .only, .skip or weakened assertion in the diff
-! the proofline station is not declared yet (observe)
-  fix: add "hook:proofline" to package.json scripts when the repo has it: the change carries its Checked line
 ! the triggerlist station is not declared yet (observe)
   fix: add "hook:triggerlist" to package.json scripts when the repo has it: protected paths changed only with their trigger
 ```

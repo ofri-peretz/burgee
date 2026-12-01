@@ -22,7 +22,6 @@ and `hookset check` reads the same file the presets were written from.
 | verify | `pre-push` | `hookset-verify` | `npm run --silent hook:verify` | enforce |
 | mutation | `pre-push` | `hookset-mutation` | `npm run --silent --if-present hook:mutation` | optional |
 | test-integrity | `pre-push` | `hookset-test-integrity` | `npm run --silent --if-present hook:test-integrity` | observe |
-| proofline | `pre-push` | `hookset-proofline` | `npm run --silent --if-present hook:proofline` | observe |
 | triggerlist | `pre-push` | `hookset-triggerlist` | `npm run --silent --if-present hook:triggerlist` | observe |
 
 Every step's command starts with `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"`, left out of
@@ -83,7 +82,7 @@ pre-push:
     hookset-mutation:
       priority: 2
       run: PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" npm run --silent --if-present hook:mutation
-    # test-integrity, proofline and triggerlist follow at priorities 3, 4 and 5
+    # test-integrity and triggerlist follow at priorities 3 and 4
 ```
 
 - **verify** is the one enforced pre-push station: the typecheck, the affected tests and the
@@ -92,7 +91,6 @@ pre-push:
   example with [oxmutate](https://oxmutate.interlace.tools/docs).
 - **test-integrity** looks for a `.only`, a `.skip` or a weakened assertion in the diff, for
   example with [truepass](https://truepass.interlace.tools/docs).
-- **proofline** checks that the change carries its Checked line.
 - **triggerlist** checks that protected paths changed only with their trigger, for example with
   [triggerlist](https://triggerlist.interlace.tools/docs).
 
