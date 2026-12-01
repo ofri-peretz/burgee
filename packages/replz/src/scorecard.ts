@@ -361,8 +361,7 @@ export const scorecardText = (card: Scorecard): string => {
     ...row('false alarms', card.falseAlarms),
     ...row('pass^3', card.passK),
   ];
-  const fired = firingText(card.firing);
-  if (fired.length > 0) lines.push('', ...fired);
+  lines.push(...firingText(card.firing));
   if (card.escapes.length > 0) {
     lines.push('', 'escapes (newest first):');
     for (const escape of card.escapes.slice(0, SHOWN)) lines.push(`  #${String(escape.pr)} ${escape.date} ${escape.status.padEnd('confirmed'.length)} ${escape.how.padEnd('traced'.length)} fixed by ${escape.fixedBy.join(', ')}  ${escape.subject}`);

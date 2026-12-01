@@ -328,7 +328,7 @@ describe('runScorecard on a real repository', () => {
     const data = await runScorecard(options);
     expect(data).toMatchObject({ firing: [{ workflow: 'ci.yml', runs: 2, failed: 1 }, { workflow: 'docs.yml', runs: 1, failed: 0 }] });
     const text = (data[TEXT] as () => string)();
-    expect(text).toContain('\nCI checks that stopped a run (failed / ran):\n  ci.yml: 1 / 2\n  docs.yml: 0 / 1\nnever failed in the window: docs.yml.');
+    expect(text).toContain('\n\nCI checks that stopped a run (failed / ran):\n  ci.yml: 1 / 2\n  docs.yml: 0 / 1\nnever failed in the window: docs.yml.');
     expect(await runScorecard({ ...options, ci: undefined })).toMatchObject({ firing: [] });
   });
 });

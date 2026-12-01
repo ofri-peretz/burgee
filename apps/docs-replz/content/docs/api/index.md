@@ -119,7 +119,7 @@ const firing: (runs: readonly CiRun[]) => CheckFiring[];
 
 ### firingText
 
-The scorecard's lines for `firing`: each check as failed / ran, then the ones that never failed.
+The scorecard's lines for `firing`, after a blank line: each check as failed / ran, then the ones that never failed.
 
 ```ts
 const firingText: (checks: readonly CheckFiring[]) => string[];

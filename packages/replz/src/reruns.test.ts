@@ -119,6 +119,7 @@ describe('firingText', () => {
       { workflow: 'pages.yml', runs: 1, failed: 0 },
     ]);
     expect(text).toEqual([
+      '',
       'CI checks that stopped a run (failed / ran):',
       '  ci.yml: 2 / 3',
       '  docs.yml: 0 / 4',
@@ -135,7 +136,7 @@ describe('firingText', () => {
 
   it('says nothing when CI was not read, and leaves out the never-failed line when every check failed once', () => {
     expect(firingText([])).toEqual([]);
-    expect(firingText([{ workflow: 'ci.yml', runs: 1, failed: 1 }])).toEqual(['CI checks that stopped a run (failed / ran):', '  ci.yml: 1 / 1']);
+    expect(firingText([{ workflow: 'ci.yml', runs: 1, failed: 1 }])).toEqual(['', 'CI checks that stopped a run (failed / ran):', '  ci.yml: 1 / 1']);
   });
 });
 
