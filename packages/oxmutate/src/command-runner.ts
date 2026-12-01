@@ -6,16 +6,18 @@
  *
  * An arbitrary command cannot be served sources from memory, so this is the one path with a
  * sandbox: a copy of the project under `<root>/.oxmutate-tmp/`, with the instrumented files
- * written into it. Inside the project, as Stryker's `.stryker-tmp` is, so module resolution walks
- * up to the same `node_modules` (a monorepo's hoisted ones included). The armed mutant reaches the
- * instrumented code through `__OXMUTATE_ACTIVE_MUTANT__`, which the runtime header reads.
+ * written into it, one copy per worker. Inside the project, as Stryker's `.stryker-tmp` is, so
+ * module resolution walks up to the same `node_modules` (a monorepo's hoisted ones included). The
+ * armed mutant reaches the instrumented code twice over: through `__OXMUTATE_ACTIVE_MUTANT__`,
+ * which the runtime header reads, and written into each instrumented file (`armed`), for a test
+ * host that runs code with no `process` (Claude Code's `claude plugin test`).
  */
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { ambientRuntime, run as spawn } from 'bellpull';
 
-import { ACTIVE_MUTANT_ENV, env } from './runtime.js';
+import { ACTIVE_MUTANT_ENV, env, NAMESPACE } from './runtime.js';
 
 export interface CommandMutant {
   id: string;
@@ -78,6 +80,20 @@ function rebaseExtends(from: string, to: string): void {
   }
 }
 
+/** A first line that runs the file as a script (`#!/usr/bin/env node`): the arming goes after it. */
+const SHEBANG = /^#![^\n]*\n/;
+
+/**
+ * Instrumented code with one mutant armed in it: a first statement sets the namespace's
+ * `activeMutant` on `globalThis`, which the runtime header reads before the env. With no id, the
+ * code is left as it is, for the dry run.
+ */
+export const armed = (code: string, id?: string): string => {
+  if (id === undefined) return code;
+  const shebang = SHEBANG.exec(code)?.[0] ?? '';
+  return `${shebang}(globalThis.${NAMESPACE} || (globalThis.${NAMESPACE} = {})).activeMutant = ${JSON.stringify(id)};\n${code.slice(shebang.length)}`;
+};
+
 const MS_PER_MINUTE = 60_000;
 /** How much of a failing dry run's output the error keeps. */
 const OUTPUT_TAIL = 1500;
@@ -90,16 +106,22 @@ const PROCESS_SLACK_MS = 5000;
 
 /** Runs the command over every mutant not already decided; returns the dry run's time. */
 export async function runCommandMutants(o: CommandRunOptions, mutants: CommandMutant[]): Promise<{ dryMs: number; executions: number }> {
-  const sandbox = makeSandbox(o.root);
+  const workers = Math.max(1, o.concurrency);
+  const sandboxes: string[] = [];
   try {
-    for (const [file, code] of Object.entries(o.codeMap)) writeFileSync(path.join(sandbox, path.relative(o.root, file)), code);
+    for (let w = 0; w < workers; w++) sandboxes.push(makeSandbox(o.root));
+    const arm = (sandbox: string, id?: string): void => {
+      for (const [file, code] of Object.entries(o.codeMap)) writeFileSync(path.join(sandbox, path.relative(o.root, file)), armed(code, id));
+    };
     // Stryker splits the command on spaces and runs it without a shell; so does this.
     const [command = '', ...args] = o.command.trim().split(/\s+/);
-    const once = (timeout: number, id?: string): ReturnType<typeof spawn> =>
-      spawn(command, args, { cwd: sandbox, runtime: ambientRuntime(), timeout, env: id ? { ...env, [ACTIVE_MUTANT_ENV]: id } : { ...env } });
+    const once = (sandbox: string, timeout: number, id?: string): ReturnType<typeof spawn> => {
+      arm(sandbox, id);
+      return spawn(command, args, { cwd: sandbox, runtime: ambientRuntime(), timeout, env: id ? { ...env, [ACTIVE_MUTANT_ENV]: id } : { ...env } });
+    };
 
     const dryBudget = o.dryRunTimeoutMinutes * MS_PER_MINUTE;
-    const dry = await once(dryBudget);
+    const dry = await once(sandboxes[0] as string, dryBudget);
     if (!dry.ok) {
       const why = dry.duration >= dryBudget ? `took longer than dryRunTimeoutMinutes (${String(o.dryRunTimeoutMinutes)})` : `exited ${String(dry.code)}`;
       throw new Error(`the command \`${o.command}\` ${why} with no mutant active: ${(dry.stderr || dry.stdout).trim().slice(-OUTPUT_TAIL)}. fix: make the command pass on the unmutated project first`);
@@ -107,9 +129,9 @@ export async function runCommandMutants(o: CommandRunOptions, mutants: CommandMu
     const budget = Math.max(o.timeoutMS, PROCESS_SLACK_MS) + o.timeoutFactor * dry.duration;
     const queue = mutants.filter((m) => m.status !== 'Ignored');
     let executions = 0;
-    const worker = async (): Promise<void> => {
+    const worker = async (sandbox: string): Promise<void> => {
       for (let m = queue.shift(); m; m = queue.shift()) {
-        const r = await once(budget, m.id);
+        const r = await once(sandbox, budget, m.id);
         executions++;
         m.testsCompleted = 1;
         if (r.ok) m.status = 'Survived';
@@ -119,9 +141,9 @@ export async function runCommandMutants(o: CommandRunOptions, mutants: CommandMu
         } else m.status = 'Killed';
       }
     };
-    await Promise.all(Array.from({ length: Math.max(1, o.concurrency) }, worker));
+    await Promise.all(sandboxes.map(worker));
     return { dryMs: dry.duration, executions };
   } finally {
-    rmSync(sandbox, { recursive: true, force: true });
+    for (const sandbox of sandboxes) rmSync(sandbox, { recursive: true, force: true });
   }
 }
