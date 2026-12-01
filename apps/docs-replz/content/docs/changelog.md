@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of replz, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.4.0
+
+### Minor Changes
+
+- [#1955](https://github.com/ofri-peretz/burgee/pull/1955) [`623be97`](https://github.com/ofri-peretz/burgee/commit/623be974a90aaf164ef9425b66b00034d3131eb3) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `replz scorecard --ci` counts how often each CI check fired (runs it ended red, out of the runs that passed or failed) and names the checks that never failed in the window, as the ones to prove or drop.
+
 ## 1.3.1
 
 ### Patch Changes
