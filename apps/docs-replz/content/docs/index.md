@@ -109,6 +109,12 @@ under the API's 1,000-run cap). A run whose last attempt passed failed on every 
 on code that passes: per workflow file, the pass rate is runs over attempts, and pass^3 is that
 rate cubed. A run that never passed is left out, since its failure may be a real bug. `--json`
 lists each check under `checks`, the least reliable first; `minPassK` in the band file holds it.
+An earlier attempt that waited for approval (`action_required`) never ran, so it is not counted.
+
+The same runs give each check's firing count: the runs whose last attempt failed, out of the runs
+that passed or failed. `--json` lists them under `firing`, the most first, and the text names the
+checks that never failed in the window. Each of those caught nothing there: prove it can fail by
+breaking what it guards, or drop it.
 
 A traced escape is a suspect until it is triaged: a `bug-<pr>.yaml` case confirms it, and
 `.sdlc/replz/triage.json` dismisses it with a reason, `{ "dismissed": { "1813": "<why it is not
