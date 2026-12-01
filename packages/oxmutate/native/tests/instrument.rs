@@ -352,3 +352,24 @@ fn a_regex_opening_with_an_html_comment_never_follows_a_parenthesis() {
     assert!(!squeezed.contains("(/<!--"), "{code}");
     assert!(code.contains("? (0, /<!--\\s*x\\S*-->/u)"), "{code}");
 }
+
+/// 2026-12-01, subagent-gateway scripts/model-mix-core.mjs (no semicolons): `const u = m ?? {}`
+/// then `tokens += u.a` on the next line. The switch wrapped the second statement as
+/// `(oxmAct(..) ? .. : ..)`, a line that opens with `(`, so JavaScript read it as a call on the line
+/// before: `const u = (..)(..)`, which reads `u` in its own initializer (a TDZ ReferenceError in the
+/// dry run). A wrapped statement start must not join the line before it.
+#[test]
+fn a_wrapped_statement_never_joins_the_line_before_without_semicolons() {
+    let src = "export function f(m) {\n  let tokens = 0\n  const u = m ?? {}\n  tokens += u.a\n  return tokens\n}\n";
+    let code = instrument("t.mjs", src, &Options::default()).unwrap().code.unwrap();
+    // `f({ a: 2 })` is 2 with no mutant armed; the join threw "Cannot access 'u' before initialization".
+    let js = format!("{}\nconsole.log(f({{ a: 2 }}))", code.replace("export function", "function"));
+    let out = std::process::Command::new("node").arg("-e").arg(&js).output().expect("node");
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "2", "{}\n{code}", String::from_utf8_lossy(&out.stderr));
+    // Armed, the guarded switch still takes its mutant: `tokens -= u.a` gives -2.
+    let out = instrument("t.mjs", src, &Options::default()).unwrap();
+    let id = &out.mutants.iter().find(|m| m.replacement == "tokens -= u.a").expect("the assignment mutant").id;
+    let armed = format!("globalThis.__oxmutate__ = {{ activeMutant: {id:?} }}\n{js}");
+    let run = std::process::Command::new("node").arg("-e").arg(&armed).output().expect("node");
+    assert_eq!(String::from_utf8_lossy(&run.stdout).trim(), "-2", "{}", String::from_utf8_lossy(&run.stderr));
+}
