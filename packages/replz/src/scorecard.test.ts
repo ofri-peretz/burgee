@@ -311,6 +311,26 @@ describe('runScorecard on a real repository', () => {
     });
     expect(asked.filter((path) => path.includes('/attempts/'))).toEqual(Object.keys(conclusions));
   });
+
+  it('counts the runs each check ended red, and names the checks that never did', async () => {
+    const dir = scratch('scorecard-ci-firing-');
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.email', 'a@b.c');
+    git(dir, 'config', 'user.name', 'a');
+    git(dir, 'commit', '-q', '--allow-empty', '-m', `feat: a (#1)\n\n${RECEIPT}`);
+    let first = true;
+    const ci = (): Promise<string> => {
+      const runs = first ? '{"workflow":"ci.yml","attempt":1,"conclusion":"failure"}\n{"workflow":"ci.yml","attempt":1,"conclusion":"success"}\n{"workflow":"docs.yml","attempt":1,"conclusion":"success"}\n' : '';
+      first = false;
+      return Promise.resolve(runs);
+    };
+    const options = { repo: dir, ref: 'main', days: 1, cases: '.sdlc/replz/cases', git: (args: readonly string[]) => Promise.resolve(git(dir, ...args)), now: () => new Date('2026-11-20T05:00:00Z'), ci, slug: 'x/y' };
+    const data = await runScorecard(options);
+    expect(data).toMatchObject({ firing: [{ workflow: 'ci.yml', runs: 2, failed: 1 }, { workflow: 'docs.yml', runs: 1, failed: 0 }] });
+    const text = (data[TEXT] as () => string)();
+    expect(text).toContain('\n\nCI checks that stopped a run (failed / ran):\n  ci.yml: 1 / 2\n  docs.yml: 0 / 1\nnever failed in the window: docs.yml.');
+    expect(await runScorecard({ ...options, ci: undefined })).toMatchObject({ firing: [] });
+  });
 });
 
 describe('the edges of each reader', () => {
