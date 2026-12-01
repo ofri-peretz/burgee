@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CiRun, passK, passKMeasure, parseRuns, PASS_K, runQueries, SLICE_HOURS } from './reruns.js';
+import { type CiRun, passK, passKMeasure, parseRuns, PASS_K, runQueries, SLICE_HOURS, WAITED, waitQueries } from './reruns.js';
 
 const green = (workflow: string, attempt: number): CiRun => ({ workflow, attempt, conclusion: 'success' });
 
@@ -23,6 +23,22 @@ describe('runQueries', () => {
 
   it('asks for nothing when the window starts after now', () => {
     expect(runQueries('o/r', '2026-11-30', new Date('2026-11-29T23:59:59Z'))).toEqual([]);
+  });
+});
+
+describe('waitQueries', () => {
+  it("asks for the conclusion of each attempt before a green run's last one", () => {
+    expect(WAITED).toBe('action_required');
+    expect(waitQueries('o/r', { id: 7, workflow: 'ci.yml', attempt: 3, conclusion: 'success' })).toEqual([
+      ['api', 'repos/o/r/actions/runs/7/attempts/1', '--jq', '.conclusion'],
+      ['api', 'repos/o/r/actions/runs/7/attempts/2', '--jq', '.conclusion'],
+    ]);
+  });
+
+  it('asks nothing of a run with no id, one that did not pass, or a first attempt', () => {
+    expect(waitQueries('o/r', green('ci.yml', 2))).toEqual([]);
+    expect(waitQueries('o/r', { id: 7, workflow: 'ci.yml', attempt: 2, conclusion: 'failure' })).toEqual([]);
+    expect(waitQueries('o/r', { id: 7, workflow: 'ci.yml', attempt: 1, conclusion: 'success' })).toEqual([]);
   });
 });
 
