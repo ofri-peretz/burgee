@@ -1,5 +1,11 @@
 # replz
 
+## 1.5.0
+
+### Minor Changes
+
+- [#1959](https://github.com/ofri-peretz/burgee/pull/1959) [`0c394f4`](https://github.com/ofri-peretz/burgee/commit/0c394f4fec828a1fc5709f440d4ef9dee833fcd7) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `replz scorecard --ci` keeps runs GitHub failed before any job started (a workflow file it could not read) out of each check's firing count, counts them as `unread`, and names those workflows with `actionlint` as the next step. The header now reads "CI checks in the window (failed / ran)". subagent-gateway's review workflow read 17 of 43 failed; 16 of those never started.
+
 ## 1.4.0
 
 ### Minor Changes
