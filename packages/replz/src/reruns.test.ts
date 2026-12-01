@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type CiRun, firing, firingText, passK, passKMeasure, parseRuns, PASS_K, runQueries, SLICE_HOURS, WAITED, waitQueries } from './reruns.js';
 
 const green = (workflow: string, attempt: number): CiRun => ({ workflow, attempt, conclusion: 'success' });
+const red = (workflow: string): CiRun => ({ workflow, attempt: 1, conclusion: 'failure' });
 
 describe('runQueries', () => {
   it('reads the window in slices of SLICE_HOURS, so no slice reaches the API cap of 1,000 runs', () => {
@@ -90,8 +91,6 @@ describe('passK', () => {
 });
 
 describe('firing', () => {
-  const red = (workflow: string): CiRun => ({ workflow, attempt: 1, conclusion: 'failure' });
-
   it('counts, per check, the runs that ended red: each one a time the check stopped a change', () => {
     const runs = [green('ci.yml', 1), red('ci.yml'), red('ci.yml'), green('lint.yml', 2), red('lint.yml'), green('docs.yml', 1)];
     expect(firing(runs)).toEqual([
