@@ -71,7 +71,6 @@ const fillSkill = (dir: string): void => writeFileSync(join(dir, '.claude/skills
 const STATION_OFF: Problem[] = [
   { id: 'station-off', severity: 'warning', message: 'the mutation station is not declared yet (optional)', fix: 'add "hook:mutation" to package.json scripts when the repo has it: changed-lines mutation testing' },
   { id: 'station-off', severity: 'warning', message: 'the test-integrity station is not declared yet (observe)', fix: 'add "hook:test-integrity" to package.json scripts when the repo has it: no .only, .skip or weakened assertion in the diff' },
-  { id: 'station-off', severity: 'warning', message: 'the proofline station is not declared yet (observe)', fix: 'add "hook:proofline" to package.json scripts when the repo has it: the change carries its Checked line' },
   { id: 'station-off', severity: 'warning', message: 'the triggerlist station is not declared yet (observe)', fix: 'add "hook:triggerlist" to package.json scripts when the repo has it: protected paths changed only with their trigger' },
 ];
 
@@ -85,6 +84,11 @@ describe('the package', () => {
       expect(capped.length, `${f}: every step needs a timeout`).toBe(steps.length);
     }
     expect(readFileSync(join(PKG, 'presets/lefthook/pre-push.yml'), 'utf8')).toMatch(/^ {2}piped: true$/m);
+  });
+
+  it('wires no pre-push proofline step: the commit-msg provedone gate carries the receipt, so no repo declares hook:proofline', () => {
+    expect(STATIONS.stations.map((s) => s.id)).not.toContain('proofline');
+    expect(readFileSync(join(PKG, 'presets/lefthook/pre-push.yml'), 'utf8')).not.toContain('hook:proofline');
   });
 
   it('finds its root from any file in src/ or dist/, and reads its version and stations from there', () => {

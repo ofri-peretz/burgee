@@ -19,11 +19,7 @@ pre-push:
       timeout: 2m
       priority: 3
       run: PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" npm run --silent --if-present hook:test-integrity
-    hookset-proofline:
-      timeout: 2m
-      priority: 4
-      run: PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" npm run --silent --if-present hook:proofline
     hookset-triggerlist:
       timeout: 2m
-      priority: 5
+      priority: 4
       run: PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" npm run --silent --if-present hook:triggerlist

@@ -1,5 +1,5 @@
 {
-  "$comment": "The verification stations hookset wires, as data. proofline reads the same ids for its Checked line. A station in observe mode is wired with --if-present, so a repo that has not declared its script passes.",
+  "$comment": "The verification stations hookset wires, as data. A station in observe mode is wired with --if-present, so a repo that has not declared its script passes.",
   "remote": "https://github.com/ofri-peretz/burgee",
   "tagPrefix": "hookset@",
   "presets": {
@@ -14,7 +14,6 @@
     { "id": "verify", "hook": "pre-push", "mode": "enforce", "command": "hookset-verify", "script": "hook:verify", "detail": "typecheck, the affected tests and the build" },
     { "id": "mutation", "hook": "pre-push", "mode": "optional", "command": "hookset-mutation", "script": "hook:mutation", "detail": "changed-lines mutation testing" },
     { "id": "test-integrity", "hook": "pre-push", "mode": "observe", "command": "hookset-test-integrity", "script": "hook:test-integrity", "detail": "no .only, .skip or weakened assertion in the diff" },
-    { "id": "proofline", "hook": "pre-push", "mode": "observe", "command": "hookset-proofline", "script": "hook:proofline", "detail": "the change carries its Checked line" },
     { "id": "triggerlist", "hook": "pre-push", "mode": "observe", "command": "hookset-triggerlist", "script": "hook:triggerlist", "detail": "protected paths changed only with their trigger" }
   ],
   "claude": {
