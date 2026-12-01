@@ -326,9 +326,9 @@ describe('runScorecard on a real repository', () => {
     };
     const options = { repo: dir, ref: 'main', days: 1, cases: '.sdlc/replz/cases', git: (args: readonly string[]) => Promise.resolve(git(dir, ...args)), now: () => new Date('2026-11-20T05:00:00Z'), ci, slug: 'x/y' };
     const data = await runScorecard(options);
-    expect(data).toMatchObject({ firing: [{ workflow: 'ci.yml', runs: 2, failed: 1 }, { workflow: 'docs.yml', runs: 1, failed: 0 }] });
+    expect(data).toMatchObject({ firing: [{ workflow: 'ci.yml', runs: 2, failed: 1, unread: 0 }, { workflow: 'docs.yml', runs: 1, failed: 0, unread: 0 }] });
     const text = (data[TEXT] as () => string)();
-    expect(text).toContain('\n\nCI checks that stopped a run (failed / ran):\n  ci.yml: 1 / 2\n  docs.yml: 0 / 1\nnever failed in the window: docs.yml.');
+    expect(text).toContain('\n\nCI checks in the window (failed / ran):\n  ci.yml: 1 / 2\n  docs.yml: 0 / 1\nnever failed in the window: docs.yml.');
     expect(await runScorecard({ ...options, ci: undefined })).toMatchObject({ firing: [] });
   });
 });

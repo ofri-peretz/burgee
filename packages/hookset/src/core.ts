@@ -347,8 +347,17 @@ function checkActions(repo: string, stations: Stations, { error }: Reporter): vo
         if (uses === null) return;
         const action = String(uses[1]);
         const ref = String(uses[2]);
-        if (action.startsWith('docker://') || `${action}/`.startsWith(own) || /^[0-9a-f]{40}$/.test(ref)) return;
         const source = action.split('/').slice(0, 2).join('/');
+        // A reusable workflow (`.../x.yml@hookset@1.7.0`) resolves such a tag; a step's action cannot.
+        if (ref.includes('@') && !/\.ya?ml$/.test(action)) {
+          error(
+            'unreadable-action-ref',
+            `${file}:${String(i + 1)} runs ${action}@${ref}, and an action's ref cannot hold an @: GitHub fails the workflow before any job starts`,
+            `pin the commit the tag names: \`uses: ${action}@<40-char sha> # ${ref}\` (\`git ls-remote https://github.com/${source} ${ref}\`)`,
+          );
+          return;
+        }
+        if (action.startsWith('docker://') || `${action}/`.startsWith(own) || /^[0-9a-f]{40}$/.test(ref)) return;
         error(
           'unpinned-action',
           `${file}:${String(i + 1)} runs ${action}@${ref}, a ref that can move to other code`,

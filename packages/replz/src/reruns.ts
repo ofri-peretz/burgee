@@ -21,6 +21,8 @@ export interface CiRun {
   readonly conclusion: string | null;
   /** Earlier attempts that waited for approval and never ran: not failures. */
   readonly waited?: number;
+  /** Failed before any job started (started and ended at once), as GitHub fails a workflow file it cannot read. */
+  readonly unread?: boolean;
 }
 
 /** One check's green runs. */
@@ -49,7 +51,7 @@ export const runQueries = (slug: string, since: string, now: Date): readonly (re
   const queries: string[][] = [];
   for (let start = Date.parse(`${since}T00:00:00Z`); start <= now.getTime(); start += SLICE_HOURS * HOUR) {
     const range = `${stamp(start)}..${stamp(start + SLICE_HOURS * HOUR - SECOND)}`;
-    queries.push(['api', '--paginate', `repos/${slug}/actions/runs?per_page=100&status=completed&created=${range}`, '--jq', '.workflow_runs[] | {id, workflow: .path, attempt: .run_attempt, conclusion}']);
+    queries.push(['api', '--paginate', `repos/${slug}/actions/runs?per_page=100&status=completed&created=${range}`, '--jq', '.workflow_runs[] | {id, workflow: .path, attempt: .run_attempt, conclusion, unread: (.conclusion == "failure" and .run_started_at == .updated_at)}']);
   }
   return queries;
 };
@@ -99,6 +101,8 @@ export interface CheckFiring {
   readonly runs: number;
   /** Runs whose last attempt failed: each a time the check stopped a change. */
   readonly failed: number;
+  /** Runs GitHub failed before any job started: the check never ran, so they are in neither count. */
+  readonly unread: number;
 }
 
 /** The conclusions of a run that ran its check to an end. */
@@ -109,10 +113,12 @@ const ENDED: ReadonlySet<string | null> = new Set(['success', 'failure']);
  * the window catches nothing there, so it is the one to prove (break what it guards) or prune.
  */
 export const firing = (runs: readonly CiRun[]): CheckFiring[] => {
-  const by = new Map<string, { runs: number; failed: number }>();
+  const by = new Map<string, { runs: number; failed: number; unread: number }>();
   for (const run of runs.filter((found) => ENDED.has(found.conclusion))) {
-    const entry = by.get(run.workflow) ?? { runs: 0, failed: 0 };
-    by.set(run.workflow, { runs: entry.runs + 1, failed: entry.failed + (run.conclusion === 'failure' ? 1 : 0) });
+    const entry = by.get(run.workflow) ?? { runs: 0, failed: 0, unread: 0 };
+    const unread = run.unread === true ? 1 : 0;
+    const failed = run.conclusion === 'failure' ? 1 - unread : 0;
+    by.set(run.workflow, { runs: entry.runs + 1 - unread, failed: entry.failed + failed, unread: entry.unread + unread });
   }
   return [...by.entries()].map(([workflow, counts]) => ({ workflow, ...counts })).sort((a, b) => b.failed - a.failed || a.workflow.localeCompare(b.workflow));
 };
@@ -120,8 +126,10 @@ export const firing = (runs: readonly CiRun[]): CheckFiring[] => {
 /** The scorecard's lines for `firing`, after a blank line: each check as failed / ran, then the ones that never failed. */
 export const firingText = (checks: readonly CheckFiring[]): string[] => {
   if (checks.length === 0) return [];
-  const lines = ['', 'CI checks that stopped a run (failed / ran):', ...checks.map((check) => `  ${check.workflow}: ${String(check.failed)} / ${String(check.runs)}`)];
-  const silent = checks.filter((check) => check.failed === 0).map((check) => check.workflow);
+  const lines = ['', 'CI checks in the window (failed / ran):', ...checks.map((check) => `  ${check.workflow}: ${String(check.failed)} / ${String(check.runs)}${check.unread > 0 ? `, ${String(check.unread)} never started` : ''}`)];
+  const unread = checks.filter((check) => check.unread > 0).map((check) => check.workflow);
+  if (unread.length > 0) lines.push(`never started (GitHub failed the run before any job, as it does for a workflow file it cannot read): ${unread.join(', ')}. next: fix the file; \`actionlint\` names the error`);
+  const silent = checks.filter((check) => check.failed === 0 && check.runs > 0).map((check) => check.workflow);
   const rest = silent.length > LIST ? ` and ${String(silent.length - LIST)} more` : '';
   if (silent.length > 0) lines.push(`never failed in the window: ${silent.slice(0, LIST).join(', ')}${rest}. next: prove each can fail (break what it guards and watch it go red), or drop it`);
   return lines;
