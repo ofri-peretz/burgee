@@ -114,7 +114,8 @@ An earlier attempt that waited for approval (`action_required`) never ran, so it
 The same runs give each check's firing count: the runs whose last attempt failed, out of the runs
 that passed or failed. `--json` lists them under `firing`, the most first, and the text names the
 checks that never failed in the window. Each of those caught nothing there: prove it can fail by
-breaking what it guards, or drop it.
+breaking what it guards, or drop it. A run GitHub failed before any job started (a workflow file
+it could not read) is in neither count: `unread` counts it, and the text names the workflow.
 
 A traced escape is a suspect until it is triaged: a `bug-<pr>.yaml` case confirms it, and
 `.sdlc/replz/triage.json` dismisses it with a reason, `{ "dismissed": { "1813": "<why it is not

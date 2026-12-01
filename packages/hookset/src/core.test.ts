@@ -967,6 +967,33 @@ describe('checkRepo: actions pinned to a commit', () => {
     expect(checkRepo(dir, PKG)).toEqual({ ok: true, pinned: REF, expected: REF, problems: [] });
   });
 
+  it('fails a step action whose ref holds an @, even the hookset remote: GitHub cannot start the workflow at all', () => {
+    // subagent-gateway#11 (2026-11-25): `uses: ofri-peretz/burgee/.github/actions/triggerlist-review@hookset@1.1.1`
+    // failed every run of the workflow before any job, until #18 pinned the commit.
+    const dir = clean({
+      '.github/workflows/review.yml': [
+        'jobs:',
+        '  hookset:',
+        `    uses: ofri-peretz/burgee/.github/workflows/hookset-check.yml@${REF}`,
+        '  review:',
+        '    steps:',
+        `      - uses: ofri-peretz/burgee/.github/actions/triggerlist-review@${REF}`,
+        '      - uses: some/kit.yml-tools@v1@2',
+        '',
+      ].join('\n'),
+    });
+    expect(checkRepo(dir, PKG).problems).toEqual([
+      {
+        id: 'unreadable-action-ref',
+        severity: 'error',
+        message: `.github/workflows/review.yml:6 runs ofri-peretz/burgee/.github/actions/triggerlist-review@${REF}, and an action's ref cannot hold an @: GitHub fails the workflow before any job starts`,
+        fix: `pin the commit the tag names: \`uses: ofri-peretz/burgee/.github/actions/triggerlist-review@<40-char sha> # ${REF}\` (\`git ls-remote https://github.com/ofri-peretz/burgee ${REF}\`)`,
+      },
+      // An action whose name holds `.yml` is still an action, not a reusable workflow.
+      expect.objectContaining({ id: 'unreadable-action-ref', message: expect.stringContaining('review.yml:7 runs some/kit.yml-tools@v1@2') }),
+    ]);
+  });
+
   it('has nothing to read in a repo without .github', () => {
     expect(checkRepo(clean({}), PKG).problems).toEqual([]);
   });

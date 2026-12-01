@@ -14,7 +14,7 @@ describe('runQueries', () => {
       'repos/o/r/actions/runs?per_page=100&status=completed&created=2026-11-29T03:00:00Z..2026-11-29T05:59:59Z',
       'repos/o/r/actions/runs?per_page=100&status=completed&created=2026-11-29T06:00:00Z..2026-11-29T08:59:59Z',
     ]);
-    expect(queries[0]).toEqual(['api', '--paginate', queries[0]?.[2], '--jq', '.workflow_runs[] | {id, workflow: .path, attempt: .run_attempt, conclusion}']);
+    expect(queries[0]).toEqual(['api', '--paginate', queries[0]?.[2], '--jq', '.workflow_runs[] | {id, workflow: .path, attempt: .run_attempt, conclusion, unread: (.conclusion == "failure" and .run_started_at == .updated_at)}']);
   });
 
   it('keeps each slice exactly SLICE_HOURS long over a long window', () => {
@@ -94,9 +94,9 @@ describe('firing', () => {
   it('counts, per check, the runs that ended red: each one a time the check stopped a change', () => {
     const runs = [green('ci.yml', 1), red('ci.yml'), red('ci.yml'), green('lint.yml', 2), red('lint.yml'), green('docs.yml', 1)];
     expect(firing(runs)).toEqual([
-      { workflow: 'ci.yml', runs: 3, failed: 2 },
-      { workflow: 'lint.yml', runs: 2, failed: 1 },
-      { workflow: 'docs.yml', runs: 1, failed: 0 },
+      { workflow: 'ci.yml', runs: 3, failed: 2, unread: 0 },
+      { workflow: 'lint.yml', runs: 2, failed: 1, unread: 0 },
+      { workflow: 'docs.yml', runs: 1, failed: 0, unread: 0 },
     ]);
   });
 
@@ -108,18 +108,24 @@ describe('firing', () => {
   it('breaks ties by name', () => {
     expect(firing([red('b.yml'), red('a.yml')]).map((check) => check.workflow)).toEqual(['a.yml', 'b.yml']);
   });
+
+  it('keeps a run GitHub failed before any job started apart: the workflow file did not parse, so the check never ran', () => {
+    const unread: CiRun = { workflow: 'review.yml', attempt: 1, conclusion: 'failure', unread: true };
+    expect(firing([green('review.yml', 1), unread, unread, red('review.yml')])).toEqual([{ workflow: 'review.yml', runs: 2, failed: 1, unread: 2 }]);
+    expect(firing([unread])).toEqual([{ workflow: 'review.yml', runs: 0, failed: 0, unread: 1 }]);
+  });
 });
 
 describe('firingText', () => {
   it('lists each check as failed / ran, and names the checks that never failed as the ones to prune or prove', () => {
     const text = firingText([
-      { workflow: 'ci.yml', runs: 3, failed: 2 },
-      { workflow: 'docs.yml', runs: 4, failed: 0 },
-      { workflow: 'pages.yml', runs: 1, failed: 0 },
+      { workflow: 'ci.yml', runs: 3, failed: 2, unread: 0 },
+      { workflow: 'docs.yml', runs: 4, failed: 0, unread: 0 },
+      { workflow: 'pages.yml', runs: 1, failed: 0, unread: 0 },
     ]);
     expect(text).toEqual([
       '',
-      'CI checks that stopped a run (failed / ran):',
+      'CI checks in the window (failed / ran):',
       '  ci.yml: 2 / 3',
       '  docs.yml: 0 / 4',
       '  pages.yml: 0 / 1',
@@ -128,14 +134,39 @@ describe('firingText', () => {
   });
 
   it('names five checks that never failed and counts the rest', () => {
-    const silent = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => ({ workflow: `${name}.yml`, runs: 1, failed: 0 }));
+    const silent = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => ({ workflow: `${name}.yml`, runs: 1, failed: 0, unread: 0 }));
     expect(firingText(silent).at(-1)).toBe('never failed in the window: a.yml, b.yml, c.yml, d.yml, e.yml and 2 more. next: prove each can fail (break what it guards and watch it go red), or drop it');
     expect(firingText(silent.slice(0, 5)).at(-1)).toMatch(/^never failed in the window: a\.yml, b\.yml, c\.yml, d\.yml, e\.yml\. next/u);
   });
 
+  it('names the checks whose runs never started, with the fix', () => {
+    expect(firingText([{ workflow: 'review.yml', runs: 27, failed: 1, unread: 16 }])).toEqual([
+      '',
+      'CI checks in the window (failed / ran):',
+      '  review.yml: 1 / 27, 16 never started',
+      'never started (GitHub failed the run before any job, as it does for a workflow file it cannot read): review.yml. next: fix the file; `actionlint` names the error',
+    ]);
+  });
+
+  it('marks and names every check with even one run that never started', () => {
+    const text = firingText([
+      { workflow: 'a.yml', runs: 2, failed: 1, unread: 1 },
+      { workflow: 'b.yml', runs: 3, failed: 1, unread: 1 },
+    ]);
+    expect(text.slice(2)).toEqual([
+      '  a.yml: 1 / 2, 1 never started',
+      '  b.yml: 1 / 3, 1 never started',
+      'never started (GitHub failed the run before any job, as it does for a workflow file it cannot read): a.yml, b.yml. next: fix the file; `actionlint` names the error',
+    ]);
+  });
+
+  it('does not call a check whose every run never started one that never failed: it never ran', () => {
+    expect(firingText([{ workflow: 'review.yml', runs: 0, failed: 0, unread: 3 }]).join('\n')).not.toContain('never failed');
+  });
+
   it('says nothing when CI was not read, and leaves out the never-failed line when every check failed once', () => {
     expect(firingText([])).toEqual([]);
-    expect(firingText([{ workflow: 'ci.yml', runs: 1, failed: 1 }])).toEqual(['', 'CI checks that stopped a run (failed / ran):', '  ci.yml: 1 / 1']);
+    expect(firingText([{ workflow: 'ci.yml', runs: 1, failed: 1, unread: 0 }])).toEqual(['', 'CI checks in the window (failed / ran):', '  ci.yml: 1 / 1']);
   });
 });
 

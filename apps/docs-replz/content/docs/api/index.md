@@ -556,6 +556,8 @@ interface CheckFiring {
     readonly runs: number;
     /** Runs whose last attempt failed: each a time the check stopped a change. */
     readonly failed: number;
+    /** Runs GitHub failed before any job started: the check never ran, so they are in neither count. */
+    readonly unread: number;
 }
 ```
 
@@ -588,6 +590,8 @@ interface CiRun {
     readonly conclusion: string | null;
     /** Earlier attempts that waited for approval and never ran: not failures. */
     readonly waited?: number;
+    /** Failed before any job started (started and ended at once), as GitHub fails a workflow file it cannot read. */
+    readonly unread?: boolean;
 }
 ```
 
