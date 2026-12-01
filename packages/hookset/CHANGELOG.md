@@ -1,5 +1,11 @@
 # hookset
 
+## 1.8.0
+
+### Minor Changes
+
+- [#1959](https://github.com/ofri-peretz/burgee/pull/1959) [`0c394f4`](https://github.com/ofri-peretz/burgee/commit/0c394f4fec828a1fc5709f440d4ef9dee833fcd7) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `hookset check` fails `unreadable-action-ref` on a step action whose ref holds an `@` (`.../triggerlist-review@hookset@1.1.1`), the hookset remote included: GitHub fails such a workflow before any job starts. A reusable workflow at a `hookset@<version>` tag still passes.
+
 ## 1.7.1
 
 ### Patch Changes
