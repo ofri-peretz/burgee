@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of replz, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.3.1
+
+### Patch Changes
+
+- [#1953](https://github.com/ofri-peretz/burgee/pull/1953) [`18e5570`](https://github.com/ofri-peretz/burgee/commit/18e55700ac048a3f3c316e7c4f263c7734e533f0) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `scorecard --ci` no longer counts an attempt that waited for approval (`action_required`, a first-time or bot contributor's run) as a failure. Such an attempt never ran, so the run's approval looked like a re-run and lowered pass^k: on blog, all 17 re-runs in 30 days were approvals, and pass^3 read 0.88 where it is 1.0. For each green run past its first attempt, replz now reads the earlier attempts' conclusions and leaves out the ones that waited.
+
 ## 1.3.0
 
 ### Minor Changes
