@@ -1,5 +1,11 @@
 # hookset
 
+## 1.9.0
+
+### Minor Changes
+
+- [#1962](https://github.com/ofri-peretz/burgee/pull/1962) [`7e3f8ca`](https://github.com/ofri-peretz/burgee/commit/7e3f8caa80093c38cae2ea28a29f3f6a63b2bb84) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - The pre-push preset no longer runs a `hookset-proofline` step (`npm run --if-present hook:proofline`), and `hookset check` no longer warns that the proofline station is not declared. The commit-msg `provedone` station (`hook:provedone`, a `Verified-by:` receipt) replaced it, no repo declares `hook:proofline`, and the warning showed in every consumer repo while the station it named was already live.
+
 ## 1.8.0
 
 ### Minor Changes
