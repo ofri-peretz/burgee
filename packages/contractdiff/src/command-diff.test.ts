@@ -142,6 +142,11 @@ describe('diff', () => {
     expect(text(data)).toBe('non-breaking: 0 breaking, 0 unknown, 1 non-breaking (--mode backward --side caller)\n\na  #/paths/~1a/get\n  non-breaking  endpoint-added    - -> "a"');
   });
 
+  it('reads a YAML side whose text was mis-encoded, as `generate` does (docusign, sendgrid: props never ran on them)', () => {
+    const dir = scratch({ 'old.yaml': spec(''), 'new.yaml': spec('').replace('title: t', 'title: "t\u0001"') });
+    expect(diff({ cwd: dir, old: 'old.yaml', new: 'new.yaml' })).toMatchObject({ verdict: 'non-breaking', changed: false });
+  });
+
   it('exits 1 on an unknown change too: a keyword it cannot judge is never compatible', () => {
     const dir = scratch({ 'old.yaml': spec(', multipleOf: 2'), 'new.yaml': spec(', multipleOf: 3') });
     const data = diff({ cwd: dir, old: 'old.yaml', new: 'new.yaml' });

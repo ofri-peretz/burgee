@@ -79,6 +79,15 @@ Stripe, now 1.5 s, through truefit's `jsonSchemaReader`, one reading per documen
 whole list of reported keywords. The pairs' margin under the limit is about 10%, so the weekly run's reading decides
 whether the criterion is met.
 
+Weekly reading, 2026-12-02, seed 1, 1,000 values (bench run 46778011380, `props` job, every pinned OpenAPI document
+and 500 pairs): every contract that ran held, 4,253 of 4,265 documents and 505 of 506 pairs, 1,165,885,281
+agreement values with no counterexample. 13 did not run, so criterion 1 is not met yet: docusign v2.1 and sendgrid
+1.0.0 were unread because `diff` and `props` parsed YAML strictly while `generate` read mis-encoded text as U+FFFD
+(fixed: both read sides through `parseYamlLeniently`, `command-diff.test.ts`); redshift 2012-12-01 and yodlee 1.1.0
+stop on `Invalid string length`; seven time out at 300 s (epa cwa and echo, evetech, kubernetes twice, Microsoft Graph
+and Graph beta); twilio's iam_organizations runs out of heap; the nexmo `path-parameter-renamed` pair cannot resolve a
+percent-encoded `$ref` (`~1%7Bid%7D`).
+
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
 counterexamples, shrunk to the boundary value (`quantity: 11` under a maximum of 10); with the real classifier, none.
