@@ -203,6 +203,36 @@ function renameIn(document: Json, list: unknown, from: string, to: string): void
   }
 }
 
+/** A JSON Pointer token as the key it names: percent-decoded, then `~1`/`~0` (RFC 6901 §6). */
+const pointerKey = (token: string): string | undefined => {
+  try {
+    return decodeURIComponent(token).replaceAll('~1', '/').replaceAll('~0', '~');
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Points every local `$ref` into path item `from` at `to` instead, so a renamed path takes the
+ * references other operations hold into it along (nexmo's responses `$ref` another path's 404).
+ * A token its author percent-encoded stays percent-encoded.
+ */
+function retargetPath(node: unknown, from: string, to: string): void {
+  if (Array.isArray(node)) {
+    for (const value of node) retargetPath(value, from, to);
+    return;
+  }
+  if (!isObject(node)) return;
+  if (typeof node.$ref === 'string' && node.$ref.startsWith('#/paths/')) {
+    const [token = '', ...rest] = node.$ref.slice('#/paths/'.length).split('/');
+    if (pointerKey(token) === from) {
+      const escaped = to.replaceAll('~', '~0').replaceAll('/', '~1');
+      node.$ref = ['#/paths', token.includes('%') ? encodeURIComponent(escaped) : escaped, ...rest].join('/');
+    }
+  }
+  for (const value of Object.values(node)) retargetPath(value, from, to);
+}
+
 export const EDITS: readonly Edit[] = [
   // ── breaking ──────────────────────────────────────────────────────────────────────────────
   {
@@ -306,7 +336,9 @@ export const EDITS: readonly Edit[] = [
         renameIn(clone, item.parameters, from, to);
         for (const method of METHODS) if (isObject(item[method])) renameIn(clone, item[method].parameters, from, to);
         // The renamed path keeps its place in key order, so nothing else about the document moves.
-        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? path.replace(`{${from}}`, `{${to}}`) : key, value]));
+        const renamed = path.replace(`{${from}}`, `{${to}}`);
+        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? renamed : key, value]));
+        retargetPath(clone, path, renamed);
         return true;
       }),
     ),
