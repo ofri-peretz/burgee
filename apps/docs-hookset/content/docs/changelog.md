@@ -3,6 +3,15 @@ title: Changelog
 description: "Every release of hookset, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.10.0
+
+### Minor Changes
+
+- [#2008](https://github.com/ofri-peretz/burgee/pull/2008) [`c80000c`](https://github.com/ofri-peretz/burgee/commit/c80000cf2865e153ddd492fe854ac7d2b625608c) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `hookset init --claude` now writes a planning kit, and `hookset check` reports any piece that is missing:
+  `grill-me` and `grilling` (interview before planning), `domain-modeling` with its glossary and ADR formats
+  (vendored from mattpocock/skills, MIT, pinned), `plan` (writes `intent.md` and `spec.md`, then stops at the
+  human gate), and a shared `.github/PULL_REQUEST_TEMPLATE.md` checklist marked `hookset:pr-checklist v1`.
+
 ## 1.9.0
 
 ### Minor Changes
