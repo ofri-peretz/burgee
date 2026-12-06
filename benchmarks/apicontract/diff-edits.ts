@@ -206,6 +206,15 @@ function renameIn(document: Json, list: unknown, from: string, to: string): void
 /** One JSON Pointer token as a URI fragment writes it: `~0`/`~1`, then percent-encoding. */
 const pointerToken = (key: string): string => encodeURIComponent(key.replaceAll('~', '~0').replaceAll('/', '~1'));
 
+/** A fragment segment's key, or `undefined` when its percent-encoding is malformed (it names no path). */
+const readSegment = (segment: string): string | undefined => {
+  try {
+    return decodeURIComponent(segment).replaceAll('~1', '/').replaceAll('~0', '~');
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Points every local `$ref` into paths item `from` at `to` instead, after a path key is renamed.
  * Without it a document whose operations share responses through `#/paths/…` refs (nexmo's
@@ -220,14 +229,8 @@ function moveRefs(document: Json, from: string, to: string): void {
     if (!isObject(value)) return;
     const ref = value.$ref;
     if (typeof ref === 'string' && ref.startsWith('#/paths/')) {
-      const [token = '', ...rest] = ref.slice('#/paths/'.length).split('/');
-      let key: string | undefined;
-      try {
-        key = decodeURIComponent(token).replaceAll('~1', '/').replaceAll('~0', '~');
-      } catch {
-        // A malformed fragment names no path, so it cannot name this one.
-      }
-      if (key === from) put(value, '$ref', ['#/paths', pointerToken(to), ...rest].join('/'));
+      const [segment = '', ...rest] = ref.slice('#/paths/'.length).split('/');
+      if (readSegment(segment) === from) put(value, '$ref', ['#/paths', pointerToken(to), ...rest].join('/'));
     }
     for (const child of Object.values(value)) walk(child);
   };
