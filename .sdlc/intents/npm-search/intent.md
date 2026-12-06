@@ -136,6 +136,11 @@ Today's descriptions open with what the package does in our own words ("Runs a s
    > caique, controlroom, roundel and flagstaff keep their phrase and drop the rest of their first
    > sentence, from 229–253 characters to 119–148. Criterion 4 is read again one week after the
    > release that publishes them.
+   >
+   > **2026-12-06: two of four reached the top 10** ([reading](../../research/npm-search-rank-2026-12-06.md)).
+   > caique #10 and roundel #9 did; controlroom #13 and flagstaff #23 moved up but did not.
+   > Criterion 4 stands at 5 of 7 within reach. The two remaining misses and the
+   > downloads-bound four go to an adoption intent, not another rewording.
 
 ## Open questions
 
