@@ -49,7 +49,7 @@ itself (`#burgeeSurface` and `#takeJson` in `src/yargs/factory.ts`, the matching
 
 ## Open questions
 
-- One option per surface, or one list (`surfaces: ['schema', 'mcp']`)? Default taken: one list, so a future
-  surface adds a value, not an option.
-- Does the native engine (`burgee` itself, not a drop-in) keep them on by default? Default taken: yes; the ask is
-  about drop-ins, where the program's author did not choose burgee's surface.
+- ~~One option per surface, or one list?~~ One list:
+  [`D-20261206-opt-in-surfaces-one-list`](../../decisions/D-20261206-opt-in-surfaces-one-list.md).
+- ~~Does the native engine keep them on by default?~~ Yes, only the drop-ins change:
+  [`D-20261206-opt-in-surfaces-native-keeps`](../../decisions/D-20261206-opt-in-surfaces-native-keeps.md).
