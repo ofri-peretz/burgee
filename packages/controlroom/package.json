@@ -1,6 +1,6 @@
 {
   "name": "controlroom",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "TUI framework. No dependency outside the burgee family. Drop-in alternative to ink.",
   "license": "MIT",
   "author": "Ofri Peretz <ofriperetzdev@gmail.com>",
@@ -82,7 +82,7 @@
   "dependencies": {
     "caique": "^2.1.5",
     "closeout": "^2.0.2",
-    "flagstaff": "^2.0.5",
+    "flagstaff": "^2.0.6",
     "linegauge": "^2.2.2",
     "paratext": "^2.0.3",
     "roundel": "^2.0.3"
