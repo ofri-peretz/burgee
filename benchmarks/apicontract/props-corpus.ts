@@ -56,8 +56,27 @@ export interface PropsJob {
   readonly kind: 'document' | 'pair';
 }
 
-/** A contract's time budget: the timing pairs get theirs, never less than the flag's. */
-export const budgetFor = (timing: boolean, timeout: number): number => (timing ? Math.max(timeout, TIMING_TIMEOUT_MS) : timeout);
+/**
+ * The two documents whose payloads are wide enough that 1,000 values per payload take longer than any other:
+ * measured 2026-12-06 on a 4-core box, Microsoft Graph about 22 min and Graph beta about 43 min (257 s per 100
+ * values), after burgee#1993 and #1995 took out the waste. The rest of the time is drawing and judging values
+ * from schemas of hundreds of properties, so they get a budget rather than another speed fix.
+ */
+export const WIDE_DOCUMENTS: ReadonlySet<string> = new Set(['apis-guru:APIs/microsoft.com/graph/1.0.1/openapi.yaml', 'apis-guru:APIs/microsoft.com/graph-beta/1.0.1/openapi.yaml']);
+/** Twice the slowest wide document, as for the timing pairs. */
+export const WIDE_TIMEOUT_MS = 90 * 60_000;
+
+/** The least time a contract gets, whatever the flag says: the timing pairs' and the wide documents' budgets, else none. */
+export const floorFor = (job: PropsJob, timing: boolean): number => {
+  if (timing) return TIMING_TIMEOUT_MS;
+  return job.kind === 'document' && WIDE_DOCUMENTS.has(job.id) ? WIDE_TIMEOUT_MS : 0;
+};
+
+/** A contract's time budget: its floor, never less than the flag's. */
+export const budgetFor = (floor: number, timeout: number): number => Math.max(timeout, floor);
+
+/** The jobs with the longest floors first, the rest in their order: a long job started last would outlast the CI job. */
+export const longestFirst = <T extends { readonly floor: number }>(jobs: readonly T[]): T[] => [...jobs].sort((a, b) => b.floor - a.floor);
 
 export interface Spawned {
   readonly stdout: string;
@@ -255,14 +274,14 @@ if (isEntry) {
   const pins = select(expandPins(readPins()), { family: 'openapi', source: str('source'), sample: num('sample'), seed });
   const documents = await fetchAll(pins);
   const pairs = (num('pairs') ?? 0) > 0 ? await buildPairs({ sample: num('pairs'), seed }) : [];
-  const jobs = [
+  const jobs = longestFirst([
     ...documents.map((d) => ({ job: { id: d.pin.id, kind: 'document' as const }, args: [d.file], timing: false })),
     ...pairs.map((p) => ({ job: { id: p.id, kind: 'pair' as const }, args: [p.new, '--against', p.old], timing: p.timing })),
-  ];
+  ].map((entry) => ({ ...entry, floor: floorFor(entry.job, entry.timing) })));
   const common = ['--runs', String(runs), '--seed', String(seed)];
   let done = 0;
-  const rows = await pool(jobs, concurrency, async ({ job, args, timing }) => {
-    const row = propsRow(job, await runOne([...args, ...common], budgetFor(timing, timeout)));
+  const rows = await pool(jobs, concurrency, async ({ job, args, floor }) => {
+    const row = propsRow(job, await runOne([...args, ...common], budgetFor(floor, timeout)));
     done += 1;
     if (done % PROGRESS_EVERY === 0 || done === jobs.length) process.stderr.write(`props: ${String(done)}/${String(jobs.length)}\n`);
     return row;

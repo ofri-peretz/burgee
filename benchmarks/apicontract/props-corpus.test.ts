@@ -11,7 +11,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { budgetFor, foldProps, propsRow, renderPropsSummary, TIMING_TIMEOUT_MS, type PropsRow } from './props-corpus.js';
+import { expandPins } from './corpus-lib.js';
+import { readPins } from './net.js';
+import { budgetFor, floorFor, foldProps, longestFirst, propsRow, renderPropsSummary, TIMING_TIMEOUT_MS, WIDE_DOCUMENTS, WIDE_TIMEOUT_MS, type PropsRow } from './props-corpus.js';
 
 const tally = (checked: number, failed = 0, discarded = 0): { checked: number; discarded: number; failed: number } => ({ checked, discarded, failed });
 
@@ -142,11 +144,27 @@ describe('budgetFor', () => {
   it('gives the timing pairs (the GitHub and Stripe specs) a budget they finish in, and every other contract the flag', () => {
     // Measured 2026-11-29 on a 4-core box: the six timing pairs passed in 307-381 s, over 300 s.
     expect(TIMING_TIMEOUT_MS).toBeGreaterThanOrEqual(2 * 381_000);
-    expect(budgetFor(true, 300_000)).toBe(TIMING_TIMEOUT_MS);
-    expect(budgetFor(false, 300_000)).toBe(300_000);
+    expect(budgetFor(floorFor({ id: 'p', kind: 'pair' }, true), 300_000)).toBe(TIMING_TIMEOUT_MS);
+    expect(budgetFor(floorFor({ id: 'p', kind: 'pair' }, false), 300_000)).toBe(300_000);
+  });
+
+  it('gives the two Microsoft Graph documents a budget they finish in, and no other document', () => {
+    // Measured 2026-12-06 on a 4-core box at 1,000 values: Graph about 22 min, Graph beta about 43 min (257 s per 100).
+    expect(WIDE_TIMEOUT_MS).toBeGreaterThanOrEqual(2 * 43 * 60_000);
+    expect([...WIDE_DOCUMENTS].sort()).toEqual(['apis-guru:APIs/microsoft.com/graph-beta/1.0.1/openapi.yaml', 'apis-guru:APIs/microsoft.com/graph/1.0.1/openapi.yaml']);
+    const pinned = new Set(expandPins(readPins()).map((pin) => pin.id));
+    for (const id of WIDE_DOCUMENTS) expect(pinned.has(id)).toBe(true);
+    for (const id of WIDE_DOCUMENTS) expect(budgetFor(floorFor({ id, kind: 'document' }, false), 300_000)).toBe(WIDE_TIMEOUT_MS);
+    expect(budgetFor(floorFor({ id: 'apis-guru:APIs/kubernetes.io/v1.10.0/swagger.yaml', kind: 'document' }, false), 300_000)).toBe(300_000);
   });
 
   it('never shortens a budget the flag raised past the timing budget', () => {
-    expect(budgetFor(true, 2 * TIMING_TIMEOUT_MS)).toBe(2 * TIMING_TIMEOUT_MS);
+    expect(budgetFor(floorFor({ id: 'p', kind: 'pair' }, true), 2 * TIMING_TIMEOUT_MS)).toBe(2 * TIMING_TIMEOUT_MS);
+    expect(budgetFor(0, 2 * WIDE_TIMEOUT_MS)).toBe(2 * WIDE_TIMEOUT_MS);
+  });
+
+  it('starts the longest budgets first, so a 43-minute document never starts in the last hour, and keeps the rest in order', () => {
+    const jobs = [{ id: 'a', floor: 0 }, { id: 'b', floor: TIMING_TIMEOUT_MS }, { id: 'c', floor: 0 }, { id: 'd', floor: WIDE_TIMEOUT_MS }];
+    expect(longestFirst(jobs).map((job) => job.id)).toEqual(['d', 'b', 'a', 'c']);
   });
 });
