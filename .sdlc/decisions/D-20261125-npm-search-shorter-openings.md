@@ -1,12 +1,12 @@
 ---
 id: D-20261125-npm-search-shorter-openings
 subject: 'npm-search: shorten the first sentence of caique, controlroom, roundel and flagstaff to the phrase plus a few words, lifting the "change the opening, keep the rest" constraint for those four?'
-taken: 'Proposed in the building session, 2026-11-25, on the coordinator''s relay of the owner''s "getting all of these to done"; the owner decides on the PR'
+taken: 'Accepted — the owner, 2026-11-25 ("please merge when ready" on PR #1833)'
 date: '2026-11-25'
 superseded_by: —
 ---
 
-**Proposed: the four within-reach misses keep their primary phrase and lose the rest of their
+**Accepted: the four within-reach misses keep their primary phrase and lose the rest of their
 first sentence.** The intent's constraint "Change the opening, keep the rest" is lifted for these
 four only. The dependency sentence and the migration clause are unchanged, so positioning R7 and
 R8, `dependency-claim-lock` and `readme-opening-lock` hold as they are, and every incumbent stays
@@ -41,3 +41,8 @@ truncates nothing at this length, and the docs pages re-render from the new text
 descriptions. If any of the four is still outside the top 10, length was not the lever, and the
 next step is the adoption intent, not a shorter description: there is no first sentence shorter
 than the phrase plus a clause.
+
+**Outcome, 2026-12-06** ([reading](../research/npm-search-rank-2026-12-06.md)). All four moved
+up: caique #16 → #10, roundel #21 → #9, controlroom #21 → #13, flagstaff #35 → #23. Length was a
+lever, and it was enough for two. controlroom and flagstaff stay outside the top 10 and go to the
+adoption intent, as this decision said.
