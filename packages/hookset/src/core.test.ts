@@ -67,6 +67,13 @@ const group = (...commands: string[]): { matcher: string; hooks: { type: string;
 });
 const FILLED_SKILL = '---\nname: verify\ndescription: run the CLI\n---\n\n## Feature map\n\n| Feature | Reach it by | Working means |\n| --- | --- | --- |\n| help | `x --help` | exit 0 |\n';
 const fillSkill = (dir: string): void => writeFileSync(join(dir, '.claude/skills/verify/SKILL.md'), FILLED_SKILL);
+/** A shared agent-kit file (grilling, domain-modeling, plan, the PR template) a repo does not have yet. */
+const kitMissing = (id: string, path: string, detail: string): Problem => ({
+  id: `${id}-skill-missing`,
+  severity: 'error',
+  message: `${path} is missing: ${detail}`,
+  fix: 'run `hookset init --claude`, then fill in every TODO(hookset) line',
+});
 
 const STATION_OFF: Problem[] = [
   { id: 'station-off', severity: 'warning', message: 'the mutation station is not declared yet (optional)', fix: 'add "hook:mutation" to package.json scripts when the repo has it: changed-lines mutation testing' },
@@ -396,6 +403,13 @@ describe('checkRepo', () => {
           message: '.claude/skills/verify/SKILL.md is missing: the skill that boots the app, drives the change and checks what it shows, with a feature map',
           fix: 'run `hookset init --claude`, then fill in every TODO(verify) line',
         },
+        kitMissing('grilling', '.claude/skills/grilling/SKILL.md', 'the interview that settles a plan one round of decisions at a time'),
+        kitMissing('grill-me', '.claude/skills/grill-me/SKILL.md', 'the /grill-me entry point to the grilling skill'),
+        kitMissing('domain-modeling', '.claude/skills/domain-modeling/SKILL.md', 'the domain-driven design skill that keeps GLOSSARY.md and ADRs in step with the code'),
+        kitMissing('glossary-format', '.claude/skills/domain-modeling/GLOSSARY-FORMAT.md', 'the glossary format domain-modeling writes'),
+        kitMissing('adr-format', '.claude/skills/domain-modeling/ADR-FORMAT.md', 'the ADR format domain-modeling writes'),
+        kitMissing('plan', '.claude/skills/plan/SKILL.md', 'the skill that writes intent.md and spec.md, then stops at the human gate'),
+        kitMissing('pr-template', '.github/PULL_REQUEST_TEMPLATE.md', 'the PR checklist an agent ticks before asking for review'),
       ],
     });
     initRepo(dir, PKG, { claude: true });
@@ -614,6 +628,13 @@ describe('initRepo', () => {
         '.claude/hooks/format-on-edit.mjs',
         '.claude/hookset.json',
         '.claude/skills/verify/SKILL.md',
+        '.claude/skills/grilling/SKILL.md',
+        '.claude/skills/grill-me/SKILL.md',
+        '.claude/skills/domain-modeling/SKILL.md',
+        '.claude/skills/domain-modeling/GLOSSARY-FORMAT.md',
+        '.claude/skills/domain-modeling/ADR-FORMAT.md',
+        '.claude/skills/plan/SKILL.md',
+        '.github/PULL_REQUEST_TEMPLATE.md',
         '.claude/settings.json',
       ],
     });
@@ -664,6 +685,13 @@ describe('initRepo', () => {
       '.claude/hooks/worktree-sweep.mjs',
       '.claude/hooks/format-on-edit.mjs',
       '.claude/skills/verify/SKILL.md',
+      '.claude/skills/grilling/SKILL.md',
+      '.claude/skills/grill-me/SKILL.md',
+      '.claude/skills/domain-modeling/SKILL.md',
+      '.claude/skills/domain-modeling/GLOSSARY-FORMAT.md',
+      '.claude/skills/domain-modeling/ADR-FORMAT.md',
+      '.claude/skills/plan/SKILL.md',
+      '.github/PULL_REQUEST_TEMPLATE.md',
       '.claude/settings.json',
     ]);
     expect(read(dir, '.claude/hookset.json')).toBe('{"frozen":["a/**"]}');

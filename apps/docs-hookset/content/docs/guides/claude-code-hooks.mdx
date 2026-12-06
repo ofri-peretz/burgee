@@ -8,7 +8,7 @@ bad commit; the Claude Code hooks stop an agent from getting around them. `hooks
 --claude` puts five of them and a verify skill to fill in into a repository, and enables the language-server plugin:
 
 ```text title="npx hookset init --claude"
-wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs, .claude/hooks/verify-before-stop.mjs, .claude/hooks/worktree-sweep.mjs, .claude/hooks/format-on-edit.mjs, .claude/settings.json
+wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs, .claude/hooks/verify-before-stop.mjs, .claude/hooks/worktree-sweep.mjs, .claude/hooks/format-on-edit.mjs, .claude/skills/grilling/SKILL.md, .claude/skills/grill-me/SKILL.md, .claude/skills/domain-modeling/SKILL.md, .claude/skills/domain-modeling/GLOSSARY-FORMAT.md, .claude/skills/domain-modeling/ADR-FORMAT.md, .claude/skills/plan/SKILL.md, .github/PULL_REQUEST_TEMPLATE.md, .claude/settings.json
 ```
 
 - **`.claude/hooks/guard-bash.mjs`**, **`stop-after-3.mjs`**, **`verify-before-stop.mjs`**, **`worktree-sweep.mjs`** and **`format-on-edit.mjs`** are copied
@@ -20,6 +20,11 @@ wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs
 - **`.claude/skills/verify/SKILL.md`** is written once from a template and is the repository's
   to fill in. This repository had already filled its in ([below](#the-verify-skill)), so `init`
   left it alone too.
+- **The planning kit**, each file written only when missing: `grill-me` and `grilling` (settle a
+  plan one decision at a time), `domain-modeling` with its glossary and ADR formats (vendored from
+  [mattpocock/skills](https://github.com/mattpocock/skills), MIT), `plan` (writes `intent.md` and
+  `spec.md`, then stops at the human gate), and `.github/PULL_REQUEST_TEMPLATE.md`, the shared
+  checklist marked `hookset:pr-checklist v1`. `hookset check` reports any piece that goes missing.
 - **`.claude/settings.json`** gains nine hook entries, enables the `typescript-lsp@claude-plugins-official` plugin (an explicit `false` stays). Any settings already there are kept, and
   an entry that is already wired is not added twice.
 - A repository `init`ed by an earlier version loses the retired CodeGraph wiring it carried: the
@@ -34,24 +39,74 @@ wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "hooks": {
     "PreToolUse": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\"" }] },
-      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\"" }] }
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\""
+          }
+        ]
+      }
     ],
     "PostToolUse": [
-      { "matcher": "Bash", "hooks": [
-        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-after-3.mjs\"" },
-        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs\"" }
-      ] },
-      { "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.mjs\"" }] }
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-after-3.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.mjs\""
+          }
+        ]
+      }
     ],
     "PostToolUseFailure": [
-      { "matcher": "Bash", "hooks": [
-        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-after-3.mjs\"" },
-        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs\"" }
-      ] }
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-after-3.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs\""
+          }
+        ]
+      }
     ],
     "Stop": [
-      { "matcher": "", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs\"" }] }
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-stop.mjs\""
+          }
+        ]
+      }
     ]
   }
 }
@@ -66,16 +121,16 @@ guard-bash reads the tool call Claude Code is about to make on stdin and prints 
 nothing. It reads a command as words, not as a pattern over the raw text, so a commit message or
 a heredoc that mentions `--no-verify` is data, not a match.
 
-| Rule | Decision | What it catches |
-| :-- | :-- | :-- |
-| `no-verify` | deny | `--no-verify`, `git commit -n`, `LEFTHOOK=0` or `HUSKY=0` before a commit or push |
-| `hooks-path` | deny | `git config core.hooksPath …`, `git -c core.hooksPath=…` |
-| `ci-poll-loop` | deny | an `until` or `while` loop that runs `gh` and `sleep`; it names `gh pr checks <PR> --watch` instead |
-| `hooked-timeout` | deny | a foreground `git commit` or `git push` with a timeout under 5 minutes; their hooks outlive it |
-| `commit-message` | deny | a `git commit -m` or `-F` whose message the repo's `commit-msg` hook would reject: commitlint with the repo's own config, and a missing `Verified-by:` receipt where the repo runs the provedone station. It names the fix in under a second, before `pre-commit` has run the tests |
-| `publish` | ask | `npm publish`, `pnpm publish`, `yarn npm publish`, `changeset publish`, also with options before `publish` |
-| `repo-ask` | ask | a phrase the repository lists under `ask` in `.claude/hookset.json` |
-| `frozen`, `generated` | deny | an Edit or Write on a listed path ([Generated files](/docs/guides/generated-files)) |
+| Rule                  | Decision | What it catches                                                                                                                                                                                                                                                                     |
+| :-------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no-verify`           | deny     | `--no-verify`, `git commit -n`, `LEFTHOOK=0` or `HUSKY=0` before a commit or push                                                                                                                                                                                                   |
+| `hooks-path`          | deny     | `git config core.hooksPath …`, `git -c core.hooksPath=…`                                                                                                                                                                                                                            |
+| `ci-poll-loop`        | deny     | an `until` or `while` loop that runs `gh` and `sleep`; it names `gh pr checks <PR> --watch` instead                                                                                                                                                                                 |
+| `hooked-timeout`      | deny     | a foreground `git commit` or `git push` with a timeout under 5 minutes; their hooks outlive it                                                                                                                                                                                      |
+| `commit-message`      | deny     | a `git commit -m` or `-F` whose message the repo's `commit-msg` hook would reject: commitlint with the repo's own config, and a missing `Verified-by:` receipt where the repo runs the provedone station. It names the fix in under a second, before `pre-commit` has run the tests |
+| `publish`             | ask      | `npm publish`, `pnpm publish`, `yarn npm publish`, `changeset publish`, also with options before `publish`                                                                                                                                                                          |
+| `repo-ask`            | ask      | a phrase the repository lists under `ask` in `.claude/hookset.json`                                                                                                                                                                                                                 |
+| `frozen`, `generated` | deny     | an Edit or Write on a listed path ([Generated files](/docs/guides/generated-files))                                                                                                                                                                                                 |
 
 Here a repository asks before its deploy:
 
@@ -89,19 +144,34 @@ Here a repository asks before its deploy:
 And this script sends guard-bash four tool calls the way Claude Code does, one at a time:
 
 ```js title="ask-guard.mjs"
-import { spawnSync } from 'node:child_process';
+import { spawnSync } from "node:child_process";
 
 const calls = [
-  { tool_name: 'Bash', tool_input: { command: 'git push --no-verify' } },
-  { tool_name: 'Bash', tool_input: { command: 'git commit -m "docs: never use --no-verify\n\nVerified-by: none (docs example)"', timeout: 600000 } },
-  { tool_name: 'Bash', tool_input: { command: 'git push' } },
-  { tool_name: 'Bash', tool_input: { command: 'npm run deploy' } },
+  { tool_name: "Bash", tool_input: { command: "git push --no-verify" } },
+  {
+    tool_name: "Bash",
+    tool_input: {
+      command:
+        'git commit -m "docs: never use --no-verify\n\nVerified-by: none (docs example)"',
+      timeout: 600000,
+    },
+  },
+  { tool_name: "Bash", tool_input: { command: "git push" } },
+  { tool_name: "Bash", tool_input: { command: "npm run deploy" } },
 ];
 const env = { ...process.env, CLAUDE_PROJECT_DIR: process.cwd() };
 for (const call of calls) {
-  const r = spawnSync(process.execPath, ['.claude/hooks/guard-bash.mjs'], { input: JSON.stringify(call), encoding: 'utf8', env });
+  const r = spawnSync(process.execPath, [".claude/hooks/guard-bash.mjs"], {
+    input: JSON.stringify(call),
+    encoding: "utf8",
+    env,
+  });
   const out = r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : undefined;
-  console.log(out ? `${out.permissionDecision}: ${out.permissionDecisionReason}` : 'no opinion: the call runs');
+  console.log(
+    out
+      ? `${out.permissionDecision}: ${out.permissionDecisionReason}`
+      : "no opinion: the call runs",
+  );
 }
 ```
 
@@ -183,9 +253,9 @@ description: Run the CLI as a user would and read back its exit code and output.
 
 ## Feature map
 
-| Feature | Reach it by | Working means |
-| --- | --- | --- |
-| help | `node dist/cli.js --help` | exit 0, lists the commands |
+| Feature | Reach it by               | Working means              |
+| ------- | ------------------------- | -------------------------- |
+| help    | `node dist/cli.js --help` | exit 0, lists the commands |
 ```
 
 ## check sees the pack
