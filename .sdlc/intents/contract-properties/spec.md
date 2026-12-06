@@ -79,6 +79,17 @@ Stripe, now 1.5 s, through truefit's `jsonSchemaReader`, one reading per documen
 whole list of reported keywords. The pairs' margin under the limit is about 10%, so the weekly run's reading decides
 whether the criterion is met.
 
+Weekly reading, 2026-12-02, seed 1, 1,000 values, every pinned OpenAPI document and 500 pairs
+([bench run 46778011380](https://github.com/ofri-peretz/burgee/actions/runs/46778011380), job
+`contractdiff props on the corpus`): every property held on all 4,253 documents and 505 pairs that ran, with no
+counterexample. Criterion 1 is still not met: 13 contracts did not run and count as unmeasured. Seven documents
+timed out at 300 s (kubernetes twice, Microsoft Graph and Graph beta, evetech, two epa.gov), two hit
+`Invalid string length` (redshift, yodlee), two hold characters YAML forbids (docusign, sendgrid), one ran out of
+memory (twilio iam_organizations), and one pair, nexmo application.v2 `path-parameter-renamed`, was unreadable
+because the planted edit renamed `/{id}` and left the document's own `#/paths/~1%7Bid%7D/…` refs pointing at it.
+The edit now moves those refs with the path (`diff-edits.test.ts`, red then green; the edited nexmo document's
+36 refs all resolve, 2 did not before).
+
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
 counterexamples, shrunk to the boundary value (`quantity: 11` under a maximum of 10); with the real classifier, none.
