@@ -100,7 +100,9 @@ describe('mutate', () => {
     expect(keywords({ type: 'integer', multipleOf: 2, minimum: 4, maximum: 4 })).toEqual(new Set(['type ', 'minimum ', 'maximum ']));
     let deep: unknown = { type: 'integer' };
     for (let index = 0; index < 10; index += 1) deep = { type: 'object', required: ['n'], properties: { n: deep } };
-    expect([...keywords(deep)].every((found) => found.split('/').length <= 10)).toBe(true);
+    const depths = [...keywords(deep, { count: 2000 })].map((found) => found.split('/').length);
+    // The deepest break is the `required` of the object at depth 8 (LIMIT): nine names in, ten parts.
+    expect(Math.max(...depths)).toBe(10);
   });
 
   it('prefers a rarer break to a `type` break: three times in four, and half the rest', () => {
