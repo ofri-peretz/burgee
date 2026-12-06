@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { expandPins } from './corpus-lib.js';
 import { readPins } from './net.js';
-import { budgetFor, floorFor, foldProps, longestFirst, propsRow, renderPropsSummary, TIMING_TIMEOUT_MS, WIDE_DOCUMENTS, WIDE_TIMEOUT_MS, type PropsRow } from './props-corpus.js';
+import { budgetFor, floorFor, foldProps, LONG_CONTRACTS, LONG_TIMEOUT_MS, longestFirst, propsRow, renderPropsSummary, TIMING_TIMEOUT_MS, WIDE_DOCUMENTS, WIDE_TIMEOUT_MS, type PropsRow } from './props-corpus.js';
 
 const tally = (checked: number, failed = 0, discarded = 0): { checked: number; discarded: number; failed: number } => ({ checked, discarded, failed });
 
@@ -156,6 +156,28 @@ describe('budgetFor', () => {
     for (const id of WIDE_DOCUMENTS) expect(pinned.has(id)).toBe(true);
     for (const id of WIDE_DOCUMENTS) expect(budgetFor(floorFor({ id, kind: 'document' }, false), 300_000)).toBe(WIDE_TIMEOUT_MS);
     expect(budgetFor(floorFor({ id: 'apis-guru:APIs/kubernetes.io/v1.10.0/swagger.yaml', kind: 'document' }, false), 300_000)).toBe(300_000);
+  });
+
+  it('gives the four contracts the 2026-12-06 full reading timed out at 300 s a budget they finish in', () => {
+    // Measured 2026-12-06 on a 4-core box, the four at once at 1,000 values (CI runs 4 at a time), all exit 0 with
+    // 0 counterexamples: ghes-3.8 pair 252 s, Stripe 304 s, Kubernetes unversioned 315 s, Kubernetes swagger.json 626 s.
+    expect(LONG_TIMEOUT_MS).toBeGreaterThanOrEqual(2 * 626_000);
+    expect(LONG_TIMEOUT_MS).toBeLessThan(WIDE_TIMEOUT_MS);
+    expect([...LONG_CONTRACTS.keys()].sort()).toEqual([
+      'apis-guru:APIs/github.com/ghes-3.8/1.1.4/openapi.yaml#request-property-type-changed',
+      'apis-guru:APIs/kubernetes.io/unversioned/swagger.yaml',
+      'kubernetes:api/openapi-spec/swagger.json',
+      'stripe:openapi/spec3.json',
+    ]);
+    const pinned = new Set(expandPins(readPins()).map((pin) => pin.id));
+    for (const [id, kind] of LONG_CONTRACTS) {
+      expect(pinned.has(id.split('#')[0] ?? id)).toBe(true);
+      expect(budgetFor(floorFor({ id, kind }, false), 300_000)).toBe(LONG_TIMEOUT_MS);
+    }
+    // Only that kind: a document id named as a pair (or the reverse) keeps the flag's budget.
+    expect(budgetFor(floorFor({ id: 'stripe:openapi/spec3.json', kind: 'pair' }, false), 300_000)).toBe(300_000);
+    // The timing pairs keep their own, longer floor.
+    expect(budgetFor(floorFor({ id: 'stripe:openapi/spec3.json', kind: 'pair' }, true), 300_000)).toBe(TIMING_TIMEOUT_MS);
   });
 
   it('never shortens a budget the flag raised past the timing budget', () => {
