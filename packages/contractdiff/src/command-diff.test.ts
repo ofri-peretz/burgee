@@ -33,6 +33,8 @@ const scratch = (files: Record<string, string>): string => {
 const spec = (extra: string): string =>
   `openapi: 3.1.0\ninfo: { title: t, version: '1' }\npaths:\n  /a:\n    get:\n      operationId: a\n      responses:\n        '200':\n          content:\n            application/json:\n              schema: { type: object${extra} }\n`;
 
+/** `spec` with a description whose text was mis-encoded: two C1 controls, as in docusign's and sendgrid's. */
+const mis = (extra: string): string => spec(`, description: "recipientÃ\u0080\u0099s email"${extra}`);
 const tools = (query: object) => JSON.stringify({ tools: [{ name: 'search', inputSchema: { type: 'object', properties: { query } } }] });
 const schema = (extra: string) => `$schema: https://json-schema.org/draft/2020-12/schema\ntype: object\nproperties:\n  id: { type: string${extra} }\n`;
 
@@ -187,7 +189,6 @@ describe('diff', () => {
 
   it('reads a side whose text was mis-encoded, as `run` does: each non-printable character as U+FFFD (docusign, sendgrid)', () => {
     // The 2026-12-02 weekly props reading could not parse docusign v2.1 or sendgrid for this reason alone.
-    const mis = (extra: string): string => spec(`, description: "recipientÃ\u0080\u0099s email"${extra}`);
     const dir = scratch({ 'old.yaml': mis(''), 'new.yaml': mis(', required: [id]') });
     expect(diff({ cwd: dir, old: 'old.yaml', new: 'new.yaml' })).toMatchObject({ verdict: 'non-breaking', old: 'old.yaml', new: 'new.yaml' });
   });
