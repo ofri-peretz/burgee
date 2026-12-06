@@ -9,7 +9,7 @@ import { runBurgee } from 'burgee/testing';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { scratchDirs } from './__fixtures__/run/scratch-dir.js';
-import { command, diff, gitReader, type GitReader, noGit, toSarif, toText, uriOf } from './command-diff.js';
+import { command, diff, gitReader, type GitReader, noGit, readContract, toSarif, toText, uriOf } from './command-diff.js';
 import { type Contract, type Payload } from './core/model.js';
 import { compareContracts } from './diff-contract.js';
 
@@ -192,6 +192,14 @@ describe('diff', () => {
     expect(() => diff({ cwd: dir, old: 'plain.yaml', new: 'plain.yaml' })).toThrow(
       'no input format reads plain.yaml. fix: pass a document one of these reads: openapi, swagger2, asyncapi, mcp, protobuf, jsonschema',
     );
+  });
+
+  it('reads a contract whose text was mis-encoded, as the run input does (docusign, sendgrid in the weekly corpus)', () => {
+    // A C1 control inside a description: a strict YAML parse refuses the whole document.
+    const mis = spec('').replace("title: t", 'title: "recipientÃ\u0080\u0099s"');
+    const dir = scratch({ 'a.yaml': mis, 'b.yaml': mis });
+    expect(readContract('a.yaml', dir, noGit).label).toBe('a.yaml');
+    expect(() => diff({ cwd: dir, old: 'a.yaml', new: 'b.yaml' })).not.toThrow();
   });
 
   it('writes a changeset whose bump follows the verdict, named by its content', () => {

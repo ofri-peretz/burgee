@@ -15,7 +15,6 @@ import { pathToFileURL } from 'node:url';
 
 import { ambientRuntime, run as spawn, type Runtime } from 'bellpull';
 import { defineCommand, ExitCode } from 'burgee';
-import { parse as parseYaml } from 'seniority/yaml';
 
 import { type Contract } from './core/model.js';
 import { MODES, type Mode, type Side, SIDES, type Verdict } from './diff-classify.js';
@@ -26,6 +25,7 @@ import { applyUsage, parseUsage } from './diff-usage.js';
 import { type BufAnnotation, type BufBreaking, breakingIn, bufIn, builtImages, type Level, LEVELS, refFix } from './input-buf.js';
 import { builtinAdapters } from './inputs.js';
 import { DECISION_SETTINGS, type DecisionSetting, decisionSettingOf, UsageError } from './run-config.js';
+import { parseYamlLeniently } from './run-input.js';
 
 const TEXT = Symbol.for('burgee.text');
 
@@ -143,8 +143,8 @@ export const readContract = (spec: string, cwd: string, git: GitReader, built: R
   const text = built.get(spec) ?? (ref === undefined ? fileText(spec, cwd) : git(ref, file, cwd));
   let document: unknown;
   try {
-    // YAML 1.2 reads JSON too.
-    document = parseYaml(text);
+    // YAML 1.2 reads JSON too. Mis-encoded text is read the way a run's input is.
+    document = parseYamlLeniently(text);
   } catch (error) {
     throw new Error(`cannot parse ${spec}: ${(error as Error).message}. fix: pass a JSON or YAML document`, { cause: error });
   }
