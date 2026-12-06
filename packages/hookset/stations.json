@@ -8,30 +8,192 @@
     "pre-push": "packages/hookset/presets/lefthook/pre-push.yml"
   },
   "stations": [
-    { "id": "commitlint", "hook": "commit-msg", "mode": "enforce", "command": "hookset-commitlint", "detail": "the message follows the repo's commitlint config" },
-    { "id": "provedone", "hook": "commit-msg", "mode": "enforce", "command": "hookset-provedone", "script": "hook:provedone", "detail": "the commit carries a Verified-by receipt, or none with a reason" },
-    { "id": "staged", "hook": "pre-commit", "mode": "enforce", "command": "hookset-staged", "script": "hook:staged", "detail": "lint and format the staged files only, under 10 s" },
-    { "id": "verify", "hook": "pre-push", "mode": "enforce", "command": "hookset-verify", "script": "hook:verify", "detail": "typecheck, the affected tests and the build" },
-    { "id": "mutation", "hook": "pre-push", "mode": "optional", "command": "hookset-mutation", "script": "hook:mutation", "detail": "changed-lines mutation testing" },
-    { "id": "test-integrity", "hook": "pre-push", "mode": "observe", "command": "hookset-test-integrity", "script": "hook:test-integrity", "detail": "no .only, .skip or weakened assertion in the diff" },
-    { "id": "triggerlist", "hook": "pre-push", "mode": "observe", "command": "hookset-triggerlist", "script": "hook:triggerlist", "detail": "protected paths changed only with their trigger" }
+    {
+      "id": "commitlint",
+      "hook": "commit-msg",
+      "mode": "enforce",
+      "command": "hookset-commitlint",
+      "detail": "the message follows the repo's commitlint config"
+    },
+    {
+      "id": "provedone",
+      "hook": "commit-msg",
+      "mode": "enforce",
+      "command": "hookset-provedone",
+      "script": "hook:provedone",
+      "detail": "the commit carries a Verified-by receipt, or none with a reason"
+    },
+    {
+      "id": "staged",
+      "hook": "pre-commit",
+      "mode": "enforce",
+      "command": "hookset-staged",
+      "script": "hook:staged",
+      "detail": "lint and format the staged files only, under 10 s"
+    },
+    {
+      "id": "verify",
+      "hook": "pre-push",
+      "mode": "enforce",
+      "command": "hookset-verify",
+      "script": "hook:verify",
+      "detail": "typecheck, the affected tests and the build"
+    },
+    {
+      "id": "mutation",
+      "hook": "pre-push",
+      "mode": "optional",
+      "command": "hookset-mutation",
+      "script": "hook:mutation",
+      "detail": "changed-lines mutation testing"
+    },
+    {
+      "id": "test-integrity",
+      "hook": "pre-push",
+      "mode": "observe",
+      "command": "hookset-test-integrity",
+      "script": "hook:test-integrity",
+      "detail": "no .only, .skip or weakened assertion in the diff"
+    },
+    {
+      "id": "triggerlist",
+      "hook": "pre-push",
+      "mode": "observe",
+      "command": "hookset-triggerlist",
+      "script": "hook:triggerlist",
+      "detail": "protected paths changed only with their trigger"
+    }
   ],
   "claude": {
-    "files": ["guard-bash.mjs", "stop-after-3.mjs", "verify-before-stop.mjs", "worktree-sweep.mjs", "format-on-edit.mjs"],
+    "files": [
+      "guard-bash.mjs",
+      "stop-after-3.mjs",
+      "verify-before-stop.mjs",
+      "worktree-sweep.mjs",
+      "format-on-edit.mjs"
+    ],
     "hooks": [
-      { "event": "PreToolUse", "matcher": "Bash", "file": "guard-bash.mjs", "timeout": 10 },
-      { "event": "PreToolUse", "matcher": "Edit|Write|MultiEdit|NotebookEdit", "file": "guard-bash.mjs", "timeout": 10 },
-      { "event": "PostToolUse", "matcher": "Bash", "file": "stop-after-3.mjs", "timeout": 10 },
-      { "event": "PreToolUse", "matcher": "Bash", "file": "verify-before-stop.mjs", "timeout": 30 },
-      { "event": "PostToolUse", "matcher": "Bash", "file": "verify-before-stop.mjs", "timeout": 30 },
-      { "event": "PostToolUse", "matcher": "Edit|Write|MultiEdit|NotebookEdit", "file": "verify-before-stop.mjs", "timeout": 30 },
-      { "event": "PostToolUse", "matcher": "Edit|Write|MultiEdit", "file": "format-on-edit.mjs", "timeout": 10 },
-      { "event": "Stop", "matcher": "", "file": "verify-before-stop.mjs", "timeout": 30 },
-      { "event": "SessionStart", "matcher": "", "file": "worktree-sweep.mjs", "timeout": 30 }
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "file": "guard-bash.mjs",
+        "timeout": 10
+      },
+      {
+        "event": "PreToolUse",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "file": "guard-bash.mjs",
+        "timeout": 10
+      },
+      {
+        "event": "PostToolUse",
+        "matcher": "Bash",
+        "file": "stop-after-3.mjs",
+        "timeout": 10
+      },
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "file": "verify-before-stop.mjs",
+        "timeout": 30
+      },
+      {
+        "event": "PostToolUse",
+        "matcher": "Bash",
+        "file": "verify-before-stop.mjs",
+        "timeout": 30
+      },
+      {
+        "event": "PostToolUse",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "file": "verify-before-stop.mjs",
+        "timeout": 30
+      },
+      {
+        "event": "PostToolUse",
+        "matcher": "Edit|Write|MultiEdit",
+        "file": "format-on-edit.mjs",
+        "timeout": 10
+      },
+      {
+        "event": "Stop",
+        "matcher": "",
+        "file": "verify-before-stop.mjs",
+        "timeout": 30
+      },
+      {
+        "event": "SessionStart",
+        "matcher": "",
+        "file": "worktree-sweep.mjs",
+        "timeout": 30
+      }
     ],
     "mcp": [],
     "skills": [
-      { "id": "verify", "path": ".claude/skills/verify/SKILL.md", "template": "claude/skills/verify/SKILL.md", "requires": ["name: verify", "## Feature map"], "placeholder": "TODO(verify)", "detail": "the skill that boots the app, drives the change and checks what it shows, with a feature map" }
+      {
+        "id": "verify",
+        "path": ".claude/skills/verify/SKILL.md",
+        "template": "claude/skills/verify/SKILL.md",
+        "requires": ["name: verify", "## Feature map"],
+        "placeholder": "TODO(verify)",
+        "detail": "the skill that boots the app, drives the change and checks what it shows, with a feature map"
+      },
+      {
+        "id": "grilling",
+        "path": ".claude/skills/grilling/SKILL.md",
+        "template": "claude/skills/grilling/SKILL.md",
+        "requires": ["name: grilling"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the interview that settles a plan one round of decisions at a time"
+      },
+      {
+        "id": "grill-me",
+        "path": ".claude/skills/grill-me/SKILL.md",
+        "template": "claude/skills/grill-me/SKILL.md",
+        "requires": ["name: grill-me"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the /grill-me entry point to the grilling skill"
+      },
+      {
+        "id": "domain-modeling",
+        "path": ".claude/skills/domain-modeling/SKILL.md",
+        "template": "claude/skills/domain-modeling/SKILL.md",
+        "requires": ["name: domain-modeling"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the domain-driven design skill that keeps GLOSSARY.md and ADRs in step with the code"
+      },
+      {
+        "id": "glossary-format",
+        "path": ".claude/skills/domain-modeling/GLOSSARY-FORMAT.md",
+        "template": "claude/skills/domain-modeling/GLOSSARY-FORMAT.md",
+        "requires": ["# GLOSSARY.md Format"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the glossary format domain-modeling writes"
+      },
+      {
+        "id": "adr-format",
+        "path": ".claude/skills/domain-modeling/ADR-FORMAT.md",
+        "template": "claude/skills/domain-modeling/ADR-FORMAT.md",
+        "requires": ["# ADR Format"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the ADR format domain-modeling writes"
+      },
+      {
+        "id": "plan",
+        "path": ".claude/skills/plan/SKILL.md",
+        "template": "claude/skills/plan/SKILL.md",
+        "requires": ["name: plan", "## 4. Stop at the gate"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the skill that writes intent.md and spec.md, then stops at the human gate"
+      },
+      {
+        "id": "pr-template",
+        "path": ".github/PULL_REQUEST_TEMPLATE.md",
+        "template": "claude/github/PULL_REQUEST_TEMPLATE.md",
+        "requires": ["hookset:pr-checklist v1"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the PR checklist an agent ticks before asking for review"
+      }
     ]
   }
 }
