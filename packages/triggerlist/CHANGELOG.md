@@ -1,5 +1,11 @@
 # triggerlist
 
+## 1.1.0
+
+### Minor Changes
+
+- [#2013](https://github.com/ofri-peretz/burgee/pull/2013) [`91bbdc7`](https://github.com/ofri-peretz/burgee/commit/91bbdc708c5b6313282828d56767450369fd3435) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `triggerlist compile` writes a REVIEW.md that tells the reviewer to report correctness first and at most five style nits, so the findings that matter are not lost in noise.
+
 ## 1.0.1
 
 ### Patch Changes
