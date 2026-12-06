@@ -1,5 +1,11 @@
 # contractdiff
 
+## 1.1.3
+
+### Patch Changes
+
+- [#1973](https://github.com/ofri-peretz/burgee/pull/1973) [`9492160`](https://github.com/ofri-peretz/burgee/commit/949216031aca5c9f0a5cd93afd4f919225442b1b) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `diff` and `props` read a YAML side whose text was mis-encoded the way `run` and `explain` already did: each non-printable character as U+FFFD, the structure untouched. Before, docusign v2.1 and sendgrid were refused with "the stream contains non-printable characters".
+
 ## 1.1.2
 
 ### Patch Changes
