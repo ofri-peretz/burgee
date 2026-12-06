@@ -3,6 +3,15 @@ title: Changelog
 description: "Every release of controlroom, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 2.0.5
+
+### Patch Changes
+
+- [#1975](https://github.com/ofri-peretz/burgee/pull/1975) [`19afd05`](https://github.com/ofri-peretz/burgee/commit/19afd059feef4a9b48686ccc5be1e0ca419f013b) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - Shortest npm descriptions, so a search for "tui framework" or "cli spinner" finds these packages.
+  flagstaff's description now names ora only; its README still lists every drop-in it replaces.
+- Updated dependencies [[`19afd05`](https://github.com/ofri-peretz/burgee/commit/19afd059feef4a9b48686ccc5be1e0ca419f013b)]:
+  - flagstaff@2.0.6
+
 ## 2.0.4
 
 ### Patch Changes
