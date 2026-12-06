@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of contractdiff, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.1.6
+
+### Patch Changes
+
+- [#1995](https://github.com/ofri-peretz/burgee/pull/1995) [`b28bee2`](https://github.com/ofri-peretz/burgee/commit/b28bee2ec9475d9aa0f2b843c8b8ae867e214711) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `props` compares a keyword two `allOf` parts both set once per schema, not once per draw. Microsoft Graph's discriminators hold mappings of thousands of names, and comparing them afresh on every merge was six tenths of its run: 100 values took 465 s, now 135 s. Same results.
+
 ## 1.1.5
 
 ### Patch Changes
