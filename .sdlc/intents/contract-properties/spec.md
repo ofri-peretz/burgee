@@ -79,6 +79,28 @@ Stripe, now 1.5 s, through truefit's `jsonSchemaReader`, one reading per documen
 whole list of reported keywords. The pairs' margin under the limit is about 10%, so the weekly run's reading decides
 whether the criterion is met.
 
+First weekly reading on every pinned document, 2026-12-02, seed 1, 1,000 values (bench run
+[46778011380](https://github.com/ofri-peretz/burgee/actions/runs/46778011380), job summary): 4,253 of 4,265
+documents and 505 of 506 pairs ran, all with no counterexample. Criterion 1 is not met: 13 contracts are
+_unmeasured_. Two were refused by `diff`/`props`'s strict YAML read (docusign v2.1, sendgrid), which `run` already
+read leniently; both commands now share `run`'s reader (`yaml-lenient.ts`). Left: 7 time out at 300 s (Microsoft
+Graph and Graph beta, both Kubernetes specs, EPA cwa and echo, EVE), 2 overflow a string (redshift 2012-12-01,
+yodlee), 1 runs out of heap (twilio iam organizations), and the nexmo `path-parameter-renamed` pair, whose planted
+rename leaves a `$ref` into the old path. The two overflows were the mutator's `maxLength` break building a string
+one past `maxLength: 2147483647`; a length bound at or past `LONGEST_BREAK` (2^20) is now left unbroken
+(`props-mutate.test.ts`), and at seed 1, 1,000 values, redshift (20 s) and yodlee (2 s) exit 0 with no
+counterexample. The same cap
+fixed twilio iam organizations' heap OOM (`maxItems: 2147483647`; it aborts without the cap, exits 0 in 2 s with
+it). The timeouts were `mutate` copying the payload once for every break it could make, and building each length
+break's long value, before picking one: 9 in 10 seconds on EPA echo, 6 in 10 on EVE. It now builds only the break it
+picks (same draws, same results: EPA echo at 100 values gives the same tallies before and after). At seed 1, 1,000
+values: EPA echo 18 s, EPA cwa 31 s, EVE 92 s (265 s with only the copy fix), all exit 0 with no counterexample. Microsoft Graph was slower for another reason: every draw merged
+the same `allOf` parts again and compared their discriminators (mappings of thousands of names) afresh, six tenths
+of the run. Each schema's comparison text is now kept: 100 values 465 s → 135 s, same results; 1,000 values still
+take about 22 minutes, and Graph beta about 43 (257 s per 100 values). With no hotspot left in either profile, the lane
+gives both documents a 90-minute budget (`WIDE_DOCUMENTS`, twice the slower) and starts them first, so they end
+inside the job's 180 minutes; `props-corpus.test.ts` checks both are pinned.
+
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
 counterexamples, shrunk to the boundary value (`quantity: 11` under a maximum of 10); with the real classifier, none.

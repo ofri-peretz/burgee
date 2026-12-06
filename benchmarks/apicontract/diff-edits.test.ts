@@ -146,6 +146,30 @@ describe('each edit', () => {
     expect(renamed.paths['/x/{id_bench_planted}'].get.parameters).toEqual([{ name: 'id_bench_planted', in: 'path' }, { name: 'id', in: 'query' }]);
   });
 
+  it('path-parameter-renamed moves every $ref into the renamed path with it, however the reference is spelled', () => {
+    // nexmo application.v2 points other operations' responses at `#/paths/~1%7Bid%7D/get/responses/404`;
+    // the weekly props reading (bench run 46778011380) could not read the pair once `/{id}` was renamed.
+    const doc = {
+      openapi: '3.0.0',
+      paths: {
+        '/{id}': { get: { parameters: [{ name: 'id', in: 'path' }], responses: { 404: { description: 'missing' } } } },
+        '/other': {
+          get: { responses: { 404: { $ref: '#/paths/~1%7Bid%7D/get/responses/404' } } },
+          put: { responses: { 404: { $ref: '#/paths/~1{id}/get/responses/404' } } },
+          post: { responses: { 404: { $ref: '#/paths/~1%7bid%7d/get/responses/404' } } },
+        },
+        '/{id}/sub': { get: { parameters: [{ name: 'id', in: 'path' }], responses: { 404: { $ref: '#/paths/~1%7Bid%7D~1sub/get/responses/404x' } } } },
+      },
+    };
+    const out = (EDITS.find((e) => e.id === 'path-parameter-renamed') as (typeof EDITS)[number]).apply(doc) as Json;
+    expect(Object.keys(out.paths)).toEqual(['/{id_bench_planted}', '/other', '/{id}/sub']);
+    for (const method of ['get', 'put', 'post']) {
+      expect(resolve(out, out.paths['/other'][method].responses[404])).toEqual({ description: 'missing' });
+    }
+    expect(out.paths['/other'].get.responses[404].$ref).toBe('#/paths/~1%7Bid_bench_planted%7D/get/responses/404');
+    expect(out.paths['/{id}/sub'].get.responses[404].$ref).toBe('#/paths/~1%7Bid%7D~1sub/get/responses/404x');
+  });
+
   it('success-status-removed removes the first 2xx of an operation with more than one response', () => {
     expect(Object.keys(at('success-status-removed').paths['/pets'].get.responses)).toEqual(['404']);
   });

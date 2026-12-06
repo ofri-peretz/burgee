@@ -3,6 +3,30 @@ title: Changelog
 description: "Every release of contractdiff, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.1.6
+
+### Patch Changes
+
+- [#1995](https://github.com/ofri-peretz/burgee/pull/1995) [`b28bee2`](https://github.com/ofri-peretz/burgee/commit/b28bee2ec9475d9aa0f2b843c8b8ae867e214711) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `props` compares a keyword two `allOf` parts both set once per schema, not once per draw. Microsoft Graph's discriminators hold mappings of thousands of names, and comparing them afresh on every merge was six tenths of its run: 100 values took 465 s, now 135 s. Same results.
+
+## 1.1.5
+
+### Patch Changes
+
+- [#1993](https://github.com/ofri-peretz/burgee/pull/1993) [`17a8830`](https://github.com/ofri-peretz/burgee/commit/17a88307d7e02ad41d5d4fd8e092fbbec2dd8671) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `props` breaks a value by picking the break first and building only that one. It used to copy the payload once for every break it could make, and build every `maxLength`/`maxItems` break's long value, before picking one; on wide payloads that was most of the run (EPA echo at 1,000 values: over 300 s on the corpus lane, now 18 s; EVE: 92 s). Same seed, same draws, same results.
+
+## 1.1.4
+
+### Patch Changes
+
+- [#1991](https://github.com/ofri-peretz/burgee/pull/1991) [`1c0d87e`](https://github.com/ofri-peretz/burgee/commit/1c0d87e38a91bf5f204a25ff0351b6fbbf59bfe0) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `props` reads a contract whose `maxLength` or `maxItems` is too large to build a value past (redshift 2012-12-01 and yodlee say `2147483647`). Before, the agreement property's bound break threw `Invalid string length` and the whole contract went unread; now a bound at or past 2^20 is left unbroken and every other break still runs.
+
+## 1.1.3
+
+### Patch Changes
+
+- [#1973](https://github.com/ofri-peretz/burgee/pull/1973) [`9492160`](https://github.com/ofri-peretz/burgee/commit/949216031aca5c9f0a5cd93afd4f919225442b1b) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `diff` and `props` read a YAML side whose text was mis-encoded the way `run` and `explain` already did: each non-printable character as U+FFFD, the structure untouched. Before, docusign v2.1 and sendgrid were refused with "the stream contains non-printable characters".
+
 ## 1.1.2
 
 ### Patch Changes

@@ -25,6 +25,14 @@ interface Break {
   readonly replace: { readonly value: unknown } | undefined;
 }
 
+/**
+ * The longest string or array a length break builds. A bound past it is left unbroken: AWS
+ * documents (redshift, 2012-12-01) and yodlee 1.1.0 say `maxLength: 2147483647`, and a string one
+ * past that is longer than a JavaScript string can be, so building it threw `Invalid string length`
+ * and the whole contract went unread. 2^20 keeps the longest bound the corpus breaks (262,144).
+ */
+export const LONGEST_BREAK = 1_048_576;
+
 /** Where a walk is: the draw, the path into the value, and how deep. */
 interface Walk {
   readonly draw: Draw;
@@ -117,7 +125,9 @@ const stringBreaks = (schema: Dict, value: string, tokens: readonly string[]): B
   const points = [...value];
   // Stryker disable next-line ConditionalExpression: equivalent, what is not a number is not more than 0 either
   if (typeof schema.minLength === 'number' && schema.minLength > 0) out.push({ keyword: 'minLength', tokens, replace: { value: points.slice(0, schema.minLength - 1).join('') } });
-  if (typeof schema.maxLength === 'number') out.push({ keyword: 'maxLength', tokens, replace: { value: value + 'a'.repeat(schema.maxLength + 1 - points.length) } });
+  const bound = schema.maxLength;
+  // A getter: the long value is built only for the break `mutate` picks.
+  if (typeof bound === 'number' && bound < LONGEST_BREAK) out.push({ keyword: 'maxLength', tokens, replace: { get value() { return value + 'a'.repeat(bound + 1 - points.length); } } });
   return out;
 };
 
@@ -126,8 +136,10 @@ const arrayBreaks = (walk: Walk, schema: Dict, value: readonly unknown[]): Break
   const out: Break[] = [];
   // Stryker disable next-line ConditionalExpression: equivalent, what is not a number is not more than 0 either
   if (typeof schema.minItems === 'number' && schema.minItems > 0) out.push({ keyword: 'minItems', tokens, replace: { value: value.slice(0, schema.minItems - 1) } });
-  if (typeof schema.maxItems === 'number' && value.length > 0) {
-    out.push({ keyword: 'maxItems', tokens, replace: { value: [...value, ...Array.from({ length: schema.maxItems + 1 - value.length }, () => structuredClone(value[0]))] } });
+  if (typeof schema.maxItems === 'number' && schema.maxItems < LONGEST_BREAK && value.length > 0) {
+    const most = schema.maxItems;
+    // A getter, as for maxLength: one clone per extra item, made only when this break is picked.
+    out.push({ keyword: 'maxItems', tokens, replace: { get value() { return [...value, ...Array.from({ length: most + 1 - value.length }, () => structuredClone(value[0]))]; } } });
   }
   const { tuple, rest } = itemsOf(schema);
   for (const [index, item] of value.entries()) {
@@ -184,14 +196,20 @@ const setAt = (root: unknown, trail: readonly string[], replace: Break['replace'
   return Object.fromEntries(has(root as Dict, first) ? changed : [...changed, [first, setAt(undefined, rest, replace)]]);
 };
 
-/** Every way to break `value`, valid under `schema`: none when the schema has no constraint that can be. */
-export const mutants = (draw: Draw, schema: unknown, value: unknown): Mutant[] =>
-  breaksOf({ draw, tokens: [], depth: 0 }, schema, value).map((found) => ({ value: setAt(value, found.tokens, found.replace), keyword: found.keyword, path: found.tokens.map((part) => `/${token(part)}`).join('') }));
+/** `value` with `found` applied: a copy of every object and array on the way to it. */
+const applied = (value: unknown, found: Break): Mutant => ({ value: setAt(value, found.tokens, found.replace), keyword: found.keyword, path: found.tokens.map((part) => `/${token(part)}`).join('') });
 
-/** `value`, valid under `schema`, with one constraint broken; `undefined` when the schema has none that can be. */
+/** Every way to break `value`, valid under `schema`: none when the schema has no constraint that can be. */
+export const mutants = (draw: Draw, schema: unknown, value: unknown): Mutant[] => breaksOf({ draw, tokens: [], depth: 0 }, schema, value).map((found) => applied(value, found));
+
+/**
+ * `value`, valid under `schema`, with one constraint broken; `undefined` when the schema has none that can be.
+ * Only the break picked is applied: applying all of them copied the value once per break, which on EPA echo's
+ * wide payloads was nine tenths of the run and kept it past the corpus lane's 300 s.
+ */
 export const mutate = (draw: Draw, schema: unknown, value: unknown): Mutant | undefined => {
-  const all = mutants(draw, schema, value);
+  const all = breaksOf({ draw, tokens: [], depth: 0 }, schema, value);
   if (all.length === 0) return undefined;
   const rarer = all.filter((found) => found.keyword !== 'type');
-  return draw.random.pick(rarer.length > 0 && draw.random.chance(RARER) ? rarer : all);
+  return applied(value, draw.random.pick(rarer.length > 0 && draw.random.chance(RARER) ? rarer : all));
 };
