@@ -79,6 +79,15 @@ Stripe, now 1.5 s, through truefit's `jsonSchemaReader`, one reading per documen
 whole list of reported keywords. The pairs' margin under the limit is about 10%, so the weekly run's reading decides
 whether the criterion is met.
 
+First weekly reading on every pinned document, 2026-12-02, seed 1, 1,000 values (bench run
+[46778011380](https://github.com/ofri-peretz/burgee/actions/runs/46778011380), job summary): 4,253 of 4,265
+documents and 505 of 506 pairs ran, all with no counterexample. Criterion 1 is not met: 13 contracts are
+_unmeasured_. Two were refused by `diff`/`props`'s strict YAML read (docusign v2.1, sendgrid), which `run` already
+read leniently; both commands now share `run`'s reader (`yaml-lenient.ts`). Left: 7 time out at 300 s (Microsoft
+Graph and Graph beta, both Kubernetes specs, EPA cwa and echo, EVE), 2 overflow a string (redshift 2012-12-01,
+yodlee), 1 runs out of heap (twilio iam organizations), and the nexmo `path-parameter-renamed` pair, whose planted
+rename leaves a `$ref` into the old path.
+
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
 counterexamples, shrunk to the boundary value (`quantity: 11` under a maximum of 10); with the real classifier, none.

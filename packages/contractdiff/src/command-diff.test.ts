@@ -185,6 +185,13 @@ describe('diff', () => {
     expect(() => diff({ cwd: scratch({}), old: 'my-git:HEAD:a.yaml', new: 'b.yaml', git: () => spec('') })).toThrow('there is no file my-git:HEAD:a.yaml. fix: pass the path of a contract file, or git:<ref>:<path> for one at a ref');
   });
 
+  it('reads a side whose text was mis-encoded, as `run` does: each non-printable character as U+FFFD (docusign, sendgrid)', () => {
+    // The 2026-12-02 weekly props reading could not parse docusign v2.1 or sendgrid for this reason alone.
+    const mis = (extra: string): string => spec(`, description: "recipientÃ\u0080\u0099s email"${extra}`);
+    const dir = scratch({ 'old.yaml': mis(''), 'new.yaml': mis(', required: [id]') });
+    expect(diff({ cwd: dir, old: 'old.yaml', new: 'new.yaml' })).toMatchObject({ verdict: 'non-breaking', old: 'old.yaml', new: 'new.yaml' });
+  });
+
   it('refuses what it cannot parse or read, with a fix line', () => {
     const dir = scratch({ 'bad.yaml': 'a: [', 'plain.yaml': 'just: data\n' });
     expect(() => diff({ cwd: dir, old: 'bad.yaml', new: 'bad.yaml' })).toThrow(/^cannot parse bad\.yaml: [\s\S]+\. fix: pass a JSON or YAML document$/);
