@@ -25,6 +25,14 @@ interface Break {
   readonly replace: { readonly value: unknown } | undefined;
 }
 
+/**
+ * The longest string or array a length break builds. A bound past it is left unbroken: AWS
+ * documents (redshift, 2012-12-01) and yodlee 1.1.0 say `maxLength: 2147483647`, and a string one
+ * past that is longer than a JavaScript string can be, so building it threw `Invalid string length`
+ * and the whole contract went unread. 2^20 keeps the longest bound the corpus breaks (262,144).
+ */
+export const LONGEST_BREAK = 1_048_576;
+
 /** Where a walk is: the draw, the path into the value, and how deep. */
 interface Walk {
   readonly draw: Draw;
@@ -117,7 +125,7 @@ const stringBreaks = (schema: Dict, value: string, tokens: readonly string[]): B
   const points = [...value];
   // Stryker disable next-line ConditionalExpression: equivalent, what is not a number is not more than 0 either
   if (typeof schema.minLength === 'number' && schema.minLength > 0) out.push({ keyword: 'minLength', tokens, replace: { value: points.slice(0, schema.minLength - 1).join('') } });
-  if (typeof schema.maxLength === 'number') out.push({ keyword: 'maxLength', tokens, replace: { value: value + 'a'.repeat(schema.maxLength + 1 - points.length) } });
+  if (typeof schema.maxLength === 'number' && schema.maxLength < LONGEST_BREAK) out.push({ keyword: 'maxLength', tokens, replace: { value: value + 'a'.repeat(schema.maxLength + 1 - points.length) } });
   return out;
 };
 
@@ -126,7 +134,7 @@ const arrayBreaks = (walk: Walk, schema: Dict, value: readonly unknown[]): Break
   const out: Break[] = [];
   // Stryker disable next-line ConditionalExpression: equivalent, what is not a number is not more than 0 either
   if (typeof schema.minItems === 'number' && schema.minItems > 0) out.push({ keyword: 'minItems', tokens, replace: { value: value.slice(0, schema.minItems - 1) } });
-  if (typeof schema.maxItems === 'number' && value.length > 0) {
+  if (typeof schema.maxItems === 'number' && schema.maxItems < LONGEST_BREAK && value.length > 0) {
     out.push({ keyword: 'maxItems', tokens, replace: { value: [...value, ...Array.from({ length: schema.maxItems + 1 - value.length }, () => structuredClone(value[0]))] } });
   }
   const { tuple, rest } = itemsOf(schema);

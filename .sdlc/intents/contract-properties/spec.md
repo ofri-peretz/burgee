@@ -86,7 +86,10 @@ _unmeasured_. Two were refused by `diff`/`props`'s strict YAML read (docusign v2
 read leniently; both commands now share `run`'s reader (`yaml-lenient.ts`). Left: 7 time out at 300 s (Microsoft
 Graph and Graph beta, both Kubernetes specs, EPA cwa and echo, EVE), 2 overflow a string (redshift 2012-12-01,
 yodlee), 1 runs out of heap (twilio iam organizations), and the nexmo `path-parameter-renamed` pair, whose planted
-rename leaves a `$ref` into the old path.
+rename leaves a `$ref` into the old path. The two overflows were the mutator's `maxLength` break building a string
+one past `maxLength: 2147483647`; a length bound at or past `LONGEST_BREAK` (2^20) is now left unbroken
+(`props-mutate.test.ts`), and at seed 1, 1,000 values, redshift (20 s) and yodlee (2 s) exit 0 with no
+counterexample.
 
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three

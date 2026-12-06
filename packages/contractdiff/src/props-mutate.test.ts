@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type Draft, drawFrom, make } from './props-generate.js';
 import { rooted, validatorJudge } from './props-judge.js';
-import { mutants, mutate } from './props-mutate.js';
+import { LONGEST_BREAK, mutants, mutate } from './props-mutate.js';
 import { randomFrom } from './props-random.js';
 
 /** Every break `mutate` makes of values drawn from `schema`: the keyword, where, and whether the validator refused it there. */
@@ -76,6 +76,15 @@ describe('mutate', () => {
     expect(keywords({ type: 'array', minItems: 0, maxItems: 0 })).toEqual(new Set(['type ']));
     const draw = drawFrom(randomFrom(1), {}, '2020-12');
     for (let index = 0; index < 20; index += 1) expect(mutate(draw, { type: 'object', required: ['a'] }, {})?.keyword).toBe('type');
+  });
+
+  it('breaks no length bound whose broken value would be longer than it can build: redshift and yodlee say 2147483647', () => {
+    expect(keywords({ type: 'string', maxLength: 2_147_483_647 })).toEqual(new Set(['type ']));
+    expect(keywords({ type: 'array', maxItems: 2_147_483_647, items: { type: 'boolean' } }, { count: 50 }).has('maxItems ')).toBe(false);
+    expect(keywords({ type: 'string', maxLength: LONGEST_BREAK }, { count: 10 })).toEqual(new Set(['type ']));
+    expect(keywords({ type: 'string', maxLength: LONGEST_BREAK - 1 }, { count: 10 })).toEqual(new Set(['type ', 'maxLength ']));
+    expect(keywords({ type: 'array', maxItems: LONGEST_BREAK, items: { type: 'boolean' } }, { count: 10 }).has('maxItems ')).toBe(false);
+    expect(keywords({ type: 'array', maxItems: LONGEST_BREAK - 1, items: { type: 'boolean' } }, { count: 10 }).has('maxItems ')).toBe(true);
   });
 
   it('breaks a multiple only where a neighbour is still in range, and gives up past the depth limit', () => {
