@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of contractdiff, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.1.5
+
+### Patch Changes
+
+- [#1993](https://github.com/ofri-peretz/burgee/pull/1993) [`17a8830`](https://github.com/ofri-peretz/burgee/commit/17a88307d7e02ad41d5d4fd8e092fbbec2dd8671) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `props` breaks a value by picking the break first and building only that one. It used to copy the payload once for every break it could make, and build every `maxLength`/`maxItems` break's long value, before picking one; on wide payloads that was most of the run (EPA echo at 1,000 values: over 300 s on the corpus lane, now 18 s; EVE: 92 s). Same seed, same draws, same results.
+
 ## 1.1.4
 
 ### Patch Changes
