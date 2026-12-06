@@ -203,6 +203,23 @@ function renameIn(document: Json, list: unknown, from: string, to: string): void
   }
 }
 
+/** The JSON Pointer token a `$ref` fragment writes for a path key: `~`/`/` escaped, then the braces percent-encoded. */
+const pointerToken = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1').replaceAll('{', '%7B').replaceAll('}', '%7D');
+
+/** Points every local `$ref` whose first token under `#/paths/` names `from` at `to` instead. */
+function moveRefs(value: unknown, from: string, to: string): void {
+  if (Array.isArray(value)) {
+    for (const item of value) moveRefs(item, from, to);
+    return;
+  }
+  if (!isObject(value)) return;
+  if (typeof value.$ref === 'string' && value.$ref.startsWith('#/paths/')) {
+    const [token = '', ...rest] = value.$ref.slice('#/paths/'.length).split('/');
+    if (decodeURIComponent(token).replaceAll('~1', '/').replaceAll('~0', '~') === from) value.$ref = ['#/paths', pointerToken(to), ...rest].join('/');
+  }
+  for (const child of Object.values(value)) moveRefs(child, from, to);
+}
+
 export const EDITS: readonly Edit[] = [
   // ── breaking ──────────────────────────────────────────────────────────────────────────────
   {
@@ -306,7 +323,10 @@ export const EDITS: readonly Edit[] = [
         renameIn(clone, item.parameters, from, to);
         for (const method of METHODS) if (isObject(item[method])) renameIn(clone, item[method].parameters, from, to);
         // The renamed path keeps its place in key order, so nothing else about the document moves.
-        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? path.replace(`{${from}}`, `{${to}}`) : key, value]));
+        const renamed = path.replace(`{${from}}`, `{${to}}`);
+        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? renamed : key, value]));
+        // A `$ref` into the old path (nexmo's responses point at another operation's) moves with it.
+        moveRefs(clone, path, renamed);
         return true;
       }),
     ),

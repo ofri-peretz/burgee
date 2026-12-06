@@ -146,6 +146,24 @@ describe('each edit', () => {
     expect(renamed.paths['/x/{id_bench_planted}'].get.parameters).toEqual([{ name: 'id_bench_planted', in: 'path' }, { name: 'id', in: 'query' }]);
   });
 
+  it('path-parameter-renamed moves every $ref into the renamed path along with it', () => {
+    // nexmo application.v2 (the 2026-12-01 weekly props reading): a response refers into another path's operation,
+    // so renaming that path left the ref pointing at nothing and the pair went unmeasured.
+    const shared = { description: 'missing' };
+    const document = {
+      openapi: '3.0.0',
+      paths: {
+        '/x/{id}': { get: { parameters: [{ name: 'id', in: 'path' }], responses: { 404: shared } } },
+        '/y': { get: { responses: { 404: { $ref: '#/paths/~1x~1%7Bid%7D/get/responses/404' }, 410: { $ref: '#/paths/~1x~1{id}/get/responses/404' } } } },
+      },
+    };
+    const renamed = (EDITS.find((e) => e.id === 'path-parameter-renamed') as (typeof EDITS)[number]).apply(document) as Json;
+    const responses = renamed.paths['/y'].get.responses;
+    expect(resolve(renamed, responses[404])).toEqual(shared);
+    expect(resolve(renamed, responses[410])).toEqual(shared);
+    expect(responses[404].$ref).toBe('#/paths/~1x~1%7Bid_bench_planted%7D/get/responses/404');
+  });
+
   it('success-status-removed removes the first 2xx of an operation with more than one response', () => {
     expect(Object.keys(at('success-status-removed').paths['/pets'].get.responses)).toEqual(['404']);
   });
