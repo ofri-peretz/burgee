@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { type Draft, drawFrom, make } from './props-generate.js';
 import { rooted, validatorJudge } from './props-judge.js';
@@ -100,7 +100,9 @@ describe('mutate', () => {
     expect(keywords({ type: 'integer', multipleOf: 2, minimum: 4, maximum: 4 })).toEqual(new Set(['type ', 'minimum ', 'maximum ']));
     let deep: unknown = { type: 'integer' };
     for (let index = 0; index < 10; index += 1) deep = { type: 'object', required: ['n'], properties: { n: deep } };
-    expect([...keywords(deep)].every((found) => found.split('/').length <= 10)).toBe(true);
+    const depths = [...keywords(deep, { count: 2000 })].map((found) => found.split('/').length);
+    // The deepest break is the `required` of the object at depth 8 (LIMIT): nine names in, ten parts.
+    expect(Math.max(...depths)).toBe(10);
   });
 
   it('prefers a rarer break to a `type` break: three times in four, and half the rest', () => {
@@ -219,6 +221,40 @@ describe('mutants', () => {
 });
 
 describe('mutate', () => {
+  it('copies the value once for the break it picks, not once for every break it could make (EPA echo spent 9 in 10 seconds there)', () => {
+    const names = Array.from({ length: 50 }, (_, index) => `p${String(index)}`);
+    const schema = { type: 'object', required: names, properties: Object.fromEntries(names.map((name) => [name, { type: 'string', maxLength: 3 }])) };
+    let listed = 0;
+    const value = new Proxy(Object.fromEntries(names.map((name) => [name, 'a'])), {
+      ownKeys: (target) => {
+        listed += 1;
+        return Reflect.ownKeys(target);
+      },
+    });
+    const found = mutate(drawFrom(randomFrom(3), schema, '2020-12'), schema, value);
+    expect(found).toBeDefined();
+    // Two lists to find the breaks, one to copy the value around the one picked; 50 breaks used to make 50 copies.
+    expect(listed).toBeLessThanOrEqual(3);
+  });
+
+  it('builds the long value of a length break only when that break is the one picked (EVE spent 6 in 10 seconds cloning)', () => {
+    const names = Array.from({ length: 20 }, (_, index) => `p${String(index)}`);
+    const list = { type: 'array', maxItems: 100, items: { type: 'object' } };
+    const schema = { type: 'object', properties: Object.fromEntries(names.map((name) => [name, list])) };
+    const value = Object.fromEntries(names.map((name) => [name, [{}]]));
+    const clone = vi.spyOn(globalThis, 'structuredClone');
+    try {
+      for (let seed = 1; seed <= 5; seed += 1) {
+        clone.mockClear();
+        const found = mutate(drawFrom(randomFrom(seed), schema, '2020-12'), schema, value);
+        // 100 clones for the one maxItems break picked, none for one of the other 19, never 20 × 100.
+        expect(clone.mock.calls.length).toBe(found?.keyword === 'maxItems' ? 100 : 0);
+      }
+    } finally {
+      clone.mockRestore();
+    }
+  });
+
   it('draws nothing from the random stream when nothing can be broken', () => {
     const random = randomFrom(9);
     expect(mutate(drawFrom(random, {}, '2020-12'), {}, 1)).toBeUndefined();

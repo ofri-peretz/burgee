@@ -89,7 +89,12 @@ yodlee), 1 runs out of heap (twilio iam organizations), and the nexmo `path-para
 rename leaves a `$ref` into the old path. The two overflows were the mutator's `maxLength` break building a string
 one past `maxLength: 2147483647`; a length bound at or past `LONGEST_BREAK` (2^20) is now left unbroken
 (`props-mutate.test.ts`), and at seed 1, 1,000 values, redshift (20 s) and yodlee (2 s) exit 0 with no
-counterexample.
+counterexample. The same cap
+fixed twilio iam organizations' heap OOM (`maxItems: 2147483647`; it aborts without the cap, exits 0 in 2 s with
+it). The timeouts were `mutate` copying the payload once for every break it could make, and building each length
+break's long value, before picking one: 9 in 10 seconds on EPA echo, 6 in 10 on EVE. It now builds only the break it
+picks (same draws, same results: EPA echo at 100 values gives the same tallies before and after). At seed 1, 1,000
+values: EPA echo 18 s, EPA cwa 31 s, EVE 92 s (265 s with only the copy fix), all exit 0 with no counterexample.
 
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
