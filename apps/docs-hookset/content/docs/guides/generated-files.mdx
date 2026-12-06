@@ -43,22 +43,38 @@ so a dotted path cannot step around a glob.
 After `hookset init --claude` has vendored the pack:
 
 ```text title="npx hookset init --claude"
-wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs, .claude/hooks/verify-before-stop.mjs, .claude/hooks/worktree-sweep.mjs, .claude/hooks/format-on-edit.mjs, .claude/skills/verify/SKILL.md, .claude/settings.json
+wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs, .claude/hooks/verify-before-stop.mjs, .claude/hooks/worktree-sweep.mjs, .claude/hooks/format-on-edit.mjs, .claude/skills/verify/SKILL.md, .claude/skills/grilling/SKILL.md, .claude/skills/grill-me/SKILL.md, .claude/skills/domain-modeling/SKILL.md, .claude/skills/domain-modeling/GLOSSARY-FORMAT.md, .claude/skills/domain-modeling/ADR-FORMAT.md, .claude/skills/plan/SKILL.md, .github/PULL_REQUEST_TEMPLATE.md, .claude/settings.json
 ```
 
 This script sends guard-bash the Edit and Write calls Claude Code would:
 
 ```js title="try-edits.mjs"
-import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 
-const files = ['content/docs/api/index.md', './docs/../docs/decisions/D-1.md', 'package-lock.json', 'src/index.ts'];
+const files = [
+  "content/docs/api/index.md",
+  "./docs/../docs/decisions/D-1.md",
+  "package-lock.json",
+  "src/index.ts",
+];
 const env = { ...process.env, CLAUDE_PROJECT_DIR: process.cwd() };
 for (const file of files) {
-  const call = { tool_name: 'Edit', tool_input: { file_path: join(process.cwd(), file) } };
-  const r = spawnSync(process.execPath, ['.claude/hooks/guard-bash.mjs'], { input: JSON.stringify(call), encoding: 'utf8', env });
+  const call = {
+    tool_name: "Edit",
+    tool_input: { file_path: join(process.cwd(), file) },
+  };
+  const r = spawnSync(process.execPath, [".claude/hooks/guard-bash.mjs"], {
+    input: JSON.stringify(call),
+    encoding: "utf8",
+    env,
+  });
   const out = r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : undefined;
-  console.log(out ? `${out.permissionDecision}: ${out.permissionDecisionReason}` : `no opinion: ${file} is editable`);
+  console.log(
+    out
+      ? `${out.permissionDecision}: ${out.permissionDecisionReason}`
+      : `no opinion: ${file} is editable`,
+  );
 }
 ```
 
