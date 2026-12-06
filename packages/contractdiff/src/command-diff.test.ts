@@ -33,6 +33,8 @@ const scratch = (files: Record<string, string>): string => {
 const spec = (extra: string): string =>
   `openapi: 3.1.0\ninfo: { title: t, version: '1' }\npaths:\n  /a:\n    get:\n      operationId: a\n      responses:\n        '200':\n          content:\n            application/json:\n              schema: { type: object${extra} }\n`;
 
+/** `spec` with a description whose text was mis-encoded: two C1 controls, as in docusign's and sendgrid's. */
+const mis = (extra: string): string => spec(`, description: "recipientÃ\u0080\u0099s email"${extra}`);
 const tools = (query: object) => JSON.stringify({ tools: [{ name: 'search', inputSchema: { type: 'object', properties: { query } } }] });
 const schema = (extra: string) => `$schema: https://json-schema.org/draft/2020-12/schema\ntype: object\nproperties:\n  id: { type: string${extra} }\n`;
 
@@ -183,6 +185,12 @@ describe('diff', () => {
     expect(() => diff({ cwd: '.', old: 'git:HEAD:a.yaml', new: 'b.yaml' })).toThrow('fix: `git show HEAD:a.yaml > old.yaml`');
     // Only a side that starts with `git:` is one.
     expect(() => diff({ cwd: scratch({}), old: 'my-git:HEAD:a.yaml', new: 'b.yaml', git: () => spec('') })).toThrow('there is no file my-git:HEAD:a.yaml. fix: pass the path of a contract file, or git:<ref>:<path> for one at a ref');
+  });
+
+  it('reads a side whose text was mis-encoded, as `run` does: each non-printable character as U+FFFD (docusign, sendgrid)', () => {
+    // The 2026-12-02 weekly props reading could not parse docusign v2.1 or sendgrid for this reason alone.
+    const dir = scratch({ 'old.yaml': mis(''), 'new.yaml': mis(', required: [id]') });
+    expect(diff({ cwd: dir, old: 'old.yaml', new: 'new.yaml' })).toMatchObject({ verdict: 'non-breaking', old: 'old.yaml', new: 'new.yaml' });
   });
 
   it('refuses what it cannot parse or read, with a fix line', () => {
