@@ -377,6 +377,10 @@ describe('merge, told apart', () => {
     const theirs = { type: 'object', discriminator: counted('b') };
     for (let index = 0; index < 50; index += 1) merge(draw(), [mine, theirs], '');
     expect(reads).toBe(2);
+    // `null` is no object to keep text for: compared as it is.
+    const nulls = draw();
+    expect(merge(nulls, [{ default: null }, { default: null }], '')).toEqual({ default: null });
+    expect(nulls.reported.size).toBe(0);
   });
 
   it('keeps the tighter bound of each kind, and reports any other keyword the parts disagree on', () => {
