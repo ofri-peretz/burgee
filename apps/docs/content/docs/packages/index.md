@@ -16,7 +16,7 @@ is its README, projected; the family-wide pages — [compatibility](/docs/compat
 | [closeout](https://closeout.interlace.tools/docs) | signal-exit, exit-hook, restore-cursor, cli-cursor and onetime | [closeout.interlace.tools](https://closeout.interlace.tools) |
 | [contractdiff](https://contractdiff.interlace.tools/docs) | openapi-typescript | [contractdiff.interlace.tools](https://contractdiff.interlace.tools) |
 | [controlroom](https://controlroom.interlace.tools/docs) | ink | [controlroom.interlace.tools](https://controlroom.interlace.tools) |
-| [flagstaff](https://flagstaff.interlace.tools/docs) | ora, log-update, boxen and cli-table3 | [flagstaff.interlace.tools](https://flagstaff.interlace.tools) |
+| [flagstaff](https://flagstaff.interlace.tools/docs) | ora | [flagstaff.interlace.tools](https://flagstaff.interlace.tools) |
 | [hookset](https://hookset.interlace.tools/docs) | husky | [hookset.interlace.tools](https://hookset.interlace.tools) |
 | [linegauge](https://linegauge.interlace.tools/docs) | string-width, wrap-ansi, strip-ansi, slice-ansi, cli-truncate and widest-line | [linegauge.interlace.tools](https://linegauge.interlace.tools) |
 | [oxmutate](https://oxmutate.interlace.tools/docs) | Stryker | [oxmutate.interlace.tools](https://oxmutate.interlace.tools) |

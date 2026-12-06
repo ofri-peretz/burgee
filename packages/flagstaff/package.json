@@ -1,7 +1,7 @@
 {
   "name": "flagstaff",
   "version": "2.0.5",
-  "description": "CLI spinner, progress bars, boxes and tables. No dependency outside the burgee family. Drop-in alternative to ora, log-update, boxen and cli-table3.",
+  "description": "CLI spinner. No dependency outside the burgee family. Drop-in alternative to ora.",
   "license": "MIT",
   "author": "Ofri Peretz <ofriperetzdev@gmail.com>",
   "type": "module",
