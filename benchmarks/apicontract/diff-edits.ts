@@ -203,6 +203,35 @@ function renameIn(document: Json, list: unknown, from: string, to: string): void
   }
 }
 
+/** The `$ref` token for a path key: JSON Pointer escapes, then percent-encoding (RFC 6901 §6). */
+const pathToken = (path: string): string => encodeURIComponent(path.replaceAll('~', '~0').replaceAll('/', '~1'));
+
+/** The path a `#/paths/…` reference's first token names, or `undefined` for any other reference. */
+function pathOfRef(ref: unknown): { readonly path: string; readonly rest: readonly string[] } | undefined {
+  if (typeof ref !== 'string' || !ref.startsWith('#/paths/')) return undefined;
+  const [token = '', ...rest] = ref.slice('#/paths/'.length).split('/');
+  try {
+    return { path: decodeURIComponent(token).replaceAll('~1', '/').replaceAll('~0', '~'), rest };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Repoints every local `$ref` into `paths[from]` at `paths[to]`, so renaming a path key leaves no
+ * reference dangling (nexmo application.v2 points a 404 at another path's response).
+ */
+function repointPathRefs(node: unknown, from: string, to: string): void {
+  if (Array.isArray(node)) {
+    for (const item of node) repointPathRefs(item, from, to);
+    return;
+  }
+  if (!isObject(node)) return;
+  const target = pathOfRef(node.$ref);
+  if (target?.path === from) put(node, '$ref', ['#/paths', pathToken(to), ...target.rest].join('/'));
+  for (const [key, value] of Object.entries(node)) if (key !== '$ref') repointPathRefs(value, from, to);
+}
+
 export const EDITS: readonly Edit[] = [
   // ── breaking ──────────────────────────────────────────────────────────────────────────────
   {
@@ -306,7 +335,9 @@ export const EDITS: readonly Edit[] = [
         renameIn(clone, item.parameters, from, to);
         for (const method of METHODS) if (isObject(item[method])) renameIn(clone, item[method].parameters, from, to);
         // The renamed path keeps its place in key order, so nothing else about the document moves.
-        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? path.replace(`{${from}}`, `{${to}}`) : key, value]));
+        const renamed = path.replace(`{${from}}`, `{${to}}`);
+        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? renamed : key, value]));
+        repointPathRefs(clone, path, renamed);
         return true;
       }),
     ),

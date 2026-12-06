@@ -146,6 +146,32 @@ describe('each edit', () => {
     expect(renamed.paths['/x/{id_bench_planted}'].get.parameters).toEqual([{ name: 'id_bench_planted', in: 'path' }, { name: 'id', in: 'query' }]);
   });
 
+  it('path-parameter-renamed repoints a $ref into the renamed path, percent-encoded or not (nexmo application.v2)', () => {
+    const notFound = { description: 'none' };
+    const document = {
+      openapi: '3.0.0',
+      paths: {
+        '/{id}': { get: { parameters: [{ name: 'id', in: 'path' }], responses: { 404: notFound } } },
+        '/{id}/keys': {
+          get: {
+            responses: {
+              404: { $ref: '#/paths/~1%7Bid%7D/get/responses/404' },
+              410: { $ref: '#/paths/~1{id}/get/responses/404' },
+              500: { $ref: '#/paths/~1%7Bid%7D~1keys/get/responses/404' },
+            },
+          },
+        },
+      },
+    };
+    const renamed = (EDITS.find((e) => e.id === 'path-parameter-renamed') as (typeof EDITS)[number]).apply(document) as Json;
+    const responses = renamed.paths['/{id}/keys'].get.responses;
+    expect(responses[404].$ref).toBe('#/paths/~1%7Bid_bench_planted%7D/get/responses/404');
+    expect(resolve(renamed, responses[404])).toEqual(notFound);
+    expect(resolve(renamed, responses[410])).toEqual(notFound);
+    // A path whose key only starts with the renamed one keeps its reference.
+    expect(responses[500].$ref).toBe('#/paths/~1%7Bid%7D~1keys/get/responses/404');
+  });
+
   it('success-status-removed removes the first 2xx of an operation with more than one response', () => {
     expect(Object.keys(at('success-status-removed').paths['/pets'].get.responses)).toEqual(['404']);
   });
