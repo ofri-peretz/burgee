@@ -97,7 +97,9 @@ picks (same draws, same results: EPA echo at 100 values gives the same tallies b
 values: EPA echo 18 s, EPA cwa 31 s, EVE 92 s (265 s with only the copy fix), all exit 0 with no counterexample. Microsoft Graph was slower for another reason: every draw merged
 the same `allOf` parts again and compared their discriminators (mappings of thousands of names) afresh, six tenths
 of the run. Each schema's comparison text is now kept: 100 values 465 s → 135 s, same results; 1,000 values still
-take about 22 minutes, so Graph stays _unmeasured_ on the 300 s lane.
+take about 22 minutes, and Graph beta about 43 (257 s per 100 values). With no hotspot left in either profile, the lane
+gives both documents a 90-minute budget (`WIDE_DOCUMENTS`, twice the slower) and starts them first, so they end
+inside the job's 180 minutes; `props-corpus.test.ts` checks both are pinned.
 
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
