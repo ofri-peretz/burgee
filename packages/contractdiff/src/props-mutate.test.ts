@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type Draft, drawFrom, make } from './props-generate.js';
 import { rooted, validatorJudge } from './props-judge.js';
-import { mutants, mutate } from './props-mutate.js';
+import { LONGEST_BREAK, mutants, mutate } from './props-mutate.js';
 import { randomFrom } from './props-random.js';
 
 /** Every break `mutate` makes of values drawn from `schema`: the keyword, where, and whether the validator refused it there. */
@@ -76,6 +76,24 @@ describe('mutate', () => {
     expect(keywords({ type: 'array', minItems: 0, maxItems: 0 })).toEqual(new Set(['type ']));
     const draw = drawFrom(randomFrom(1), {}, '2020-12');
     for (let index = 0; index < 20; index += 1) expect(mutate(draw, { type: 'object', required: ['a'] }, {})?.keyword).toBe('type');
+  });
+
+  it('breaks no length bound whose broken value would be longer than it can build: redshift and yodlee say 2147483647', () => {
+    expect(LONGEST_BREAK).toBe(2 ** 20);
+    // A short valid value each time, so no case builds more than one value near LONGEST_BREAK.
+    const draw = drawFrom(randomFrom(1), {}, '2020-12');
+    const broken = (schema: unknown, value: unknown): string[] => mutants(draw, schema, value).map((found) => found.keyword);
+    expect(broken({ type: 'string', maxLength: 2_147_483_647 }, 'ab')).toEqual(['type']);
+    expect(broken({ type: 'array', maxItems: 2_147_483_647 }, [true])).toEqual(['type']);
+    expect(broken({ type: 'string', maxLength: LONGEST_BREAK }, 'ab')).toEqual(['type']);
+    expect(broken({ type: 'array', maxItems: LONGEST_BREAK }, [true])).toEqual(['type']);
+    // A bound that is not a number is no bound: `'3' < LONGEST_BREAK` would let a text one through.
+    expect(broken({ type: 'string', maxLength: '3' }, 'ab')).toEqual(['type']);
+    expect(broken({ type: 'array', maxItems: '2' }, [true])).toEqual(['type']);
+    const longest = mutants(draw, { type: 'string', maxLength: LONGEST_BREAK - 1 }, 'ab').find((found) => found.keyword === 'maxLength');
+    expect((longest?.value as string).length).toBe(LONGEST_BREAK);
+    const most = mutants(draw, { type: 'array', maxItems: LONGEST_BREAK - 1 }, [true]).find((found) => found.keyword === 'maxItems');
+    expect((most?.value as unknown[]).length).toBe(LONGEST_BREAK);
   });
 
   it('breaks a multiple only where a neighbour is still in range, and gives up past the depth limit', () => {
