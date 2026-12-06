@@ -66,10 +66,25 @@ export const WIDE_DOCUMENTS: ReadonlySet<string> = new Set(['apis-guru:APIs/micr
 /** Twice the slowest wide document, as for the timing pairs. */
 export const WIDE_TIMEOUT_MS = 90 * 60_000;
 
-/** The least time a contract gets, whatever the flag says: the timing pairs' and the wide documents' budgets, else none. */
+/**
+ * The contracts the full reading of 2026-12-06 (bench run 47671518692) killed at 300 s, by id and kind. Measured the
+ * same day on a 4-core box, the four at once (CI runs 4 at a time) at 1,000 values, every one exit 0 with 0
+ * counterexamples: ghes-3.8 pair 252 s, Stripe 304 s, Kubernetes unversioned 315 s, Kubernetes swagger.json 626 s.
+ */
+export const LONG_CONTRACTS: ReadonlyMap<string, PropsJob['kind']> = new Map([
+  ['apis-guru:APIs/kubernetes.io/unversioned/swagger.yaml', 'document'],
+  ['kubernetes:api/openapi-spec/swagger.json', 'document'],
+  ['stripe:openapi/spec3.json', 'document'],
+  ['apis-guru:APIs/github.com/ghes-3.8/1.1.4/openapi.yaml#request-property-type-changed', 'pair'],
+]);
+/** Twice the slowest long contract, as for the timing pairs. */
+export const LONG_TIMEOUT_MS = 21 * 60_000;
+
+/** The least time a contract gets, whatever the flag says: the timing pairs', wide documents' and long contracts' budgets, else none. */
 export const floorFor = (job: PropsJob, timing: boolean): number => {
   if (timing) return TIMING_TIMEOUT_MS;
-  return job.kind === 'document' && WIDE_DOCUMENTS.has(job.id) ? WIDE_TIMEOUT_MS : 0;
+  if (job.kind === 'document' && WIDE_DOCUMENTS.has(job.id)) return WIDE_TIMEOUT_MS;
+  return LONG_CONTRACTS.get(job.id) === job.kind ? LONG_TIMEOUT_MS : 0;
 };
 
 /** A contract's time budget: its floor, never less than the flag's. */
