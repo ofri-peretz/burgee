@@ -192,6 +192,37 @@ const isSuccess = (code: string): boolean => /^2\d\d$/.test(code);
 const templateNames = (path: string): string[] => [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1] as string);
 
 /** Renames path parameter `from` to `to` in one parameter list (inlining each one it touches). */
+const pointerToken = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1');
+
+/**
+ * Point every local `$ref` into `#/paths/<from>` at `#/paths/<to>` instead. A reference is a URI
+ * fragment, so it is compared after percent-decoding and written back with only `%` encoded.
+ */
+function moveRefs(value: unknown, from: string, to: string): void {
+  const before = `/paths/${pointerToken(from)}`;
+  const after = `/paths/${pointerToken(to)}`;
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    if (!isObject(node)) return;
+    if (typeof node.$ref === 'string' && node.$ref.startsWith('#/')) {
+      let fragment: string | undefined;
+      try {
+        fragment = decodeURIComponent(node.$ref.slice(1));
+      } catch {
+        fragment = undefined;
+      }
+      if (fragment !== undefined && (fragment === before || fragment.startsWith(`${before}/`))) {
+        node.$ref = `#${after}${fragment.slice(before.length)}`.replaceAll('%', '%25');
+      }
+    }
+    for (const child of Object.values(node)) walk(child);
+  };
+  walk(value);
+}
+
 function renameIn(document: Json, list: unknown, from: string, to: string): void {
   if (!Array.isArray(list)) return;
   for (let index = 0; index < list.length; index += 1) {
@@ -306,7 +337,10 @@ export const EDITS: readonly Edit[] = [
         renameIn(clone, item.parameters, from, to);
         for (const method of METHODS) if (isObject(item[method])) renameIn(clone, item[method].parameters, from, to);
         // The renamed path keeps its place in key order, so nothing else about the document moves.
-        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? path.replace(`{${from}}`, `{${to}}`) : key, value]));
+        const renamed = path.replace(`{${from}}`, `{${to}}`);
+        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? renamed : key, value]));
+        // A reference into the renamed path (nexmo points its 404s at `#/paths/~1%7Bid%7D/…`) follows it.
+        moveRefs(clone, path, renamed);
         return true;
       }),
     ),
