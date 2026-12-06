@@ -1,4 +1,6 @@
-import { spawn, spawnSync } from '../../src/index.js';
+'use strict';
+
+const spawn = require('../../shim.mjs');
 
 function isForceShell(method) {
     return /-force-shell$/.test(method);
@@ -27,7 +29,7 @@ function resolveRun(exitCode, stdout, stderr) {
 }
 
 function runSync(command, args, options) {
-    const { error, status, stdout, stderr } = spawnSync(command, args, options);
+    const { error, status, stdout, stderr } = spawn.sync(command, args, options);
 
     if (error) {
         throw error;
@@ -50,12 +52,12 @@ function runAsync(command, args, options) {
         let stderr = null;
 
         cp.stdout && cp.stdout.on('data', (data) => {
-            stdout = stdout || Buffer.alloc(0);
+            stdout = stdout || new Buffer('');
             stdout = Buffer.concat([stdout, data]);
         });
 
         cp.stderr && cp.stderr.on('data', (data) => {
-            stderr = stderr || Buffer.alloc(0);
+            stderr = stderr || new Buffer('');
             stderr = Buffer.concat([stderr, data]);
         });
 
@@ -109,6 +111,7 @@ function run(method, command, args, options) {
         runAsync(command, args, options);
 }
 
-const methods = ['spawn-force-shell', 'spawn', 'sync-force-shell', 'sync'];
-
-export { run, methods, isMethodSync, isForceShell };
+module.exports = run;
+module.exports.methods = ['spawn-force-shell', 'spawn', 'sync-force-shell', 'sync'];
+module.exports.isMethodSync = isMethodSync;
+module.exports.isForceShell = isForceShell;

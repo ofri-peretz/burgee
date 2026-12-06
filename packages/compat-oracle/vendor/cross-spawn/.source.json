@@ -1,46 +1,29 @@
 {
   "repo": "https://github.com/moxystudio/node-cross-spawn",
-  "version": "8.0.0",
-  "tag": "v8.0.0",
-  "commit": "58a1219a934a2089545a5be7d900d1a3260377b5",
-  "vendored": "2026-11-30",
-  "depsBefore": "2026-11-29T06:12:21.045Z",
+  "version": "7.0.6",
+  "tag": "v7.0.6",
+  "commit": "77cd97f3ca7b62c904a63a698fc4a79bf41977d0",
+  "vendored": "2026-11-23",
+  "depsBefore": "2024-11-18T14:59:52.129Z",
   "files": 1,
   "internalFiles": [],
   "internals": [],
   "hashes": {
-    "test/index.test.js": "9f029979a54c7bd68e144ce2650c26121302c5b3d239fcdfc9da83839273c159"
+    "test/index.test.js": "d147e109dbaa1fc0eba0e0a6970c43b120b53a2ba648a8d15c5bcd862cd2360b",
+    "index.js": "b8e01cb18ba87ee1b0e5eb2eb1ce6cbb25a2bdd229f9e08671f8a10ed7e3ad35"
   },
   "tests": {
     "test/index.test.js": [
-      "package",
-      "should be importable from ES modules",
-      "should be requirable from CommonJS without printing warnings",
-      "should only export the entry point and package.json",
       "should expand using PATHEXT properly",
       "should support shebang in executables with `/usr/bin/env`",
       "should handle commands with special shell chars",
       "should handle empty arguments and arguments with spaces",
       "should handle non-string arguments",
       "should handle arguments with shell special chars",
-      "should handle arguments with sequences of backslashes",
       "should double escape when executing `node_modules/.bin/<file>.cmd`",
-      "should reject arguments with line breaks when executing `node_modules/.bin/<file>.cmd`",
-      "should escape arguments when executing a batch file outside `node_modules/.bin`",
-      "should escape arguments when executing a batch file that reads them with \"%~1\"",
-      "should reject commands ending with a dot or whitespace",
-      "should reject batch files whose resolved path contains ^ or %",
-      "should let batch files found in PATH know their own directory",
-      "should reject commands with double quotes",
-      "should escape arguments for batch files whose command isn\\'t written as a plain name or path",
-      "should turn echo off, enable command extensions and disable delayed expansion in cmd.exe",
-      "should not print the commands of batch files without `@echo off`",
-      "should not expand environment variables in arguments, even if a variable named `VAR^` exists",
-      "should reject arguments with line breaks when a shell is needed",
       "should handle commands with names of environment variables",
       "should handle optional spawn optional arguments correctly",
       "should not mutate args nor options",
-      "should not set `error` if there is no error",
       "should give correct exit code",
       "should work with a relative posix path to a command",
       "should work with a relative posix path to a command with a custom `cwd`",
@@ -52,17 +35,13 @@
       "should NOT emit `error` if shebang command does not exist",
       "should fail with ENOENT a non-existing `cwd` was specified",
       "should emit `error` and `close` if a non-existing `cwd` was specified",
-      "should not fail with ENOENT if a command run with options.shell exits with 1",
-      "should not run commands that don\\'t exist through cmd.exe, so that Node.js reports ENOENT",
       "should use nodejs\\' spawn when options.shell is specified (windows)",
       "should use nodejs\\' spawn when options.shell is specified (linux)",
       "should NOT spawn a shell for a .exe",
-      "should work if the path key is different in options.env",
-      "should rely on Node.js refusing to run batch files without a shell",
-      "worker threads",
-      "should resolve relative shebangs with a custom cwd",
-      "should resolve relative shebangs with a `file:` URL as custom cwd"
+      "should work if the path key is different in options.env"
     ]
   },
-  "surface": {}
+  "surface": {
+    "index.js": []
+  }
 }
