@@ -22,7 +22,7 @@ const NON_PRINTABLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u0084\u008
  * descriptions, 2026-11-18 corpus), again with each non-printable character read as U+FFFD: the
  * structure is untouched, and a strict parse of the same file would refuse the whole document.
  */
-const parseYamlLeniently = (text: string): unknown => {
+export const parseYamlLeniently = (text: string): unknown => {
   try {
     return parseYaml(text);
   } catch {

@@ -79,6 +79,16 @@ Stripe, now 1.5 s, through truefit's `jsonSchemaReader`, one reading per documen
 whole list of reported keywords. The pairs' margin under the limit is about 10%, so the weekly run's reading decides
 whether the criterion is met.
 
+Weekly reading, 2026-12-02, seed 1 (bench run 46778011380, `--pairs 500`, every pinned OpenAPI document): 4,253
+of 4,265 documents and 505 of 506 pairs ran with no counterexample (1,165,885,281 agreement values). 13 contracts
+did not run, so the criterion is not met yet: 7 timed out at 300 s (kubernetes twice, microsoft graph and
+graph-beta, epa cwa and echo, evetech), 2 crashed on `Invalid string length` (redshift, yodlee), 1 ran out of
+memory (twilio iam organizations), 1 pair named a pointer that is not there (nexmo `path-parameter-renamed`), and 2
+were unread: docusign and sendgrid hold mis-encoded description text, which `run` already reads but `props` and
+`diff` refused. `readContract` now reads them the same way (`command-diff.test.ts`, "reads YAML whose text was
+mis-encoded", seen red, then green). Built CLI on sendgrid's document, `contractdiff props openapi.yaml --runs 20`:
+exit 1 (`non-printable characters (13002:35)`) before, exit 0 after, 32,437 agreement values and no counterexample.
+
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
 counterexamples, shrunk to the boundary value (`quantity: 11` under a maximum of 10); with the real classifier, none.
