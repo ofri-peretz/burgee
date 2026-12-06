@@ -15,7 +15,7 @@ writes a file you commit.
 ## Writing it
 
 ```text title="npx triggerlist compile"
-wrote REVIEW.md, 3 rule(s), 850 of 150000 bytes
+wrote REVIEW.md, 3 rule(s), 977 of 150000 bytes
 ```
 
 It writes:
@@ -69,11 +69,11 @@ which rules to drop instead. The design notes in `.sdlc/intents/triggerlist/spec
 that measured about 535 KB of rules against that 150 KB limit, which is why the reviewer is shown
 only what fires rather than every rule.
 
-The three-rule checklist from [Getting started](/docs/getting-started) compiles to 850 bytes.
-Under a 750-byte budget:
+The three-rule checklist from [Getting started](/docs/getting-started) compiles to 977 bytes.
+Under a 870-byte budget:
 
-```text title="npx triggerlist compile --budget 750" exit="1"
-REVIEW.md would be 850 bytes, over the 750-byte budget. fix: drop the least-fired rules: no-console-in-lib
+```text title="npx triggerlist compile --budget 870" exit="1"
+REVIEW.md would be 977 bytes, over the 870-byte budget. fix: drop the least-fired rules: no-console-in-lib
 ```
 
 Without counts, every rule has fired zero times, and among equals the later rule goes first: it
@@ -89,8 +89,8 @@ named first:
 { "spawn-through-helper": 9, "no-console-in-lib": 12 }
 ```
 
-```text title="npx triggerlist compile --budget 750 --firings firings.json" exit="1"
-REVIEW.md would be 850 bytes, over the 750-byte budget. fix: drop the least-fired rules: migration-has-down
+```text title="npx triggerlist compile --budget 870 --firings firings.json" exit="1"
+REVIEW.md would be 977 bytes, over the 870-byte budget. fix: drop the least-fired rules: migration-has-down
 ```
 
 `migration-has-down` has no count, so it is zero, and it is the one to drop. Removing a rule is

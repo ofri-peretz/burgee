@@ -13,7 +13,7 @@ Every command prints one JSON envelope on stdout with `--json`: `{"ok": true, "d
 success, and `ok: false` with an `error` or with `data.exitCode` and `data.fix` on a failure.
 
 ```text title="npx triggerlist compile --json"
-{"ok":true,"data":{"out":"REVIEW.md","rules":3,"bytes":850,"budget":150000,"changed":true},"meta":{"provenance":{"repo":{"source":"default"},"checklist":{"source":"default"},"out":{"source":"default"},"budget":{"source":"default"}},"changed":true}}
+{"ok":true,"data":{"out":"REVIEW.md","rules":3,"bytes":977,"budget":150000,"changed":true},"meta":{"provenance":{"repo":{"source":"default"},"checklist":{"source":"default"},"out":{"source":"default"},"budget":{"source":"default"}},"changed":true}}
 ```
 
 `meta.provenance` says where each option's value came from: a default, a flag, or the
