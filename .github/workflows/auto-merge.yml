@@ -18,7 +18,10 @@ run-name: "Auto-merge · PR #${{ github.event.pull_request.number }}"
 # - a PR labelled hold, do-not-merge or wip when it opens (no label trigger: a label
 #   added later is for the person who arms it to see, see pr-trigger-lock);
 # - a fork's PR;
-# - Dependabot's PRs, which dependabot-automerge.yml decides.
+# - Dependabot's PRs, which dependabot-automerge.yml decides;
+# - a PR that adds or changes a `.sdlc/**/spec.md`, until a person labels it `spec-accepted`
+#   (the Design→Build gate; #1944 merged a spec no one accepted). Runs on `synchronize` too,
+#   so a spec pushed after arming turns the bot's auto-merge off again.
 #
 # `pull_request_target`, so a fork cannot get a write token through it. It never checks
 # out or runs the PR's code; it reads the event and calls `gh` against the PR's URL.
@@ -29,7 +32,7 @@ run-name: "Auto-merge · PR #${{ github.event.pull_request.number }}"
 on:
   pull_request_target:
     branches: [main]
-    types: [opened, reopened, ready_for_review, edited]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
 
 concurrency:
   group: auto-merge-${{ github.event.pull_request.number }}
@@ -66,21 +69,31 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_API: ${{ github.event.pull_request.url }}
           TITLE: ${{ github.event.pull_request.title }}
           DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           set -euo pipefail
           case "$TITLE" in "chore(release)"*) RELEASE=true ;; *) RELEASE=false ;; esac
+          # Design→Build gate: a spec waits for a person's `spec-accepted`. Fail closed: files or
+          # labels that cannot be read count as an unaccepted spec.
+          SPEC=false
+          if ! FILES=$(gh api --paginate "${PR_API#https://api.github.com/}/files" --jq '.[].filename'); then
+            SPEC=true
+          elif grep -Eq '^\.sdlc/(.*/)?spec\.md$' <<< "$FILES"; then
+            ACCEPTED=$(gh pr view "$PR_URL" --json labels --jq 'any(.labels[].name; .=="spec-accepted")') || ACCEPTED=false
+            [ "$ACCEPTED" = true ] || SPEC=true
+          fi
           # Fail closed: labels that cannot be read count as held.
           HELD=$(gh pr view "$PR_URL" --json labels --jq '[.labels[].name]|any(.=="hold" or .=="do-not-merge" or .=="wip")') || HELD=true
           if [ "$HELD" = true ]; then
             echo "Held (hold, do-not-merge or wip, or labels unreadable); left for a person." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${DRAFT:-}" = true ] || [ "${RELEASE:-}" = true ]; then
+          elif [ "${DRAFT:-}" = true ] || [ "${RELEASE:-}" = true ] || [ "${SPEC:-}" = true ]; then
             # Only undo what a bot armed; a person who armed it made that call.
             if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.is_bot == true')" = true ]; then
               gh pr merge --disable-auto "$PR_URL"
             fi
-            echo "Left for a person (draft=${DRAFT:-}, release=${RELEASE:-})." >> "$GITHUB_STEP_SUMMARY"
+            echo "Left for a person (draft=${DRAFT:-}, release=${RELEASE:-}, unaccepted spec=${SPEC:-})." >> "$GITHUB_STEP_SUMMARY"
           else
             gh pr merge --auto --squash "$PR_URL"
             echo "Auto-merge armed; the required checks decide when it lands." >> "$GITHUB_STEP_SUMMARY"
