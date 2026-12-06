@@ -126,6 +126,8 @@ interface Event {
   action?: string;
   /** `github.event.label.name`: the label a `labeled`/`unlabeled` pull request event is about. */
   label?: string;
+  /** `inputs.props-full` on a manual dispatch: take the weekly props reading now. */
+  propsFull?: boolean;
 }
 
 /**
@@ -143,6 +145,7 @@ const TERMS: Record<string, (ev: Event) => unknown> = {
   'github.event.schedule': (ev) => (ev.event_name === 'schedule' ? (ev.schedule ?? null) : null),
   'vars.B1_MCP_ARM': (ev) => ev.approval ?? '',
   'inputs.mcp-arm': (ev) => (ev.event_name === 'workflow_dispatch' ? (ev.mcpArm ?? false) : null),
+  'inputs.props-full': (ev) => (ev.event_name === 'workflow_dispatch' ? (ev.propsFull ?? false) : null),
   'github.event.action': (ev) => (ev.event_name === 'pull_request' ? (ev.action ?? 'opened') : null),
   'github.event.label.name': (ev) => (ev.event_name === 'pull_request' && (ev.action === 'labeled' || ev.action === 'unlabeled') ? (ev.label ?? null) : null),
 };
@@ -364,5 +367,39 @@ describe('B1 runs weekly and on request, never per push (D-20261019-b1-weekly-no
 
   it('would fail against the condition it replaced — the old `if:` runs on every push', () => {
     expect(evaluate(BEFORE, { event_name: 'push', labels: [] })).toBe(true);
+  });
+});
+
+/**
+ * contract-properties criterion 1 is decided by the full reading: every pinned OpenAPI document and
+ * 500 pairs. Only the Tuesday cron took it, so a fix to an unmeasured document waited up to a week
+ * for its reading (2026-12-06: 13 documents fixed on Saturday, next reading Tuesday). A dispatch
+ * with `props-full` takes the same reading on demand; a bare dispatch and the nightly stay a sample.
+ */
+describe('props corpus scope: the full reading runs weekly or when a dispatch asks for it', () => {
+  const propsJob = WORKFLOW.slice(WORKFLOW.indexOf('\n  props:\n'));
+  const scopeFor = (ev: Event): unknown => {
+    const line = /^\s+SCOPE: \$\{\{ (.+) \}\}\s*$/mu.exec(propsJob)?.[1];
+    if (line === undefined) throw new Error('the props job does not set SCOPE from an expression');
+    return evaluate(line, ev);
+  };
+  const FULL = '--pairs 500';
+  const SAMPLE = '--sample 200 --pairs 50';
+
+  it('declares props-full as a boolean dispatch input that defaults to off', () => {
+    const dispatch = WORKFLOW.slice(WORKFLOW.indexOf('  workflow_dispatch:'), WORKFLOW.indexOf('\nconcurrency:'));
+    expect(dispatch).toMatch(/^ {6}props-full:\n(?: {8}.+\n)*? {8}type: boolean\n/mu);
+    expect(dispatch).toMatch(/^ {6}props-full:\n(?: {8}.+\n)*? {8}default: false\n/mu);
+  });
+
+  it('runs the full corpus on the weekly cron and on a dispatch that asks for it', () => {
+    expect(scopeFor({ event_name: 'schedule', schedule: WEEKLY, labels: [] })).toBe(FULL);
+    expect(scopeFor({ event_name: 'workflow_dispatch', labels: [], propsFull: true })).toBe(FULL);
+  });
+
+  it('runs the sample nightly and on a dispatch that does not ask', () => {
+    expect(scopeFor({ event_name: 'schedule', schedule: NIGHTLY, labels: [] })).toBe(SAMPLE);
+    expect(scopeFor({ event_name: 'workflow_dispatch', labels: [], propsFull: false })).toBe(SAMPLE);
+    expect(scopeFor({ event_name: 'workflow_dispatch', labels: [] })).toBe(SAMPLE);
   });
 });

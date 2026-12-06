@@ -73,6 +73,12 @@ on:
         description: "Run B1's paid MCP arm (15 more agent runs) and land the reading"
         type: boolean
         default: false
+      # Take contractdiff props' full reading (every pinned document, 500 pairs) now instead of on
+      # Tuesday's cron, after a fix to a document the last reading could not measure. Free: no model calls.
+      props-full:
+        description: "Run contractdiff props on the whole corpus (the weekly reading), not the nightly sample"
+        type: boolean
+        default: false
 
 # On a PR a newer push supersedes the run. On main a started run finishes: B1 is an hour of paid
 # agent runs, and cancelling it threw away the spend and the reading. 21 of 30 runs on main were
@@ -365,7 +371,7 @@ jobs:
   # contractdiff props on the pinned corpus (.sdlc/intents/contract-properties/, criterion 1):
   # agreement, round-trip and normalise on each OpenAPI document, and diff soundness on the planted
   # pairs, 1,000 values per payload and property. Nightly a seeded sample (200 documents, 50 pairs);
-  # the weekly cron runs every pinned OpenAPI document and 500 pairs. A counterexample fails the
+  # the weekly cron, and a dispatch with props-full, run every pinned OpenAPI document and 500 pairs. A counterexample fails the
   # run (nightly-report.yml opens an issue on a nightly failure); the reading is an artifact, never committed from here.
   props:
     name: contractdiff props on the corpus
@@ -382,7 +388,7 @@ jobs:
       - name: Run props on the corpus
         shell: bash
         env:
-          SCOPE: ${{ github.event.schedule == '40 5 * * 2' && '--pairs 500' || '--sample 200 --pairs 50' }}
+          SCOPE: ${{ (github.event.schedule == '40 5 * * 2' || inputs.props-full) && '--pairs 500' || '--sample 200 --pairs 50' }}
           APICONTRACT_CORPUS_CACHE: ${{ runner.temp }}/apicontract-corpus
         # SCOPE is one of the two literals above, split into flags on purpose.
         run: npx tsx benchmarks/apicontract/props-corpus.ts $SCOPE --runs 1000 --seed 1 --out "benchmarks/apicontract/results/$(date -u +%F)-${GITHUB_SHA::10}-props" 2> props-corpus.log
