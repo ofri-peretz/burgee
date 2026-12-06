@@ -79,6 +79,16 @@ Stripe, now 1.5 s, through truefit's `jsonSchemaReader`, one reading per documen
 whole list of reported keywords. The pairs' margin under the limit is about 10%, so the weekly run's reading decides
 whether the criterion is met.
 
+Weekly reading, 2026-12-02, seed 1, `--pairs 500` on every pinned OpenAPI document
+([`benchmarks/apicontract/results/2026-12-02-2dddea6fb0-props/summary.md`](../../../benchmarks/apicontract/results/2026-12-02-2dddea6fb0-props/summary.md)):
+4,253 of 4,265 documents and 505 of 506 pairs ran, and every one held (1,165,885,281 values per single-document
+property, 170,097,538 for soundness, no counterexample). The criterion is not met yet: 13 contracts did not run.
+Seven documents timed out at 300 s, two ran out of string length, one ran out of memory, two are YAML the reader
+refuses (non-printable characters), and one pair was the bench's own fault: `path-parameter-renamed` renamed a path
+that the document's own `$ref`s point into (nexmo application.v2 refers to `#/paths/~1%7Bid%7D/…`). The edit now
+moves those references with the path (`diff-edits.test.ts`, seen red, then green; the nexmo pair at 1,000 runs goes
+from exit 1 to exit 0 with no counterexample). The twelve documents are the next work.
+
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
 counterexamples, shrunk to the boundary value (`quantity: 11` under a maximum of 10); with the real classifier, none.

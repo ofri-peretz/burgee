@@ -203,6 +203,35 @@ function renameIn(document: Json, list: unknown, from: string, to: string): void
   }
 }
 
+/**
+ * Points every local `$ref` into `paths[from]` at `paths[to]` instead, keeping the encoding the
+ * author used (percent-encoded or not), so a document that refers into its own path items still
+ * resolves after the path is renamed.
+ */
+function movePathRefs(node: unknown, from: string, to: string): void {
+  if (Array.isArray(node)) {
+    for (const item of node) movePathRefs(item, from, to);
+    return;
+  }
+  if (!isObject(node)) return;
+  const ref = node.$ref;
+  if (typeof ref === 'string' && ref.startsWith('#/paths/')) {
+    const [raw = '', ...rest] = ref.slice('#/paths/'.length).split('/');
+    let key: string | undefined;
+    try {
+      key = decodeURIComponent(raw).replaceAll('~1', '/').replaceAll('~0', '~');
+    } catch {
+      key = undefined;
+    }
+    if (key === from) {
+      const escaped = to.replaceAll('~', '~0').replaceAll('/', '~1');
+      const token = raw.includes('%') ? encodeURIComponent(escaped) : escaped;
+      node.$ref = ['#/paths', token, ...rest].join('/');
+    }
+  }
+  for (const value of Object.values(node)) movePathRefs(value, from, to);
+}
+
 export const EDITS: readonly Edit[] = [
   // ── breaking ──────────────────────────────────────────────────────────────────────────────
   {
@@ -306,7 +335,9 @@ export const EDITS: readonly Edit[] = [
         renameIn(clone, item.parameters, from, to);
         for (const method of METHODS) if (isObject(item[method])) renameIn(clone, item[method].parameters, from, to);
         // The renamed path keeps its place in key order, so nothing else about the document moves.
-        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? path.replace(`{${from}}`, `{${to}}`) : key, value]));
+        const renamed = path.replace(`{${from}}`, `{${to}}`);
+        clone.paths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key === path ? renamed : key, value]));
+        movePathRefs(clone, path, renamed);
         return true;
       }),
     ),
