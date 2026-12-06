@@ -214,22 +214,24 @@ function movePathRefs(node: unknown, from: string, to: string): void {
     return;
   }
   if (!isObject(node)) return;
-  const ref = node.$ref;
-  if (typeof ref === 'string' && ref.startsWith('#/paths/')) {
-    const [raw = '', ...rest] = ref.slice('#/paths/'.length).split('/');
-    let key: string | undefined;
-    try {
-      key = decodeURIComponent(raw).replaceAll('~1', '/').replaceAll('~0', '~');
-    } catch {
-      key = undefined;
-    }
-    if (key === from) {
-      const escaped = to.replaceAll('~', '~0').replaceAll('/', '~1');
-      const token = raw.includes('%') ? encodeURIComponent(escaped) : escaped;
-      node.$ref = ['#/paths', token, ...rest].join('/');
-    }
-  }
+  if (typeof node.$ref === 'string') node.$ref = movedRef(node.$ref, from, to);
   for (const value of Object.values(node)) movePathRefs(value, from, to);
+}
+
+/** `ref` pointed at `paths[to]` when it pointed into `paths[from]`; otherwise `ref` unchanged. */
+function movedRef(ref: string, from: string, to: string): string {
+  if (!ref.startsWith('#/paths/')) return ref;
+  const [raw = '', ...rest] = ref.slice('#/paths/'.length).split('/');
+  let key: string;
+  try {
+    key = decodeURIComponent(raw).replaceAll('~1', '/').replaceAll('~0', '~');
+  } catch {
+    return ref;
+  }
+  if (key !== from) return ref;
+  const escaped = to.replaceAll('~', '~0').replaceAll('/', '~1');
+  const token = raw.includes('%') ? encodeURIComponent(escaped) : escaped;
+  return ['#/paths', token, ...rest].join('/');
 }
 
 export const EDITS: readonly Edit[] = [
