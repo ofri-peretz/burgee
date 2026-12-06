@@ -94,7 +94,10 @@ fixed twilio iam organizations' heap OOM (`maxItems: 2147483647`; it aborts with
 it). The timeouts were `mutate` copying the payload once for every break it could make, and building each length
 break's long value, before picking one: 9 in 10 seconds on EPA echo, 6 in 10 on EVE. It now builds only the break it
 picks (same draws, same results: EPA echo at 100 values gives the same tallies before and after). At seed 1, 1,000
-values: EPA echo 18 s, EPA cwa 31 s, EVE 92 s (265 s with only the copy fix), all exit 0 with no counterexample.
+values: EPA echo 18 s, EPA cwa 31 s, EVE 92 s (265 s with only the copy fix), all exit 0 with no counterexample. Microsoft Graph was slower for another reason: every draw merged
+the same `allOf` parts again and compared their discriminators (mappings of thousands of names) afresh, six tenths
+of the run. Each schema's comparison text is now kept: 100 values 465 s → 135 s, same results; 1,000 values still
+take about 22 minutes, so Graph stays _unmeasured_ on the 300 s lane.
 
 The diff-soundness success criterion is met by `props-run.test.ts` ("a classifier that calls a breaking change
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three

@@ -148,6 +148,23 @@ export const bothTypes = (a: unknown, b: unknown): string[] => {
 const mergeProperties = (mine: Dict, theirs: Dict): Dict =>
   Object.fromEntries([...new Set([...Object.keys(mine), ...Object.keys(theirs)])].map((name) => [name, has(mine, name) && has(theirs, name) ? { allOf: [mine[name], theirs[name]] } : (mine[name] ?? theirs[name])]));
 
+/** Each object's `canonical` text, kept: the document is never changed while values are drawn from it. */
+const CANONICAL = new WeakMap<object, string>();
+
+/**
+ * `canonical(value)`, worked out once per object. The same parts are merged again on every draw, and Microsoft
+ * Graph's discriminators hold a mapping of thousands of names: comparing them afresh each time was six tenths of
+ * a run.
+ */
+const canonicalOf = (value: unknown): string => {
+  if (typeof value !== 'object' || value === null) return canonical(value);
+  const known = CANONICAL.get(value);
+  if (known !== undefined) return known;
+  const text = canonical(value);
+  CANONICAL.set(value, text);
+  return text;
+};
+
 /** Both parts' value of one keyword as the value that holds both, or `false` when nothing can. */
 const mergeKey = (draw: Draw, key: string, values: readonly [unknown, unknown], pointer: string): unknown => {
   const [mine, theirs] = values;
@@ -159,7 +176,7 @@ const mergeKey = (draw: Draw, key: string, values: readonly [unknown, unknown], 
   if (key === 'properties') return mergeProperties(mine as Dict, theirs as Dict);
   if (typeof mine === 'number' && typeof theirs === 'number' && LOWER_BOUNDS.has(key)) return Math.max(mine, theirs);
   if (typeof mine === 'number' && typeof theirs === 'number' && UPPER_BOUNDS.has(key)) return Math.min(mine, theirs);
-  if (canonical(mine) !== canonical(theirs)) report(draw, key, pointer);
+  if (canonicalOf(mine) !== canonicalOf(theirs)) report(draw, key, pointer);
   return mine;
 };
 

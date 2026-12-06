@@ -363,6 +363,26 @@ const chain = (links: number): Record<string, unknown> => {
 };
 
 describe('merge, told apart', () => {
+  it('reads a keyword it compares once per schema, not once per merge (Graph spent 6 in 10 seconds on its discriminators)', () => {
+    let reads = 0;
+    const counted = (name: string): object =>
+      Object.defineProperty({ propertyName: '@odata.type' }, 'mapping', {
+        enumerable: true,
+        get: () => {
+          reads += 1;
+          return { [name]: `#/${name}` };
+        },
+      });
+    const mine = { type: 'object', discriminator: counted('a') };
+    const theirs = { type: 'object', discriminator: counted('b') };
+    for (let index = 0; index < 50; index += 1) merge(draw(), [mine, theirs], '');
+    expect(reads).toBe(2);
+    // `null` is no object to keep text for: compared as it is.
+    const nulls = draw();
+    expect(merge(nulls, [{ default: null }, { default: null }], '')).toEqual({ default: null });
+    expect(nulls.reported.size).toBe(0);
+  });
+
   it('keeps the tighter bound of each kind, and reports any other keyword the parts disagree on', () => {
     for (const key of ['minimum', 'exclusiveMinimum', 'minLength', 'minItems', 'minProperties']) expect(merge(draw(), [{ [key]: 1 }, { [key]: 3 }], '')).toEqual({ [key]: 3 });
     for (const key of ['maximum', 'exclusiveMaximum', 'maxLength', 'maxItems', 'maxProperties']) expect(merge(draw(), [{ [key]: 3 }, { [key]: 1 }], '')).toEqual({ [key]: 1 });
