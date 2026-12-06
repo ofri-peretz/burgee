@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of contractdiff, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.1.4
+
+### Patch Changes
+
+- [#1991](https://github.com/ofri-peretz/burgee/pull/1991) [`1c0d87e`](https://github.com/ofri-peretz/burgee/commit/1c0d87e38a91bf5f204a25ff0351b6fbbf59bfe0) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `props` reads a contract whose `maxLength` or `maxItems` is too large to build a value past (redshift 2012-12-01 and yodlee say `2147483647`). Before, the agreement property's bound break threw `Invalid string length` and the whole contract went unread; now a bound at or past 2^20 is left unbroken and every other break still runs.
+
 ## 1.1.3
 
 ### Patch Changes
