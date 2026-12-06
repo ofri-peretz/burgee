@@ -141,6 +141,13 @@ Today's descriptions open with what the package does in our own words ("Runs a s
    > caique #10 and roundel #9 did; controlroom #13 and flagstaff #23 moved up but did not.
    > Criterion 4 stands at 5 of 7 within reach. The two remaining misses and the
    > downloads-bound four go to an adoption intent, not another rewording.
+   >
+   > **2026-12-06: not downloads** ([research](../../research/npm-search-downloads-2026-12-06.md),
+   > [D-20261206-npm-search-length-not-downloads](../../decisions/D-20261206-npm-search-length-not-downloads.md)).
+   > Five of the six misses already out-download the package at #10 for their phrase; only
+   > oxmutate is downloads-bound. controlroom and flagstaff get the shortest description R7 allows
+   > (83 and 81 characters) and are read again one week after it publishes. burgee, seniority and
+   > bellpull need both a shorter description and several times today's downloads.
 
 ## Open questions
 
