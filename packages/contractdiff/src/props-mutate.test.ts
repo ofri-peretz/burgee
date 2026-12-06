@@ -81,6 +81,11 @@ describe('mutate', () => {
   it('breaks no length bound whose broken value would be longer than it can build: redshift and yodlee say 2147483647', () => {
     expect(keywords({ type: 'string', maxLength: 2_147_483_647 })).toEqual(new Set(['type ']));
     expect(keywords({ type: 'array', maxItems: 2_147_483_647, items: { type: 'boolean' } }, { count: 50 }).has('maxItems ')).toBe(false);
+    expect(LONGEST_BREAK).toBe(2 ** 20);
+    // A bound that is not a number is no bound: `'3' < LONGEST_BREAK` would let a text one through.
+    const draw = drawFrom(randomFrom(1), {}, '2020-12');
+    expect(mutants(draw, { type: 'string', maxLength: '3' }, 'ab').map((found) => found.keyword)).toEqual(['type']);
+    expect(mutants(draw, { type: 'array', maxItems: '2' }, [true]).map((found) => found.keyword)).toEqual(['type']);
     expect(keywords({ type: 'string', maxLength: LONGEST_BREAK }, { count: 10 })).toEqual(new Set(['type ']));
     expect(keywords({ type: 'string', maxLength: LONGEST_BREAK - 1 }, { count: 10 })).toEqual(new Set(['type ', 'maxLength ']));
     expect(keywords({ type: 'array', maxItems: LONGEST_BREAK, items: { type: 'boolean' } }, { count: 10 }).has('maxItems ')).toBe(false);
