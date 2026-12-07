@@ -1,5 +1,11 @@
 # hookset
 
+## 1.11.0
+
+### Minor Changes
+
+- [#2016](https://github.com/ofri-peretz/burgee/pull/2016) [`6d1ba6a`](https://github.com/ofri-peretz/burgee/commit/6d1ba6ae4ced6fd474a6ed216c490968845b947f) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `hookset init --claude` writes `.claude/skills/grill-with-docs/SKILL.md`, the `/grill-with-docs` entry point: the grilling interview with `domain-modeling` alongside, so GLOSSARY.md terms and ADRs are written as each decision settles. `hookset check` reports it when missing, like the rest of the planning kit.
+
 ## 1.10.0
 
 ### Minor Changes
