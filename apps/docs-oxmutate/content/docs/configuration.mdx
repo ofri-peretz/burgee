@@ -148,6 +148,9 @@ containers run on it: the tests get a kernel of their own instead of the host's.
 Each sync, run and copy-back container is also labelled with its volume
 (`dev.oxmutate.volume=<volume>`). A second run on the same repository while one is running waits
 for it (it says so once, and gives up after 10 minutes) instead of syncing into a volume in use.
+A run's volume is also labelled with where it came from (`dev.oxmutate.repo=<host>:<path>`). Each
+run first removes this machine's unused volumes whose repository path no longer exists, so a
+deleted worktree does not leave its volume (an install, often over a gigabyte) behind.
 When the engine's CLI is installed and its daemon is not running, the run stops at the first call
 with that fix: start Docker Desktop, or `podman machine start`.
 

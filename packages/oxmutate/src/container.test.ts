@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { homedir, hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 
 import { discard } from './__fixtures__/scratch-dir.js';
 import { MAX_DELETES, planSync, PRUNE, readState, signatures, syncDir, type SyncPlan, writeState } from './container-sync.js';
-import { type Container, cleanupOf, containerDefaults, containerOf, containerPlan, killedLine, RUN_LABEL, runName, type Signals, defaultInstall, engineOf, FULL, FULL_TRAP, fullDisk, fullHostDisk, installFailed, machineDefault, MIN_FREE_KIB, pruneContainers, RESYNC, runInContainer, tarFlags, VERSION, withFlags, withoutContainerFlags, withRuntime } from './container.js';
+import { type Container, cleanupOf, containerDefaults, containerOf, containerPlan, killedLine, RUN_LABEL, runName, type Signals, defaultInstall, engineOf, FULL, FULL_TRAP, fullDisk, fullHostDisk, installFailed, machineDefault, MIN_FREE_KIB, pruneContainers, reapOrphans, RESYNC, runInContainer, tarFlags, VERSION, withFlags, withoutContainerFlags, withRuntime } from './container.js';
 import { nodeMajor } from './runtime.js';
 
 // The home directory a case may move (os.homedir() does not follow HOME inside every test runner).
@@ -471,6 +471,8 @@ interface Outcome {
   busy?: number;
   /** What prune's listings answer. */
   listed?: { containers: string; volumes: string };
+  /** What `volume ls` gives for this run's reap: dangling volumes with a repo label (none by default). */
+  orphans?: string;
   /** What `inspect` answers for `.State.OOMKilled`. */
   oom?: boolean;
   /** Called as the run's container runs: where a test sends an interrupt. */
@@ -552,7 +554,8 @@ function fake(result: Outcome) {
       if (rest[0] === '-aq') return answer(result.listFails ? 1 : 0, result.listed?.containers ?? 'c7\nc8\n');
       return answer(0, busy-- > 0 ? 'c9\n' : '\n');
     },
-    'volume ls': () => answer(0, result.listed?.volumes ?? 'oxmutate-a\noxmutate-cache\n'),
+    // A run first lists its own dangling volumes (by the repo label) to reap those whose worktree is gone.
+    'volume ls': (rest) => answer(0, rest.includes('label=dev.oxmutate.repo') ? (result.orphans ?? '') : (result.listed?.volumes ?? 'oxmutate-a\noxmutate-cache\n')),
     'volume create': () => (result.volumeSays === undefined ? answer(0) : { code: 1, stdout: '', stderr: result.volumeSays }),
   };
   const spawn = async (cmd: string, args: readonly string[], o: RunOptions) => {
@@ -590,13 +593,15 @@ describe('running in the container', () => {
     const f = fake({ code: 3 });
     expect(await runInContainer(C, { root: path.join(top, 'packages/a'), keep: [] }, ['run', '--container'], { spawn: f.spawn })).toBe(3);
     // The run's container is named for the run and removed once oxmutate has read how it ended.
-    expect(f.verbs()).toEqual(['volume create', 'volume create', 'ps', 'volume inspect', 'create', 'cp', 'cp', 'start', 'run', 'rm']);
+    expect(f.verbs()).toEqual(['volume ls', 'volume create', 'volume create', 'ps', 'volume inspect', 'create', 'cp', 'cp', 'start', 'run', 'rm']);
     expect(f.sent).toEqual([['.gitignore', 'package-lock.json', 'packages/a/src/x.ts']]);
     expect(f.copied.toSorted()).toEqual(['c1:/w/in.tar', 'c1:/w/listing']);
     expect(f.listings).toEqual(['.gitignore\0package-lock.json\0packages/a/src/x.ts']);
     const name = `oxmutate-${createHash('sha256').update(realpathSync.native(top)).digest('hex').slice(0, 12)}`;
     const ran = f.ofEngine().find((c) => c.args[0] === 'run')!;
-    expect(f.ofEngine()[0]!.args.at(-1)).toBe(name);
+    // Labelled with where it came from, so a later run can remove it once that worktree is gone.
+    expect(f.ofEngine()[1]!.args).toContain(`dev.oxmutate.repo=${hostname()}:${realpathSync.native(top)}`);
+    expect(f.ofEngine()[1]!.args.at(-1)).toBe(name);
     expect(f.scripts.get('c1')).toContain('then\n{\nnpm ci\n}');
     expect(ran.args).toContain(`${name}:/w`);
     expect(ran.args.at(-1)).toContain("cd '/w/src/packages/a'");
@@ -624,7 +629,7 @@ describe('running in the container', () => {
     expect(delta.scripts.get('c1')).toContain("rm -f -- 'b.ts'");
     const idle = fake({ volumeExists: true });
     await runInContainer(C, { root: top, keep: [] }, [], { spawn: idle.spawn });
-    expect(idle.verbs()).toEqual(['volume create', 'volume create', 'ps', 'volume inspect', 'run', 'rm']);
+    expect(idle.verbs()).toEqual(['volume ls', 'volume create', 'volume create', 'ps', 'volume inspect', 'run', 'rm']);
     // A volume removed since (or another machine's) gets everything again.
     const gone = fake({ volumeExists: false });
     await runInContainer(C, { root: top, keep: [] }, [], { spawn: gone.spawn });
@@ -716,7 +721,7 @@ describe('running in the container', () => {
     const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: top, env: withoutGit(), encoding: 'utf8' }).stdout.trim();
     const f = fake({});
     await runInContainer({ ...C, source: 'git' }, { root: top, keep: [] }, [], { spawn: f.spawn });
-    expect(f.verbs()).toEqual(['volume create', 'volume create', 'ps', 'create', 'start', 'run', 'rm']);
+    expect(f.verbs()).toEqual(['volume ls', 'volume create', 'volume create', 'ps', 'create', 'start', 'run', 'rm']);
     expect(f.ofEngine().find((c) => c.args[0] === 'start')!.o).toMatchObject({ stdio: 'inherit' });
     expect(f.calls.filter((c) => c.cmd === 'tar')).toEqual([]);
     expect(f.scripts.get('c1')).toContain(`git fetch -q --depth 1 'https://example.com/origin.git' '${head}'`);
@@ -755,7 +760,7 @@ describe('running in the container', () => {
     const key = async (c: Container = C): Promise<string> => {
       const f = fake({});
       await runInContainer({ ...c, volume: 'v', ephemeral: true }, { root: top, keep: [] }, [], { spawn: f.spawn });
-      expect(f.ofEngine()[0]!.args.at(-1)).toBe('v');
+      expect(f.ofEngine()[1]!.args.at(-1)).toBe('v');
       return keyOf(f.scripts.get('c1')!);
     };
     const first = await key();
@@ -1029,7 +1034,7 @@ describe('when the engine cannot run', () => {
       says.map(async (said) => {
         const f = fake({ daemonSays: said });
         await expect(runInContainer(C, { root: top, keep: [] }, [], { spawn: f.spawn })).rejects.toThrow(down);
-        expect(f.verbs()).toEqual(['volume create']);
+        expect(f.verbs()).toEqual(['volume ls']);
       }),
     );
     await expect(pruneContainers(C, fake({ daemonSays: 'Cannot connect to Podman' }).spawn)).rejects.toThrow(down);
@@ -1046,7 +1051,7 @@ describe('when the engine cannot run', () => {
     const top = repo({ 'package.json': '{}' });
     const f = fake({ volumeSays: ' no space left on device \n' });
     await expect(runInContainer(C, { root: top, keep: [] }, [], { spawn: f.spawn })).rejects.toThrow(/^the volume oxmutate-[0-9a-f]{12} could not be created: the engine's disk is full\. fix: run `oxmutate prune` to remove oxmutate's volumes and `docker system prune` for the rest, or give Docker Desktop or the Podman machine a bigger disk \(`podman machine set --disk-size`\)$/u);
-    expect(f.verbs()).toEqual(['volume create']);
+    expect(f.verbs()).toEqual(['volume ls', 'volume create']);
     const podman = fake({ volumeSays: 'Error: volume with name v already exists: volume already exists' });
     expect(await runInContainer({ ...C, volume: 'v' }, { root: top, keep: [] }, [], { spawn: podman.spawn })).toBe(0);
     expect(podman.verbs()).toContain('run');
@@ -1179,7 +1184,7 @@ describe('two runs on one volume', () => {
     expect(await runInContainer(C, { root: top, keep: [] }, [], { spawn: f.spawn, wait: async (ms) => void waits.push(ms) })).toBe(0);
     expect(waits).toEqual([2000, 2000]);
     expect(said.mock.calls).toEqual([['oxmutate: another run is using v; waiting\n']]);
-    expect(f.verbs().slice(0, 6)).toEqual(['volume create', 'volume create', 'ps', 'ps', 'ps', 'volume inspect']);
+    expect(f.verbs().slice(0, 7)).toEqual(['volume ls', 'volume create', 'volume create', 'ps', 'ps', 'ps', 'volume inspect']);
     expect(f.ofEngine().find((c) => c.args.includes('ps'))!.args).toEqual(['ps', '-q', '--filter', 'label=dev.oxmutate.volume=v']);
   });
 
@@ -1202,6 +1207,33 @@ describe('two runs on one volume', () => {
     await expect(runInContainer(C, { root: top, keep: [] }, [], { spawn: f.spawn, wait: async (ms) => void (waited += ms) })).rejects.toThrow('another run has used v for 10 minutes. fix: wait for it to end, stop it (oxmutate prune removes its containers), or set container.volume to another');
     expect(waited).toBe(10 * 60 * 1000);
     expect(f.verbs()).not.toContain('volume inspect');
+  });
+});
+
+describe('orphaned volumes', () => {
+  it("removes this machine's dangling volumes whose repository is gone, and nothing else", async () => {
+    const me = hostname();
+    const calls: string[][] = [];
+    const engine = async (args: readonly string[]) => {
+      calls.push([...args]);
+      if (args[1] === 'ls') return { code: 0, stdout: 'oxmutate-gone\noxmutate-here\noxmutate-other\noxmutate-old\n', stderr: '' };
+      if (args[1] === 'inspect') return { code: 0, stdout: `oxmutate-gone\t${me}:/wt/gone\noxmutate-here\t${me}:/wt/here\noxmutate-other\tbox:/wt/gone\noxmutate-old\t\n`, stderr: '' };
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    expect(await reapOrphans(engine, (p) => p === '/wt/here')).toEqual(['oxmutate-gone']);
+    expect(calls.at(-1)).toEqual(['volume', 'rm', 'oxmutate-gone']);
+    expect(calls[0]).toEqual(['volume', 'ls', '-q', '--filter', 'label=dev.oxmutate.repo', '--filter', 'dangling=true']);
+  });
+
+  it('does nothing when the engine cannot list or inspect', async () => {
+    const calls: string[][] = [];
+    const failing = (at: string) => async (args: readonly string[]) => {
+      calls.push([...args]);
+      return args[1] === at ? { code: 1, stdout: '', stderr: 'no' } : { code: 0, stdout: 'oxmutate-a\n', stderr: '' };
+    };
+    expect(await reapOrphans(failing('ls'), () => false)).toEqual([]);
+    expect(await reapOrphans(failing('inspect'), () => false)).toEqual([]);
+    expect(calls.map((c) => c[1])).not.toContain('rm');
   });
 });
 
