@@ -61,6 +61,9 @@ jobs:
           turbo-cache: "false"
           node-modules-cache: "false"
       # The config loads truepass's rules from its dist (dogfooded, not installed from npm).
+      # oxlint first: ~1 s over the whole repo, and it fails before the slower ESLint pass. It is
+      # hookset's devDependency; a root one would touch package-lock.json, a turbo global input.
+      - run: packages/hookset/node_modules/.bin/oxlint --deny-warnings
       - run: npm run lint:prereq
       - run: npx eslint . --max-warnings 0
       # CLAUDE.md, AGENTS.md and skills: the conventions plugin's guidance preset holds their

@@ -8,7 +8,7 @@ bad commit; the Claude Code hooks stop an agent from getting around them. `hooks
 --claude` puts five of them and a verify skill to fill in into a repository, and enables the language-server plugin:
 
 ```text title="npx hookset init --claude"
-wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs, .claude/hooks/verify-before-stop.mjs, .claude/hooks/worktree-sweep.mjs, .claude/hooks/format-on-edit.mjs, .claude/skills/grilling/SKILL.md, .claude/skills/grill-me/SKILL.md, .claude/skills/domain-modeling/SKILL.md, .claude/skills/domain-modeling/GLOSSARY-FORMAT.md, .claude/skills/domain-modeling/ADR-FORMAT.md, .claude/skills/plan/SKILL.md, .github/PULL_REQUEST_TEMPLATE.md, .claude/settings.json
+wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs, .claude/hooks/verify-before-stop.mjs, .claude/hooks/worktree-sweep.mjs, .claude/hooks/format-on-edit.mjs, .claude/skills/grilling/SKILL.md, .claude/skills/grill-me/SKILL.md, .claude/skills/grill-with-docs/SKILL.md, .claude/skills/domain-modeling/SKILL.md, .claude/skills/domain-modeling/GLOSSARY-FORMAT.md, .claude/skills/domain-modeling/ADR-FORMAT.md, .claude/skills/plan/SKILL.md, .github/PULL_REQUEST_TEMPLATE.md, .claude/settings.json
 ```
 
 - **`.claude/hooks/guard-bash.mjs`**, **`stop-after-3.mjs`**, **`verify-before-stop.mjs`**, **`worktree-sweep.mjs`** and **`format-on-edit.mjs`** are copied
@@ -21,7 +21,7 @@ wrote lefthook.yml, .claude/hooks/guard-bash.mjs, .claude/hooks/stop-after-3.mjs
   to fill in. This repository had already filled its in ([below](#the-verify-skill)), so `init`
   left it alone too.
 - **The planning kit**, each file written only when missing: `grill-me` and `grilling` (settle a
-  plan one decision at a time), `domain-modeling` with its glossary and ADR formats (vendored from
+  plan one decision at a time), `grill-with-docs` (the same interview, writing GLOSSARY.md terms and ADRs), `domain-modeling` with its glossary and ADR formats (vendored from
   [mattpocock/skills](https://github.com/mattpocock/skills), MIT), `plan` (writes `intent.md` and
   `spec.md`, then stops at the human gate), and `.github/PULL_REQUEST_TEMPLATE.md`, the shared
   checklist marked `hookset:pr-checklist v1`. `hookset check` reports any piece that goes missing.
