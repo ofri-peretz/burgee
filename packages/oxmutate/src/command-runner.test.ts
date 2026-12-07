@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -45,6 +46,46 @@ describe("makeSandbox", () => {
       }
     } finally {
       discard(outer);
+    }
+  });
+
+  it("copies neither a nested repository nor a nested node_modules", () => {
+    // An agent's worktree under .claude/worktrees/ is a whole checkout with its own install (lanai, 2026-12-07).
+    const root = mkdtempSync(path.join(tmpdir(), "oxmutate-sandbox-"));
+    try {
+      const worktree = path.join(root, ".claude", "worktrees", "x");
+      mkdirSync(path.join(worktree, "node_modules", "dep"), { recursive: true });
+      writeFileSync(path.join(worktree, ".git"), "gitdir: elsewhere\n");
+      mkdirSync(path.join(root, "src", "node_modules"), { recursive: true });
+      writeFileSync(path.join(root, "src", "index.js"), "export {};\n");
+
+      const sandbox = makeSandbox(root);
+      try {
+        expect(existsSync(path.join(sandbox, "src", "index.js"))).toBe(true);
+        expect(existsSync(path.join(sandbox, "src", "node_modules"))).toBe(false);
+        expect(existsSync(path.join(sandbox, ".claude", "worktrees", "x"))).toBe(false);
+      } finally {
+        discard(sandbox);
+      }
+    } finally {
+      discard(root);
+    }
+  });
+
+  it("removes a sandbox a killed run left behind, and keeps one a live run holds", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "oxmutate-sandbox-"));
+    try {
+      const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+      const left = path.join(root, ".oxmutate-tmp", `sandbox-${String(dead)}-abc`);
+      const live = path.join(root, ".oxmutate-tmp", `sandbox-${String(process.ppid)}-abc`);
+      mkdirSync(left, { recursive: true });
+      mkdirSync(live, { recursive: true });
+
+      discard(makeSandbox(root));
+      expect(existsSync(left)).toBe(false);
+      expect(existsSync(live)).toBe(true);
+    } finally {
+      discard(root);
     }
   });
 });
