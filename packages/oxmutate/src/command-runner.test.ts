@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -74,17 +74,22 @@ describe("makeSandbox", () => {
 
   it("removes a sandbox a killed run left behind, and keeps one a live run holds", () => {
     const root = mkdtempSync(path.join(tmpdir(), "oxmutate-sandbox-"));
+    // A child of the test's own as the live run: a mutant that turns the liveness probe into a real
+    // signal must not reach the process running this test (the coordinator, under oxmutate).
+    const owner = spawn(process.execPath, ["-e", "setInterval(() => {}, 1e9)"], { stdio: "ignore" });
     try {
       const dead = spawnSync(process.execPath, ["-e", ""]).pid;
       const left = path.join(root, ".oxmutate-tmp", `sandbox-${String(dead)}-abc`);
-      const live = path.join(root, ".oxmutate-tmp", `sandbox-${String(process.ppid)}-abc`);
+      const live = path.join(root, ".oxmutate-tmp", `sandbox-${String(owner.pid)}-abc`);
       mkdirSync(left, { recursive: true });
       mkdirSync(live, { recursive: true });
 
       discard(makeSandbox(root));
       expect(existsSync(left)).toBe(false);
       expect(existsSync(live)).toBe(true);
+      expect(owner.signalCode).toBeNull();
     } finally {
+      owner.kill("SIGKILL");
       discard(root);
     }
   });
