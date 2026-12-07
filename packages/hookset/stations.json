@@ -155,6 +155,14 @@
         "detail": "the /grill-me entry point to the grilling skill"
       },
       {
+        "id": "grill-with-docs",
+        "path": ".claude/skills/grill-with-docs/SKILL.md",
+        "template": "claude/skills/grill-with-docs/SKILL.md",
+        "requires": ["name: grill-with-docs"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the /grill-with-docs entry point: grilling that also writes GLOSSARY.md terms and ADRs"
+      },
+      {
         "id": "domain-modeling",
         "path": ".claude/skills/domain-modeling/SKILL.md",
         "template": "claude/skills/domain-modeling/SKILL.md",

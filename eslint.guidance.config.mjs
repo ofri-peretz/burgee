@@ -22,7 +22,7 @@ export default [
       "**/.next/**",
       "**/.turbo/**",
       // Vendored verbatim from mattpocock/skills (THIRD_PARTY_NOTICES.md); upstream wording, not ours.
-      "**/skills/{grill-me,grilling,domain-modeling}/**",
+      "**/skills/{grill-me,grill-with-docs,grilling,domain-modeling}/**",
     ],
   },
   { plugins: { markdown } },
