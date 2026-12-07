@@ -4,7 +4,6 @@
   "$schema": "./packages/hookset/node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": [
     ".claude/**",
-    "packages/hookset/claude/**",
     "**/.oxmutate-tmp/**",
     "**/dist/**",
     "**/.next/**",
