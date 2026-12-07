@@ -127,10 +127,6 @@ const KNOWN: Record<string, string> = {
     "counts `unhandledRejection` and `uncaughtException` inside a Vitest worker, beside Vitest's own listeners, to score a mutant that raises one as Killed. It hooks no exit and handles nothing: the worker's lifetime is Vitest's, and closeout's exit handlers would run in a process oxmutate does not own.",
   'paratext/src/ansi-csi.ts':
     "`cursorHide` and `cursorShow` are two members of `ansi-escapes`' public surface, which the drop-in has to export as constants (D-138). `closeout/cursor` owns *doing* it; importing closeout here would add its whole installed tree (~103 KB) to paratext's, against paratext's own weight ceiling, for two string literals.",
-  'paratext/src/hyperlinks.ts':
-    "a declared fork of supports-color 10.2.2 — the copy supports-hyperlinks 4.5.0 depends on — for `paratext/terminal-link`, graded case by case against the real package. paratext is a leaf and may not import roundel (no leaf-to-leaf edge); roundel follows chalk 6's newer vendored copy, which differs on purpose in a few rows, so the fork's colour and CI reads stay.",
-  'burgee/src/commander/command.ts':
-    "`useColor()` is commander 14's own rule — `NO_COLOR` and `FORCE_COLOR=0|false` off, `FORCE_COLOR` or `CLICOLOR_FORCE` on, otherwise the stream decides — graded by commander's suite (1360 / 1360). roundel's policy answers a different question, and routing commander through it would change what a migrated program prints.",
   'flagstaff/src/cli-table3.ts':
     "cli-table3's own `utils` — its SGR regex and the escape codes it re-opens across a wrapped cell — ported for the façade and graded by cli-table3's suite. Measurement itself is linegauge's (`measure`); what stays is the incumbent's cell-colour bookkeeping.",
   'flagstaff/src/boxen.ts':
@@ -146,10 +142,6 @@ const KNOWN: Record<string, string> = {
   'caique/src/clack-output.ts': "caique/clack's spinner and progress output (#638), with `@clack/prompts`' cursor sequences; the same follow-up as `clack-core.ts`.",
   'burgee/src/brand.ts':
     "wraps the subtitle of an SVG brand card, set in a monospace face where one character is one advance by construction. It is layout on a drawing, not text measured against a terminal, and has nothing of linegauge's to call.",
-  'burgee/src/pkg.ts':
-    "`nearestPackage` runs on every start-up (V4), and burgee's core bundle is 24,277 B against a 24,282 B ceiling. `findUpSync` from `seniority/find-up` measured 24,924 B (+647) and the `seniority` root's `search` 29,639 B; neither nets out (D-182, #683).",
-  'burgee/src/yargs/shim.ts':
-    "escalade's `findUp(start, callback)` for the yargs façade: a callback handed each directory's `readdir` listing. seniority's spec keeps its walk an override target for `find-up` only and declines to publish a second discovery product in escalade's shape (R5, D-182).",
   'burgee/src/pkg.ts':
     "`nearestPackage` runs on every start-up (V4), and burgee's core bundle is 24,277 B against a 24,282 B ceiling. `findUpSync` from `seniority/find-up` measured 24,924 B (+647: the symlink-cycle guard, the depth limit and the generator), and `search` from the `seniority` root 29,639 B. Neither nets out, so the eighteen-line walk stays until the core finds the bytes.",
   'burgee/src/yargs/shim.ts':
