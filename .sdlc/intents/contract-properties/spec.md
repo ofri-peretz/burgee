@@ -115,3 +115,11 @@ in 626 s, so the lane gives them a 21-minute budget (`LONG_CONTRACTS`).
 [47715815705](https://github.com/ofri-peretz/burgee/actions/runs/47715815705), job "contractdiff props on the corpus",
 summary): 4,265 of 4,265 documents and 506 of 506 pairs ran and held, 0 unread, 0 crashed, 0 unmeasured. Agreement,
 round-trip and normalise each checked 1,440,030,896 values, soundness 170,128,538, with 0 counterexamples.
+
+**End state, first half (soundness on every classifier PR), built 2026-12-07.** `.github/workflows/props-soundness.yml`
+runs on each PR push that touches `packages/contractdiff/src/diff-*.ts`, the props engine (`props-*.ts`,
+`command-props.ts`) or the lane: the built CLI over the planted pairs only (`props-corpus.ts --sample 0 --pairs 50`,
+plus the six GitHub/Stripe timing pairs), 1,000 values at seed 1; a counterexample fails the check. Lock
+`scripts/props-soundness-workflow-lock.test.ts` (4 red with no workflow, then 4 passed). Locally at 50 values the
+pairs-only run read 11 pairs, 0 documents, 0 counterexamples in 51 s. Not a required check. Second half (published
+packages import the arbitraries) is open.

@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Diff soundness (contractdiff props)
+
+# The end state of .sdlc/intents/contract-properties: diff soundness runs on every PR that touches
+# the classifier. bench.yml's props job reads the whole corpus at night and weekly; this is the
+# slice a classifier change can break, run before the change merges: the planted pairs (one known
+# edit on a pinned document, old against new), soundness plus the three document properties on the
+# new side, 1,000 values per payload at seed 1. A counterexample is a breaking change the classifier
+# calls compatible, and fails the check; its seed replays it with the command in the summary.
+# Not a required check (a required check is a branch-protection change, which the owner decides).
+# Lock: scripts/props-soundness-workflow-lock.test.ts.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "packages/contractdiff/src/diff-*.ts"
+      - "packages/contractdiff/src/props-*.ts"
+      - "packages/contractdiff/src/command-props.ts"
+      - "!packages/contractdiff/src/**/*.test.ts"
+      - "benchmarks/apicontract/props-corpus.ts"
+      - "benchmarks/apicontract/diff-pairs.ts"
+      - "benchmarks/apicontract/diff-edits.ts"
+      - ".github/workflows/props-soundness.yml"
+
+concurrency:
+  group: props-soundness-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  soundness:
+    name: contractdiff diff soundness
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      # The pinned documents, verified by sha256 on download; keyed on the pins so a refresh refetches.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/apicontract-corpus
+          key: apicontract-corpus-${{ hashFiles('benchmarks/apicontract/corpus/pins.json') }}
+
+      - name: Build contractdiff (soundness judges what is built)
+        run: npx turbo run build --filter=contractdiff
+
+      - name: Diff soundness on the planted pairs
+        env:
+          APICONTRACT_CORPUS_CACHE: ${{ runner.temp }}/apicontract-corpus
+        run: npx tsx benchmarks/apicontract/props-corpus.ts --sample 0 --pairs 50 --runs 1000 --seed 1 --out "$RUNNER_TEMP/props-soundness" 2> "$RUNNER_TEMP/props-soundness.log"
+
+      - name: Summary
+        if: always()
+        run: |
+          { cat "$RUNNER_TEMP/props-soundness/summary.md" 2>/dev/null || { echo '## contractdiff diff soundness'; echo; echo '```'; tail -50 "$RUNNER_TEMP/props-soundness.log"; echo '```'; }; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: props-soundness
+          path: |
+            ${{ runner.temp }}/props-soundness/
+            ${{ runner.temp }}/props-soundness.log
+          if-no-files-found: ignore
+          retention-days: 30
