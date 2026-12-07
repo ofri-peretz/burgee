@@ -100,11 +100,9 @@ const OFF = {
       "conflicts with no-default-export; named exports win",
     "no-named-export": "conflicts with the named-export policy",
     order: "duplicate of enforce-import-order",
-    // New in import-next 4 (on by default): each fights the code as written.
+    // New in import-next 4 (on by default): fights the code as written.
     "consistent-type-specifier-style":
       "repo style is inline `import { type X }` (991 vs 49 top-level)",
-    "no-anonymous-default-export":
-      "only config files and fixtures default-export; their tools read an anonymous object",
     "no-nodejs-modules":
       "this is a Node CLI toolkit; node builtins are the point",
     "no-internal-modules":
@@ -127,7 +125,8 @@ const OFF = {
     // Every app compiles JSX with the automatic runtime (Next.js), so no file needs a
     // `React` binding; this rule is for the classic runtime. 2.0 reports one error per
     // JSX file here (189) and offers no project-level runtime switch: ofri-peretz/eslint#1550.
-    "react-in-jsx-scope": "classic-runtime rule; every app uses the automatic runtime",
+    "react-in-jsx-scope":
+      "classic-runtime rule; every app uses the automatic runtime",
   },
   "browser-security": {},
   "lambda-security": {},
@@ -313,7 +312,13 @@ export default [
     // a config, not source reading source, and the alternative is the same exclusion list
     // copied into four files — which is how it drifts and how a façade quietly starts being
     // counted again. The packages themselves still depend on nothing.
-    files: ["packages/*/vitest.config.ts", "packages/*/compat/vitest.config.ts", "apps/*/vitest.config.ts", "examples/*/vitest.config.ts", "benchmarks/vitest.config.ts"],
+    files: [
+      "packages/*/vitest.config.ts",
+      "packages/*/compat/vitest.config.ts",
+      "apps/*/vitest.config.ts",
+      "examples/*/vitest.config.ts",
+      "benchmarks/vitest.config.ts",
+    ],
     rules: {
       "import-next/no-relative-parent-imports": "off",
       "import-next/no-relative-packages": "off",
@@ -353,7 +358,12 @@ export default [
     // `npm run lint:prune` drops it, so the counts only go down. Built from dist, so `npm run
     // lint` builds truepass first.
     ...truepass.recommended,
-    files: ["**/*.test.{ts,tsx,mts,cts,mjs,js}", "**/vitest.config.{ts,mts}", "**/vitest.*.config.{ts,mts}", "**/playwright.config.ts"],
+    files: [
+      "**/*.test.{ts,tsx,mts,cts,mjs,js}",
+      "**/vitest.config.{ts,mts}",
+      "**/vitest.*.config.{ts,mts}",
+      "**/playwright.config.ts",
+    ],
   },
   {
     // Scripts are process entry points; their exit code is their contract (E1). They also
@@ -380,7 +390,10 @@ export default [
     // next/og renders this once on the server through satori: inline styles
     // are the only styling it understands, there is no CSS, no token, no
     // re-render. The brand hex values here are the dark-theme tokens verbatim.
-    files: ["apps/*/src/app/opengraph-image.tsx", "apps/docs-chassis/src/og.tsx"],
+    files: [
+      "apps/*/src/app/opengraph-image.tsx",
+      "apps/docs-chassis/src/og.tsx",
+    ],
     rules: {
       "react-features/no-raw-color-literal": "off",
       "react-features/no-inline-style": "off",
@@ -459,7 +472,11 @@ export default [
   // package's `package.json`, which no package exports (and adding an export would change a
   // published surface to serve a docs site). Both are the dependency, stated.
   {
-    files: ["apps/docs-chassis/src/config.ts", "apps/*/src/site.ts", "apps/docs/src/lib/site.ts"],
+    files: [
+      "apps/docs-chassis/src/config.ts",
+      "apps/*/src/site.ts",
+      "apps/docs/src/lib/site.ts",
+    ],
     rules: {
       "import-next/no-relative-parent-imports": "off",
       "import-next/no-relative-packages": "off",
@@ -468,7 +485,12 @@ export default [
   // Two specifiers no package.json can declare: fumadocs' virtual module
   // `fumadocs-mdx:collections/server` and the types-only `mdx/types`.
   {
-    files: ["apps/*/src/source.ts", "apps/*/src/lib/source.ts", "apps/docs-chassis/src/mdx.tsx", "apps/docs-chassis/src/source.ts"],
+    files: [
+      "apps/*/src/source.ts",
+      "apps/*/src/lib/source.ts",
+      "apps/docs-chassis/src/mdx.tsx",
+      "apps/docs-chassis/src/source.ts",
+    ],
     rules: { "import-next/no-extraneous-dependencies": "off" },
   },
   // scripts/lint-workflows.ts (copied verbatim from ofri-peretz/eslint):
@@ -578,7 +600,7 @@ export default [
     // them to five reference values computed outside this file, which is a stronger guarantee
     // than a name. `max-parameters` for `degrade`/`resolve` is the same trade — the colour,
     // the ground and the floor all have to arrive somewhere.
-    files: ['packages/roundel/src/theme.ts'],
+    files: ["packages/roundel/src/theme.ts"],
     rules: {
       "conventions/no-magic-numbers": "off",
       "maintainability/max-parameters": "off",
@@ -620,7 +642,11 @@ export default [
   {
     // provedone's, replz's and hookset's eval checks are entry scripts run by their case's `shell` line, so
     // they export nothing.
-    files: ["evals/fixtures/provedone/check-*.mjs", "evals/fixtures/replz/check-*.mjs", "evals/fixtures/hookset/check-*.mjs"],
+    files: [
+      "evals/fixtures/provedone/check-*.mjs",
+      "evals/fixtures/replz/check-*.mjs",
+      "evals/fixtures/hookset/check-*.mjs",
+    ],
     rules: { "import-next/no-unused-modules": "off" },
   },
   {
@@ -636,7 +662,10 @@ export default [
     // one a constant would put the number a line further from the job it describes. The harness
     // loads a workload by path and reads its default export, the one shape every file shares.
     // `runtime-test/` holds workloads only `runtime.test.ts` runs, in the same shape.
-    files: ["benchmarks/fixtures/runtime/**", "benchmarks/fixtures/runtime-test/**"],
+    files: [
+      "benchmarks/fixtures/runtime/**",
+      "benchmarks/fixtures/runtime-test/**",
+    ],
     rules: {
       "conventions/no-magic-numbers": "off",
       "import-next/no-default-export": "off",
@@ -1095,7 +1124,10 @@ export default [
     // byte (naming each would double the file the subpath-weight lock holds under kleur's bytes),
     // and each style is kleur/colors' one nested-ternary expression, which statements would outweigh.
     files: ["packages/roundel/src/kleur-colors.ts"],
-    rules: { "conventions/no-magic-numbers": "off", "maintainability/no-nested-ternary": "off" },
+    rules: {
+      "conventions/no-magic-numbers": "off",
+      "maintainability/no-nested-ternary": "off",
+    },
   },
   {
     // `roundel/policy` is the floor every subpath stands on, so its bytes are multiplied by
@@ -1144,7 +1176,10 @@ export default [
     // The command runner's and the type checker's workers each take the next mutant (or batch)
     // when their process exits: one process per worker at a time is the concurrency, so each
     // await in the loop is the point. A crossed-file batch re-checks one mutant at a time.
-    files: ["packages/oxmutate/src/command-runner.ts", "packages/oxmutate/src/checker.ts"],
+    files: [
+      "packages/oxmutate/src/command-runner.ts",
+      "packages/oxmutate/src/checker.ts",
+    ],
     rules: { "reliability/no-await-in-loop": "off" },
   },
   {
@@ -1172,7 +1207,9 @@ export default [
     files: [
       "packages/oxmutate/src/coordinator.ts",
       "packages/oxmutate/src/scheduler.ts",
-      "packages/oxmutate/src/reports.ts", "packages/oxmutate/src/vite.ts"],
+      "packages/oxmutate/src/reports.ts",
+      "packages/oxmutate/src/vite.ts",
+    ],
     rules: { "import-next/consistent-type-specifier-style": "off" },
   },
   {
@@ -1329,5 +1366,17 @@ export default [
     // for the very package the drop-in exists to make the only one.
     files: ["examples/*/ink/index.js"],
     rules: { "import-next/no-extraneous-dependencies": "off" },
+  },
+  {
+    // import-next 4 turns on no-anonymous-default-export. Runtime source never default-exports,
+    // so it stays on there (the disabled-rules ceiling holds at 48). Each file below hands its
+    // tool an anonymous object or function by that tool's own contract: a config, a benchmark
+    // workload in its upstream README's shape, or a plugin example.
+    files: [
+      "**/*.config.{js,mjs,ts,mts}",
+      "benchmarks/fixtures/**",
+      "examples/plugins/**",
+    ],
+    rules: { "import-next/no-anonymous-default-export": "off" },
   },
 ];
