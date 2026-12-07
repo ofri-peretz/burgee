@@ -452,6 +452,9 @@ jobs:
           # commits it; uploaded below. The first CI reading (run 36740119305) disagreed
           # with the local one and had nothing a reader could open to see why.
           BENCH_AGENT_TRANSCRIPTS: ${{ runner.temp }}/b1-transcripts
+          # The model, when the repo variable names one; unset, `DEFAULT_MODEL` in
+          # benchmarks/axes/agent.ts. A change starts a new band history.
+          BENCH_AGENT_MODEL: ${{ vars.BENCH_AGENT_MODEL }}
           # The MCP arm's spend bound (b1-mcp-arm R4): `1` on the schedule, a `bench:agent` PR and
           # a dispatch with `mcp-arm` set, `0` everywhere else, and the axis runs the arm only on `1`. It also waits on the
           # owner: the repository variable B1_MCP_ARM must read `approved` (spec.md, "Cost"), so

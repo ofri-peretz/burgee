@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { AGENT_ENV_RULE, agentEnv, armRecords, type Attempt, blockers, classifyFailure, installTool, ISOLATION, isPosix, MCP_ARM_OPT_IN, type McpConfig, mcpConfig, MODALITIES, nothingCameBack, OUTPUT_FORMAT, parseClaudeJson, perTaskDetail, POSIX_ONLY, PRINT_CONFIG_TIMEOUT_MS, priorReadings, probeServer, type Reading, READINGS_METRIC, readTasks, redact, resultObject, run, runOne, serverStatus, STORED_LOGIN_OPT_IN, storedLogin, summariseFailures, type Task, tasksFor, toolArgs, totalRecords, type Variant, VARIANTS, variantsFor, writeMcpConfig } from './axes/agent.js';
+import { AGENT_ENV_RULE, agentEnv, DEFAULT_MODEL, armRecords, type Attempt, blockers, classifyFailure, installTool, ISOLATION, isPosix, MCP_ARM_OPT_IN, type McpConfig, mcpConfig, MODALITIES, nothingCameBack, OUTPUT_FORMAT, parseClaudeJson, perTaskDetail, POSIX_ONLY, PRINT_CONFIG_TIMEOUT_MS, priorReadings, probeServer, type Reading, READINGS_METRIC, readTasks, redact, resultObject, run, runOne, serverStatus, STORED_LOGIN_OPT_IN, storedLogin, summariseFailures, type Task, tasksFor, toolArgs, totalRecords, type Variant, VARIANTS, variantsFor, writeMcpConfig } from './axes/agent.js';
 import { allows } from './axes/bash-guard.js';
 import { SUITE } from './bands.js';
 import { CLAIMS } from './claims.js';
@@ -360,6 +360,12 @@ const read = (records: BenchRecord[], variant: string, metric: string): number |
  * burgee holds at 3 turns and commander's median is 4, so the median ratio is 0.75, while
  * burgee's lead sits in one long task the median cannot see.
  */
+
+/** The model a B1 run recorded on burgee's success-rate record. */
+function modelOf(out: ReturnType<typeof run>): unknown {
+  if (!('records' in out)) throw new Error(`expected records, got: ${out.reason}`);
+  return out.records.find((r) => r.variant === 'burgee' && r.metric === 'success-rate')?.detail?.['model'];
+}
 describe('totalRecords', () => {
   const ours = [a('easy', 3, true), a('easy', 3, true), a('easy', 3, true), a('long', 3, true), a('long', 8, true)];
   const theirs = [a('easy', 4, true), a('easy', 4, true), a('easy', 4, true), a('long', 6, true), a('long', 14, true)];
@@ -435,6 +441,15 @@ describe.skipIf(!isPosix())('run(), end to end, against a stub claude', () => {
     expect(find('burgee', 'turns-total')).toBe(3);
     expect(find('burgee ÷ commander', 'tokens-total-ratio')).toBe(1);
     expect(find('burgee ÷ commander', 'turns-total-ratio')).toBe(1);
+  });
+
+  it('takes the model from $BENCH_AGENT_MODEL when no option names one, and the pinned default otherwise', () => {
+    // claude-sonnet-4-5 was retired under the pin (bench run 47715815705: 25 of 25 runs api 404);
+    // a repo variable moves the next retirement without a code change.
+    const { model: _model, ...noModel } = options;
+    expect(modelOf(run({ ...noModel, env: { ...env, BENCH_AGENT_MODEL: 'from-env' }, claudeBin: stubClaude('the value is ada') }))).toBe('from-env');
+    expect(modelOf(run({ ...noModel, env: { ...env, BENCH_AGENT_MODEL: '' }, claudeBin: stubClaude('the value is ada') }))).toBe(DEFAULT_MODEL);
+    expect(DEFAULT_MODEL).toBe('claude-sonnet-5-5');
   });
 
   it('records the agent, its environment and every task\'s runs, and keeps each run\'s transcript', () => {
