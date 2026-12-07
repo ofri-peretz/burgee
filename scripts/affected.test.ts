@@ -21,6 +21,8 @@ import { fileURLToPath } from 'node:url';
  *
  * One repository serves every case and is only read by them; `repo()` says why.
  *
+ * Proven red, 2026-12-06: with a root devDependency on a workspace, as this repository has, the
+ * script that read turbo's `...X` filter failed the dependents and intents cases (every package selected).
  * Proven red, 2026-10-13: every case below failed with no `scripts/affected.mts` on the branch
  * (`Cannot find module`), and the workflow cases failed on main's compat.yml and
  * quality-full.yml, where neither the cells nor `test` read a set.
@@ -68,7 +70,10 @@ const manifest = (name: string, deps: string[] = []): string => `${JSON.stringif
  * app) and `benchmarks` are workspaces outside `packages/`.
  */
 const MAIN: Readonly<Record<string, string>> = {
-  'package.json': `${JSON.stringify({ name: 'root', private: true, packageManager: 'npm@11.6.2', workspaces: ['packages/*', 'apps/*', 'benchmarks'] })}\n`,
+  // The root depends on a workspace, as this repository's does (burgee, truepass, compat-oracle…).
+  // turbo then counts burgee and linegauge as a dependency of EVERY workspace, so `...linegauge`
+  // selected all of them and a one-intent pull request ran every suite (#2018).
+  'package.json': `${JSON.stringify({ name: 'root', private: true, packageManager: 'npm@11.6.2', workspaces: ['packages/*', 'apps/*', 'benchmarks'], devDependencies: { burgee: '*' } })}\n`,
   'package-lock.json': `${JSON.stringify({ name: 'root', lockfileVersion: 3, requires: true, packages: {} })}\n`,
   // As in this repository: turbo writes nothing outside `.turbo/`, and that is ignored. The cases
   // share one working tree, and without the opt-out turbo under an AI agent writes an AGENTS.md

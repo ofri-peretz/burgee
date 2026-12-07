@@ -13,7 +13,12 @@
  * benchmark JSON file (#1062, #1081), on an account that runs about six jobs at a time: on
  * 2026-10-12, 24 of the last 30 Compatibility runs were cancelled before they finished.
  * D-20261012-ci-affected-pr-lanes: a pull request runs each package it changed and each one
- * that depends on one (turbo's `...[base]`); everything else runs everything.
+ * that depends on one; everything else runs everything.
+ *
+ * The dependents come from each workspace's own manifest, not turbo's `...` filter: turbo adds
+ * every workspace the ROOT `package.json` depends on (burgee, truepass, compat-oracle, …) as a
+ * dependency of every workspace, so in this repository `...<any of them>` was all 46 workspaces.
+ * A pull request that changed one intent file ran every suite on three OSes (#2018, 2026-12-07).
  *
  * The rule errs toward running more:
  *
@@ -35,6 +40,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import url from 'node:url';
@@ -136,8 +142,31 @@ export function affected(opts: { root: string; event: string; base?: string; ful
   if (root) return everything(`${root} is consumed by every package`);
   const readers = Object.entries(UNDECLARED_READS)
     .filter(([prefix]) => files.some((f) => f.startsWith(prefix)))
-    .flatMap(([, names]) => names.map((n) => `...${n}`));
-  return shape(turboLs(opts.root, [`...[${opts.base}]`, ...new Set(readers)]), false);
+    .flatMap(([, names]) => names);
+  // The changed workspaces are the ones holding a changed file. turbo's `[base]` filter is not used:
+  // it too follows the root's devDependencies, and named benchmarks and seniority for a linegauge change.
+  const all = turboLs(opts.root, []);
+  const changed = all.filter((i) => files.some((f) => f.startsWith(`${i.path}/`))).map((i) => i.name);
+  return shape(withDependents(opts.root, all, [...changed, ...readers]), false);
+}
+
+/** `seeds` and every workspace that depends on one, by the workspaces' own manifests (the root's are not an edge). */
+function withDependents(root: string, items: Item[], seeds: string[]): Item[] {
+  const dependents = new Map<string, string[]>();
+  for (const item of items) {
+    const m = JSON.parse(readFileSync(path.join(root, item.path, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
+    for (const dep of new Set(['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(m[k] ?? {})))) {
+      dependents.set(dep, [...(dependents.get(dep) ?? []), item.name]);
+    }
+  }
+  const selected = new Set<string>();
+  const queue = [...seeds];
+  for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+    if (selected.has(name)) continue;
+    selected.add(name);
+    queue.push(...(dependents.get(name) ?? []));
+  }
+  return items.filter((i) => selected.has(i.name));
 }
 
 /**

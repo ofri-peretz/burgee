@@ -98,8 +98,12 @@ jobs:
       layers_page: ${{ steps.layers_page.outcome }}
       callers_page: ${{ steps.callers_page.outcome }}
       evals_config: ${{ steps.evals_config.outcome }}
+      receipts: ${{ steps.receipts.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The receipts step reads every commit in the pull request; elsewhere one commit is enough.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version-file: .nvmrc
@@ -185,29 +189,14 @@ jobs:
         id: evals_config
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run evals:config
-
-  # The `provedone receipts` job of hookset-check.yml, which every other repo calls: burgee cannot
-  # call that workflow (its lefthook.yml pins no preset), so the same step runs here, inside the
-  # required Quality Gate. The commit-msg hook enforces the receipt locally; this catches a
-  # commit made in the web editor or past a bypassed hook. Keep the two steps in step.
-  receipts:
-    name: provedone receipts
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # The job runs on every event, because the gate release.yml waits for on a push to main needs
-    # it (heavy-ci-nightly-lock); off a pull request its steps skip and it passes.
-    steps:
-      - if: github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - if: github.event_name == 'pull_request'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
-        with:
-          node-version-file: .nvmrc
-      - name: Every commit in the pull request carries a receipt
-        if: github.event_name == 'pull_request'
+      # The `provedone receipts` job of hookset-check.yml, which every other repo calls: burgee cannot
+      # call that workflow (its lefthook.yml pins no preset), so the same step runs here, inside the
+      # required Quality Gate. The commit-msg hook enforces the receipt locally; this catches a
+      # commit made in the web editor or past a bypassed hook. Keep the two steps in step. It was a
+      # job of its own: 14 s of work for a runner slot and a queue wait on every pull request (ci-runner-load).
+      - name: Every commit in the pull request carries a receipt (provedone receipts)
+        id: receipts
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -234,14 +223,13 @@ jobs:
     name: Quality Gate
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    needs: [lint, fast, receipts]
+    needs: [lint, fast]
     if: always()
     steps:
       - name: Render gate report
         env:
           R_LINT: ${{ needs.lint.result }}
           R_FAST: ${{ needs.fast.result }}
-          R_RECEIPTS: ${{ needs.receipts.result }}
           # Per-check outcomes, for the table. A check that never ran (the job was cancelled
           # or never started) has no outcome; its row falls back to the job's result.
           O_MARKDOWN: ${{ needs.fast.outputs.markdown || needs.fast.result }}
@@ -252,13 +240,14 @@ jobs:
           O_LAYERS_PAGE: ${{ needs.fast.outputs.layers_page || needs.fast.result }}
           O_CALLERS_PAGE: ${{ needs.fast.outputs.callers_page || needs.fast.result }}
           O_EVALS_CONFIG: ${{ needs.fast.outputs.evals_config || needs.fast.result }}
+          O_RECEIPTS: ${{ needs.fast.outputs.receipts || needs.fast.result }}
         run: |
           set -euo pipefail
           icon() { case "$1" in success) echo "✅";; failure) echo "❌";; cancelled) echo "⏹";; skipped) echo "⏭";; *) echo "⚠️";; esac; }
           # Pass/fail reads the two JOB results: `fast` is green only if every one of its
           # checks was. The per-check outcomes below are the report, not the verdict.
           all_pass=true
-          for r in "$R_LINT" "$R_FAST" "$R_RECEIPTS"; do [ "$r" = "success" ] || all_pass=false; done
+          for r in "$R_LINT" "$R_FAST"; do [ "$r" = "success" ] || all_pass=false; done
           {
             if $all_pass; then echo "# ✅ Fast quality gates passed"; else echo "# ❌ One or more fast quality gates failed"; fi
             echo ""
@@ -273,7 +262,7 @@ jobs:
             echo "| Generated pages match their sources (family diagram) | $(icon "$O_LAYERS_PAGE") $O_LAYERS_PAGE |"
             echo "| Generated pages match their sources (callers) | $(icon "$O_CALLERS_PAGE") $O_CALLERS_PAGE |"
             echo "| Evals layer 1 (links, scripts, floor ids) | $(icon "$O_EVALS_CONFIG") $O_EVALS_CONFIG |"
-            echo "| provedone receipts (every PR commit) | $(icon "$R_RECEIPTS") $R_RECEIPTS |"
+            echo "| provedone receipts (every PR commit) | $(icon "$O_RECEIPTS") $O_RECEIPTS |"
             echo ""
             echo "_Heavy gates (test / build / typecheck) run in \`quality-full.yml\` once the PR is ready for review or labelled \`run-full-ci\`._"
           } >> "$GITHUB_STEP_SUMMARY"
