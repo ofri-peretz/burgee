@@ -64,7 +64,7 @@ describe('the committed lockfile resolves', () => {
     // Without this the assertion above is a check nobody has seen fail, which is how the
     // last four green-but-blind gates got here. Prunes the exact entry from the incident.
     const lock = committed();
-    expect(Object.keys(lock.packages)).toContain('node_modules/@emnapi/core');
+    expect(Object.keys(lock.packages).some((p) => p.endsWith('node_modules/@emnapi/core'))).toBe(true);
     // Every copy, not just the hoisted one: npm prunes them all, and a dedupe can nest one
     // under oxide-wasm32-wasi, which would still resolve if only the root entry went.
     for (const p of Object.keys(lock.packages)) if (p === 'node_modules/@emnapi/core' || p.endsWith('/node_modules/@emnapi/core')) delete lock.packages[p];
