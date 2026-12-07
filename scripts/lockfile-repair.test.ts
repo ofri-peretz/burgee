@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { repair } from './lockfile-repair.js';
+import { npmOrder, repair } from './lockfile-repair.js';
 import { type Lock, unresolved } from './lockfile-resolves.js';
 import { discard } from './scratch-dir.js';
 
@@ -48,7 +48,6 @@ for (const name of EMNAPI) {
   const copy = Object.keys(committedLock.packages).find((p) => p.endsWith(`/${hoisted}`));
   if (!(hoisted in fixturePackages) && copy) fixturePackages[hoisted] = committedLock.packages[copy]!;
 }
-const npmOrder = (a: string, b: string): number => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b, 'en'));
 committedLock.packages = Object.fromEntries(Object.keys(fixturePackages).sort(npmOrder).map((k) => [k, fixturePackages[k]!]));
 const committedText = write(committedLock);
 const committed = (): Lock => JSON.parse(committedText) as Lock;
