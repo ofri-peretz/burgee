@@ -29,7 +29,12 @@ describe('the declarations in .github/rulesets', () => {
     expect(receipts?.repos.sort()).toEqual(['blog', 'eslint', 'interlace', 'serverless', 'subagent-gateway']);
     expect(JSON.stringify(receipts?.ruleset)).toContain('"context":"hookset / provedone receipts"');
     const quality = readFileSync(join(RULESETS_DIR, '..', 'workflows', 'quality.yml'), 'utf8');
-    expect(quality).toMatch(/needs: \[[^\]]*receipts[^\]]*\]/);
+    // The receipts step runs inside the `fast` job, and the gate fails when `fast` does. It was a job of
+    // its own, 14 s of work for a runner slot and a queue wait on every pull request (ci-runner-load).
+    expect(quality).toMatch(/\n {6}- name: Every commit in the pull request carries a receipt[^\n]*\n {8}id: receipts\n/);
+    expect(quality).toContain('needs.fast.outputs.receipts');
+    expect(quality).toMatch(/needs: \[lint, fast\]/);
+    expect(quality).not.toMatch(/^ {2}receipts:/m);
   });
 });
 
