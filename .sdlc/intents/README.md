@@ -24,6 +24,8 @@ intent, `intent.md` then `spec.md`, statuses `draft → review → approved → 
 
 ## The message
 
+burgee's own vision and the purpose of each package: [`VISION.md`](../../VISION.md).
+
 **A framework that everyone extends with AI agents, that beats every incumbent it replaces,
 and that moves faster than any of them.** Each clause is a mechanism on this page, not a
 slogan: _extend with agents_ is U4, U9 and the plugin contract (plugins are data, one
