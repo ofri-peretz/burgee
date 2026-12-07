@@ -797,6 +797,7 @@ export async function reapOrphans(engine: Engine, exists: (p: string) => boolean
   if (labels.code !== 0) return [];
   const me = `${hostname()}:`;
   const gone = labels.stdout.split(/\r?\n/u).flatMap((line) => {
+    // Stryker disable next-line StringLiteral: split always gives a first element, and a missing repo never starts with `<host>:` either way
     const [name = '', repo = ''] = line.split('\t');
     return repo.startsWith(me) && !exists(repo.slice(me.length)) ? [name] : [];
   });

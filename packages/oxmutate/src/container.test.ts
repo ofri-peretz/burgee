@@ -600,7 +600,7 @@ describe('running in the container', () => {
     const name = `oxmutate-${createHash('sha256').update(realpathSync.native(top)).digest('hex').slice(0, 12)}`;
     const ran = f.ofEngine().find((c) => c.args[0] === 'run')!;
     // Labelled with where it came from, so a later run can remove it once that worktree is gone.
-    expect(f.ofEngine()[1]!.args).toContain(`dev.oxmutate.repo=${hostname()}:${realpathSync.native(top)}`);
+    expect(f.ofEngine()[1]!.args.slice(2, -1)).toEqual(['--label', 'dev.oxmutate=1', '--label', `dev.oxmutate.repo=${hostname()}:${realpathSync.native(top)}`]);
     expect(f.ofEngine()[1]!.args.at(-1)).toBe(name);
     expect(f.scripts.get('c1')).toContain('then\n{\nnpm ci\n}');
     expect(ran.args).toContain(`${name}:/w`);
@@ -1210,30 +1210,51 @@ describe('two runs on one volume', () => {
   });
 });
 
+/** An engine that answers `volume ls` and `volume inspect` as given, and records each call. */
+const fakeEngine = (ls: { code: number; stdout: string }, inspect = '') => {
+  const calls: string[][] = [];
+  const engine = async (args: readonly string[]) => {
+    calls.push([...args]);
+    if (args[1] === 'ls') return { ...ls, stderr: '' };
+    if (args[1] === 'inspect') return { code: 0, stdout: inspect, stderr: '' };
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  return { engine, calls };
+};
+
 describe('orphaned volumes', () => {
+  const me = hostname();
   it("removes this machine's dangling volumes whose repository is gone, and nothing else", async () => {
-    const me = hostname();
-    const calls: string[][] = [];
-    const engine = async (args: readonly string[]) => {
-      calls.push([...args]);
-      if (args[1] === 'ls') return { code: 0, stdout: 'oxmutate-gone\noxmutate-here\noxmutate-other\noxmutate-old\n', stderr: '' };
-      if (args[1] === 'inspect') return { code: 0, stdout: `oxmutate-gone\t${me}:/wt/gone\noxmutate-here\t${me}:/wt/here\noxmutate-other\tbox:/wt/gone\noxmutate-old\t\n`, stderr: '' };
-      return { code: 0, stdout: '', stderr: '' };
-    };
+    const list = 'oxmutate-here\noxmutate-gone\noxmutate-other\noxmutate-old\n';
+    const { engine, calls } = fakeEngine({ code: 0, stdout: list }, `oxmutate-here\t${me}:/wt/here\noxmutate-gone\t${me}:/wt/gone\noxmutate-other\tbox:/wt/gone\noxmutate-old\t\n`);
     expect(await reapOrphans(engine, (p) => p === '/wt/here')).toEqual(['oxmutate-gone']);
-    expect(calls.at(-1)).toEqual(['volume', 'rm', 'oxmutate-gone']);
-    expect(calls[0]).toEqual(['volume', 'ls', '-q', '--filter', 'label=dev.oxmutate.repo', '--filter', 'dangling=true']);
+    expect(calls).toEqual([
+      ['volume', 'ls', '-q', '--filter', 'label=dev.oxmutate.repo', '--filter', 'dangling=true'],
+      ['volume', 'inspect', '--format', '{{.Name}}\t{{index .Labels "dev.oxmutate.repo"}}', 'oxmutate-here', 'oxmutate-gone', 'oxmutate-other', 'oxmutate-old'],
+      ['volume', 'rm', 'oxmutate-gone'],
+    ]);
+  });
+
+  it('removes nothing when every repository is still there, or there is no volume to look at', async () => {
+    const kept = fakeEngine({ code: 0, stdout: 'oxmutate-here\n' }, `oxmutate-here\t${me}:/wt/here\n`);
+    expect(await reapOrphans(kept.engine, () => true)).toEqual([]);
+    expect(kept.calls.map((c) => c[1])).toEqual(['ls', 'inspect']);
+    const none = fakeEngine({ code: 0, stdout: '\n' });
+    expect(await reapOrphans(none.engine, () => false)).toEqual([]);
+    expect(none.calls.map((c) => c[1])).toEqual(['ls']);
   });
 
   it('does nothing when the engine cannot list or inspect', async () => {
+    const listFails = fakeEngine({ code: 1, stdout: 'oxmutate-a\n' });
+    expect(await reapOrphans(listFails.engine, () => false)).toEqual([]);
+    expect(listFails.calls.map((c) => c[1])).toEqual(['ls']);
     const calls: string[][] = [];
-    const failing = (at: string) => async (args: readonly string[]) => {
+    const inspectFails = async (args: readonly string[]) => {
       calls.push([...args]);
-      return args[1] === at ? { code: 1, stdout: '', stderr: 'no' } : { code: 0, stdout: 'oxmutate-a\n', stderr: '' };
+      return args[1] === 'inspect' ? { code: 1, stdout: `oxmutate-a\t${me}:/gone\n`, stderr: 'no' } : { code: 0, stdout: 'oxmutate-a\n', stderr: '' };
     };
-    expect(await reapOrphans(failing('ls'), () => false)).toEqual([]);
-    expect(await reapOrphans(failing('inspect'), () => false)).toEqual([]);
-    expect(calls.map((c) => c[1])).not.toContain('rm');
+    expect(await reapOrphans(inspectFails, () => false)).toEqual([]);
+    expect(calls.map((c) => c[1])).toEqual(['ls', 'inspect']);
   });
 });
 
