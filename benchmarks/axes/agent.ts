@@ -762,9 +762,14 @@ const DEFAULT_TIMEOUT_MS = 300_000;
 /**
  * Pinned by id in every results file, and a change starts a new band history: the same
  * task costs a different number of tokens on a different model, so a series that mixed
- * two models would be a series of nothing.
+ * two models would be a series of nothing. `$BENCH_AGENT_MODEL` (a repo variable in CI) overrides it,
+ * so a retired model moves without a code change; claude-sonnet-4-5 was retired under this pin
+ * (bench run 47715815705, 2026-12-06: 25 of 25 runs api 404).
  */
-export const DEFAULT_MODEL = 'claude-sonnet-4-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+/** Names the model when no `model` option does; empty or unset means `DEFAULT_MODEL`. */
+export const MODEL_ENV = 'BENCH_AGENT_MODEL';
+const modelFor = (option: string | undefined, env: NodeJS.ProcessEnv): string => option ?? (env[MODEL_ENV] || DEFAULT_MODEL);
 
 const RATIO_PLACES = 3;
 /** See the gate below: a floor on the harness, not on the model. */
@@ -1041,6 +1046,7 @@ function variantRecords(variant: VariantId, attempts: Attempt[], detail: Detail)
 
 export interface AgentOptions {
   runs?: number;
+  /** Defaults to `$BENCH_AGENT_MODEL`, then `DEFAULT_MODEL`. */
   model?: string;
   timeoutMs?: number;
   claudeBin?: string;
@@ -1397,7 +1403,7 @@ export function run(options: AgentOptions = {}): { records: BenchRecord[] } | { 
   const claudeBin = options.claudeBin ?? defaultClaudeBin();
   const stopped = stoppedBy(arm, env, claudeBin, variants);
   if (stopped !== undefined) return { reason: stopped };
-  const model = options.model ?? DEFAULT_MODEL;
+  const model = modelFor(options.model, env);
   const transcriptDir = options.transcriptDir ?? (env['BENCH_AGENT_TRANSCRIPTS'] || undefined);
   const common = { tasks: options.tasks ?? readTasks(arm?.tasksDir), runs: options.runs ?? RUNS_PER_TASK, claudeBin, model, timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS, env, transcriptDir };
   const detail = invocationDetail(model, claudeBin);
