@@ -105,6 +105,13 @@ The diff-soundness success criterion is met by `props-run.test.ts` ("a classifie
 compatible"): with the classifier's findings removed, `old` against `new` in `__fixtures__/props/` gives three
 counterexamples, shrunk to the boundary value (`quantity: 11` under a maximum of 10); with the real classifier, none.
 
-Not yet run: the corpus lane's pinned set at 1,000 cases. A 25-document sample
-(`npx tsx benchmarks/apicontract/fetch.ts --family openapi --sample 25 --seed 7`, then `props` on each at 50 runs)
-gave no counterexample on 2026-11-23, by hand; wiring it into the corpus lane is the next step.
+On-demand full reading (`bench.yml` dispatched with `props-full=true`), 2026-12-06, seed 1, 1,000 values (bench run
+[47671518692](https://github.com/ofri-peretz/burgee/actions/runs/47671518692)): 4,262 of 4,265 documents and 505 of
+506 pairs ran with no counterexample; 4 timed out at 300 s (both Kubernetes specs, Stripe `spec3.json`, the GHES 3.8
+`request-property-type-changed` pair). Run 4 at a time locally they all exit 0 with no counterexample, the slowest
+in 626 s, so the lane gives them a 21-minute budget (`LONG_CONTRACTS`).
+
+**Criterion 1 is met.** Full reading, 2026-12-07, seed 1, 1,000 values (bench run
+[47715815705](https://github.com/ofri-peretz/burgee/actions/runs/47715815705), job "contractdiff props on the corpus",
+summary): 4,265 of 4,265 documents and 506 of 506 pairs ran and held, 0 unread, 0 crashed, 0 unmeasured. Agreement,
+round-trip and normalise each checked 1,440,030,896 values, soundness 170,128,538, with 0 counterexamples.
