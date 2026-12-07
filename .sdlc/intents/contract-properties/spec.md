@@ -123,3 +123,15 @@ plus the six GitHub/Stripe timing pairs), 1,000 values at seed 1; a counterexamp
 `scripts/props-soundness-workflow-lock.test.ts` (4 red with no workflow, then 4 passed). Locally at 50 values the
 pairs-only run read 11 pairs, 0 documents, 0 counterexamples in 51 s. Not a required check. Second half (published
 packages import the arbitraries) is open.
+
+**End state, second half, first package (flagstaff), built 2026-12-07.** `flagstaff/src/plugin-arbitraries.test.ts`
+imports `__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props packages/flagstaff/src/plugin.schema.json
+--emit` (under `__fixtures__/`, so the build leaves it out of the tarball). The property: a plugin the schema allows
+(values filtered by the family walker `check`, as `notGenerated` asks for `propertyNames`) is one `validate`
+accepts, or refuses with `E_PLUGIN_CONTRACT` only when it declares a newer contract; generated spinners and borders
+are accepted inside a plugin; a spinner without `static` is refused with `E_NO_STATIC_PROJECTION`. Seen red with
+`validate`'s contract check loosened to `> CONTRACT + 1` (counterexample `{"name":" ","contract":2}`), green after.
+`scripts/published-arbitraries-lock.test.ts` lists every published package that exports a `*schema.json` as adopted
+or pending, and fails when an adopted package's module drifts from what `--emit` writes today or no test imports it
+(freshness red with the module absent, then 5 passed). Pending: bellpull, burgee, caique, closeout, controlroom,
+linegauge, paratext, roundel, seniority.
