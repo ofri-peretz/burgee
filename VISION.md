@@ -1,6 +1,6 @@
 # burgee: vision and purpose
 
-Status: **proposed** (2026-12-06). It becomes burgee's vision when Ofri merges this file. The
+Status: **accepted** (2026-12-06), written from Ofri's own answers. The
 ecosystem vision and its key results are in interlace's
 [`VISION.md`](https://github.com/ofri-peretz/interlace/blob/main/VISION.md). This file says what
 burgee's share of it is. The roadmap is [`.sdlc/intents/README.md`](.sdlc/intents/README.md): one
@@ -52,14 +52,25 @@ Three things follow from that sentence:
 The first group (`burgee` to `truefit`) builds a tool. The second (`contractdiff` to `hookset`)
 checks and ships one. Together they are the end-to-end path.
 
+## Who it is for, and how we know we lead
+
+**Market:** anyone building a CLI, and anyone who uses tools like `oxmutate` or `contractdiff`.
+CLI authors come first, through `burgee` and its output packages.
+
+**The headline number:** `burgee`'s pass rate on commander's own test suite. Second to it: the
+count of outside CLIs built on burgee packages.
+
 ## Key results (to 2027-03-31)
 
-| Key result                                                                           | Measured by                                                                        |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Each drop-in publishes its pass rate on the incumbent's own suite, and it only rises | `compat-oracle`, `benchmarks/results/`                                             |
-| Each package runs in at least one of Ofri's commercial projects                      | No instrument yet: a list of packages per project, read from their lockfiles       |
-| Open-source projects adopt burgee packages through our pull requests                 | No instrument yet: merged adoption PRs, and outside dependents read from lockfiles |
-| Presubmit p90 of 5 minutes or less (29 min today)                                    | interlace `npm run ai-sdlc:ci-duration`                                            |
+| Key result                                                                   | Measured by                                                                       |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **Headline:** `burgee` passes commander's own suite, and the rate only rises | `compat-oracle`, `benchmarks/results/cli-benchmarks/`                             |
+| Outside CLIs (not ours, not forks) built on burgee packages                  | No instrument yet: outside dependents read from public lockfiles                  |
+| Each other drop-in publishes its pass rate on the incumbent's suite          | `compat-oracle`, `benchmarks/results/`                                            |
+| Each package runs in at least one of Ofri's commercial projects (dogfooding) | No instrument yet: packages per project, read from their lockfiles. Counted apart |
+| Open-source projects adopt burgee packages through our pull requests         | No instrument yet: merged adoption PRs                                            |
+| Companies using burgee packages: count and names                             | No instrument yet: a company-org public lockfile, or the company saying so        |
+| Presubmit p90 of 5 minutes or less (29 min today)                            | interlace `npm run ai-sdlc:ci-duration`                                           |
 
-Still open, for Ofri: which market burgee leads with, and which number says it is #1 there.
-Numeric targets are set when those are decided.
+Downloads, stars and followers are tracked as signals of credibility. They are never the
+headline. Numeric targets for the rows without an instrument are set once it exists.
