@@ -1,5 +1,13 @@
 # bellpull
 
+## 2.0.4
+
+### Patch Changes
+
+- [#2047](https://github.com/ofri-peretz/burgee/pull/2047) [`c4a82a7`](https://github.com/ofri-peretz/burgee/commit/c4a82a763db29a38faac3f7c7f1c0595e500704c) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `validate` (and so `register`) refuses a resolver whose `extensions` is not an array of strings, as
+  `bellpull/schema.json` already did, with `E_PLUGIN_SCHEMA` and the fix to write. Before, `extensions: ".exe"` or `0`
+  registered, so the schema and the host gave two verdicts on one plugin.
+
 ## 2.0.3
 
 ### Patch Changes
