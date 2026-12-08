@@ -163,4 +163,13 @@ text matches its id's pattern (read from the schema), else refused as `E_PLUGIN_
 draw is accepted; an undeclared id and a text that is not a string are refused. The root arbitrary always draws
 `locales: {}`, which the schema refuses (`minProperties: 1`): red on main (`checkLocales` accepted it), so
 `checkLocales` now refuses a pack with no language, with a table case in `check.test.ts`. Lock red with the module
-absent, green with it. Pending: caique, closeout, controlroom, linegauge, roundel, seniority.
+absent, green with it.
+
+**Fifth package (caique), built 2026-12-08.** caique's `validate` reads the family schema's `widgets`, so
+`caique/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props
+packages/caique/src/schema.json --emit` (the generator holds to every keyword on `$defs/widget`). JSON Schema cannot say
+"a function", so a raw draw is always refused as `E_NO_STATIC_PROJECTION`; with `static` (and a drawn `frame`) made
+functions, every draw registers and is drawn for its kind; a dropped `static` is refused as `E_NO_STATIC_PROJECTION`
+and a `sample` the schema refuses as `E_PLUGIN_SCHEMA`. No disagreement found. Lock red with caique adopted and no test
+importing the module, green with it. Known gap: the schema's `widgets` names no `propertyNames`, so it allows the six
+built-in kinds and an empty kind that `validate` refuses. Pending: closeout, controlroom, linegauge, roundel, seniority.
