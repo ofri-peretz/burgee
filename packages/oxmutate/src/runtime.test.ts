@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ACTIVE_MUTANT_ENV, FILE_KEY, INTERRUPTS, NAMESPACE, cwd, exit, killGroup, offSignal, onSignal, serverGroups } from './runtime.js';
+import { ACTIVE_MUTANT_ENV, FILE_KEY, alive as exists, INTERRUPTS, NAMESPACE, cwd, exit, killGroup, offSignal, onSignal, serverGroups } from './runtime.js';
 
 // The emitter that writes the other half of the contract.
 const emitter = readFileSync(new URL('../native/src/instrument.rs', import.meta.url), 'utf8');
@@ -116,5 +116,25 @@ describe('interrupts', () => {
       offSignal('SIGHUP', heard);
     }
     expect(process.listeners('SIGHUP')).not.toContain(heard);
+  });
+});
+
+// The next process.kill throws as the kernel would with this errno.
+const failKill = (code: string) =>
+  vi.spyOn(process, 'kill').mockImplementationOnce(() => {
+    throw Object.assign(new Error(code), { code });
+  });
+
+describe('alive', () => {
+  it('sees this process, and not one that has exited', () => {
+    expect(exists(process.pid)).toBe(true);
+    expect(exists(spawnSync(process.execPath, ['-e', '']).pid)).toBe(false);
+  });
+  it('counts a process owned by another user (EPERM) as alive, and any other failure as gone', () => {
+    failKill('EPERM');
+    expect(exists(4242)).toBe(true);
+    failKill('ESRCH');
+    expect(exists(4242)).toBe(false);
+    vi.restoreAllMocks();
   });
 });
