@@ -144,7 +144,17 @@ are disjoint, and the test reads that); dropping any required field is refused f
 code loosened to `E_PLUGIN_SCHEMA` (counterexample: `fallback` dropped), green after; the lock's freshness case red with
 the module absent (1 failed, 7 passed), then 8 passed. The lock now accepts a double-quoted import too.
 
-**burgee, built 2026-12-08.** burgee publishes three schemas; the one a check of its own holds input to is
+**Third package (bellpull), built 2026-12-08.** bellpull has no slice: `validate` reads `$defs/resolver` of the family
+schema it publishes, so `bellpull/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written
+by `contractdiff props packages/bellpull/src/schema.json --emit`. The one keyword the resolver arbitrary does not hold to
+is `pattern` on `paths`; filtering would discard nearly every draw, so the first property checks the raw draws: a
+resolver is accepted exactly when every path matches the schema's own pattern (read from the schema), else refused as
+`E_PLUGIN_SCHEMA`. With paths anchored, an allowed resolver registers and is contributed as written; a dropped required
+field, an undeclared `when` key, and `extensions` that are not an array of strings are each refused as
+`E_PLUGIN_SCHEMA`. The last was red on main (counterexample `{"rank":0,"paths":["/ "]}` with `extensions: 0`: `validate`
+accepted what the schema refuses), so `validate` now checks `extensions`, with two table cases for its message.
+
+**Fourth package (burgee), built 2026-12-08.** burgee publishes three schemas; the one a check of its own holds input to is
 `locale-pack-schema.json` (`checkLocales`, run by `burgee check`). `burgee/src/locale-pack-arbitraries.test.ts` imports
 `__fixtures__/locale-pack-arbitraries.ts`, written by `contractdiff props packages/burgee/src/locale-pack-schema.json
 --emit`. The language tag is held at `ja`, which selects `other` alone, because the schema cannot say which plural forms
@@ -153,5 +163,4 @@ text matches its id's pattern (read from the schema), else refused as `E_PLUGIN_
 draw is accepted; an undeclared id and a text that is not a string are refused. The root arbitrary always draws
 `locales: {}`, which the schema refuses (`minProperties: 1`): red on main (`checkLocales` accepted it), so
 `checkLocales` now refuses a pack with no language, with a table case in `check.test.ts`. Lock red with the module
-absent, green with it. Pending: bellpull (open in burgee#2047), caique, closeout, controlroom, linegauge, roundel,
-seniority.
+absent, green with it. Pending: caique, closeout, controlroom, linegauge, roundel, seniority.
