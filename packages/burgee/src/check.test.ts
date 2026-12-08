@@ -242,6 +242,11 @@ describe('burgee check reads a locale pack (R4)', () => {
     expect(report).toMatchObject({ refused: { code: 'E_PLUGIN_SCHEMA', message, fix: expect.any(String) as string }, exitCode: ExitCode.RUNTIME });
   });
 
+  it('tells a pack with no language how to add one, or to drop locales', async () => {
+    const report = await checkPlugin(pack({}));
+    expect(report).toMatchObject({ refused: { fix: 'map a language tag to its messages: `{ de: { "usage.unknownOption": "…" } }`, or drop `locales`' } });
+  });
+
   it('refuses every problem in a pack at once, each with its own fix, so one repair clears them all', async () => {
     const file = pack({
       fr: { 'usage.nope': 'x', 'usage.unknownOption': 'option inconnue {flag}', 'usage.stdinOnce': { one: '{count} fichier', other: '{count} fichiers' } },
