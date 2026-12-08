@@ -1,5 +1,11 @@
 # oxmutate
 
+## 2.19.5
+
+### Patch Changes
+
+- [#2044](https://github.com/ofri-peretz/burgee/pull/2044) [`1dd0817`](https://github.com/ofri-peretz/burgee/commit/1dd08179916d4c5b687b496ab5b7bb569b74754b) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - The mutation sandbox no longer copies nested repositories or nested `node_modules`, and each run sweeps the sandboxes left by runs that were killed.
+
 ## 2.19.4
 
 ### Patch Changes

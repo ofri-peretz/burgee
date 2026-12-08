@@ -1,3 +1,4 @@
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -45,6 +46,51 @@ describe("makeSandbox", () => {
       }
     } finally {
       discard(outer);
+    }
+  });
+
+  it("copies neither a nested repository nor a nested node_modules", () => {
+    // An agent's worktree under .claude/worktrees/ is a whole checkout with its own install (lanai, 2026-12-07).
+    const root = mkdtempSync(path.join(tmpdir(), "oxmutate-sandbox-"));
+    try {
+      const worktree = path.join(root, ".claude", "worktrees", "x");
+      mkdirSync(path.join(worktree, "node_modules", "dep"), { recursive: true });
+      writeFileSync(path.join(worktree, ".git"), "gitdir: elsewhere\n");
+      mkdirSync(path.join(root, "src", "node_modules"), { recursive: true });
+      writeFileSync(path.join(root, "src", "index.js"), "export {};\n");
+
+      const sandbox = makeSandbox(root);
+      try {
+        expect(existsSync(path.join(sandbox, "src", "index.js"))).toBe(true);
+        expect(existsSync(path.join(sandbox, "src", "node_modules"))).toBe(false);
+        expect(existsSync(path.join(sandbox, ".claude", "worktrees", "x"))).toBe(false);
+      } finally {
+        discard(sandbox);
+      }
+    } finally {
+      discard(root);
+    }
+  });
+
+  it("removes a sandbox a killed run left behind, and keeps one a live run holds", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "oxmutate-sandbox-"));
+    // A child of the test's own as the live run: a mutant that turns the liveness probe into a real
+    // signal must not reach the process running this test (the coordinator, under oxmutate).
+    const owner = spawn(process.execPath, ["-e", "setInterval(() => {}, 1e9)"], { stdio: "ignore" });
+    try {
+      const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+      const left = path.join(root, ".oxmutate-tmp", `sandbox-${String(dead)}-abc`);
+      const live = path.join(root, ".oxmutate-tmp", `sandbox-${String(owner.pid)}-abc`);
+      mkdirSync(left, { recursive: true });
+      mkdirSync(live, { recursive: true });
+
+      discard(makeSandbox(root));
+      expect(existsSync(left)).toBe(false);
+      expect(existsSync(live)).toBe(true);
+      expect(owner.signalCode).toBeNull();
+    } finally {
+      owner.kill("SIGKILL");
+      discard(root);
     }
   });
 });

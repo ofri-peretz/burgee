@@ -12,12 +12,12 @@
  * which the runtime header reads, and written into each instrumented file (`armed`), for a test
  * host that runs code with no `process` (Claude Code's `claude plugin test`).
  */
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { ambientRuntime, run as spawn } from 'bellpull';
 
-import { ACTIVE_MUTANT_ENV, env, NAMESPACE } from './runtime.js';
+import { ACTIVE_MUTANT_ENV, alive, env, NAMESPACE, pid } from './runtime.js';
 
 export interface CommandMutant {
   id: string;
@@ -49,10 +49,30 @@ const SKIP = new Set(['node_modules', '.git', 'reports', 'coverage', '.stryker-t
 export function makeSandbox(root: string): string {
   const parent = path.join(root, SANDBOX_DIR);
   mkdirSync(parent, { recursive: true });
-  const sandbox = mkdtempSync(path.join(parent, 'sandbox-'));
-  for (const entry of readdirSync(root)) if (!SKIP.has(entry)) cpSync(path.join(root, entry), path.join(sandbox, entry), { recursive: true });
+  sweep(parent);
+  const sandbox = mkdtempSync(path.join(parent, `sandbox-${String(pid)}-`));
+  for (const entry of readdirSync(root)) if (!SKIP.has(entry)) cpSync(path.join(root, entry), path.join(sandbox, entry), { recursive: true, filter: copied });
   rebaseExtends(root, sandbox);
   return sandbox;
+}
+
+/**
+ * Below the root, neither a `node_modules` nor a nested repository (a directory holding `.git`, as
+ * an agent's worktree under `.claude/worktrees/` does): a whole checkout with its own install made
+ * each sandbox 271 MB and a run 13 minutes (lanai, 2026-12-07).
+ */
+const copied = (src: string): boolean => path.basename(src) !== 'node_modules' && !existsSync(path.join(src, '.git'));
+
+/**
+ * Removes the sandboxes of a run whose process is gone. A run killed outright (a hook's timeout,
+ * SIGKILL) never reaches its `finally`, and what it left would be copied into, and linted with,
+ * the next. Each sandbox carries its run's pid; a sandbox of a live run, this one's included, stays.
+ */
+function sweep(parent: string): void {
+  for (const name of readdirSync(parent)) {
+    const owner = /^sandbox-(\d+)-/.exec(name)?.[1];
+    if (owner !== undefined && !alive(Number(owner))) rmSync(path.join(parent, name), { recursive: true, force: true });
+  }
 }
 
 /** A relative `"extends"` that a tsconfig holds, quoted: the path is group 2. */
