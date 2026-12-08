@@ -142,5 +142,16 @@ family document (no filter: the one keyword not held to is `osc`'s `oneOf`, whos
 are disjoint, and the test reads that); dropping any required field is refused for that field, `fallback` as
 `E_NO_STATIC_PROJECTION`; an undeclared key is refused as `E_PLUGIN_SCHEMA`. Seen red with the missing-`fallback`
 code loosened to `E_PLUGIN_SCHEMA` (counterexample: `fallback` dropped), green after; the lock's freshness case red with
-the module absent (1 failed, 7 passed), then 8 passed. The lock now accepts a double-quoted import too. Pending:
-bellpull, burgee, caique, closeout, controlroom, linegauge, roundel, seniority.
+the module absent (1 failed, 7 passed), then 8 passed. The lock now accepts a double-quoted import too.
+
+**burgee, built 2026-12-08.** burgee publishes three schemas; the one a check of its own holds input to is
+`locale-pack-schema.json` (`checkLocales`, run by `burgee check`). `burgee/src/locale-pack-arbitraries.test.ts` imports
+`__fixtures__/locale-pack-arbitraries.ts`, written by `contractdiff props packages/burgee/src/locale-pack-schema.json
+--emit`. The language tag is held at `ja`, which selects `other` alone, because the schema cannot say which plural forms
+a locale requires. `pattern` is not generated, so the raw draws are checked: messages are accepted exactly when every
+text matches its id's pattern (read from the schema), else refused as `E_PLUGIN_SCHEMA`; with braces taken out, every
+draw is accepted; an undeclared id and a text that is not a string are refused. The root arbitrary always draws
+`locales: {}`, which the schema refuses (`minProperties: 1`): red on main (`checkLocales` accepted it), so
+`checkLocales` now refuses a pack with no language, with a table case in `check.test.ts`. Lock red with the module
+absent, green with it. Pending: bellpull (open in burgee#2047), caique, closeout, controlroom, linegauge, roundel,
+seniority.

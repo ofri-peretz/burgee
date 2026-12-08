@@ -117,6 +117,8 @@ export interface LocaleRefusal {
   problems: readonly Problem[];
 }
 
+const MAP_A_TAG = 'map a language tag to its messages: `{ de: { "usage.unknownOption": "…" } }`';
+
 const problem = (name: string, message: string, fix: string): Problem => ({ message: `plugin "${name}": ${message}`, fix });
 
 const refuse = (name: string, message: string, fix: string): PluginError => new PluginError('E_PLUGIN_SCHEMA', `plugin "${name}": ${message}`, fix);
@@ -164,6 +166,14 @@ function checkMessage(name: string, locale: string, id: string, message: unknown
   return out;
 }
 
+/** One language of a pack: its tag as Intl.Locale writes it, then each of its messages. */
+function localeProblems(name: string, locale: string, messages: unknown): Problem[] {
+  const written = normalise(locale);
+  if (written !== locale) return [problem(name, `locales has "${locale}", which is not a language tag as Intl.Locale writes it`, `write it ${written === undefined ? 'as a BCP 47 tag, such as de or pt-BR' : `as "${written}"`}`)];
+  if (!isRecord(messages)) return [problem(name, `locales.${locale} must be an object`, 'map a message id to its translation')];
+  return Object.entries(messages).flatMap(([id, message]) => checkMessage(name, locale, id, message));
+}
+
 /**
  * R4 — refuse a pack that cannot be rendered: a tag `Intl.Locale` does not read, an id the
  * catalog does not have, a placeholder the English does not have, a plural message missing a
@@ -179,14 +189,10 @@ function checkMessage(name: string, locale: string, id: string, message: unknown
 export function checkLocales(plugin: Pick<Plugin, 'name'> & { locales?: unknown }): void {
   const { name, locales } = plugin;
   if (locales === undefined) return;
-  if (!isRecord(locales)) throw refuse(name, 'locales must be an object', 'map a language tag to its messages: `{ de: { "usage.unknownOption": "…" } }`');
-  const problems: Problem[] = [];
-  for (const [locale, messages] of Object.entries(locales)) {
-    const written = normalise(locale);
-    if (written !== locale) problems.push(problem(name, `locales has "${locale}", which is not a language tag as Intl.Locale writes it`, `write it ${written === undefined ? 'as a BCP 47 tag, such as de or pt-BR' : `as "${written}"`}`));
-    else if (isRecord(messages)) for (const [id, message] of Object.entries(messages)) problems.push(...checkMessage(name, locale, id, message));
-    else problems.push(problem(name, `locales.${locale} must be an object`, 'map a message id to its translation'));
-  }
+  if (!isRecord(locales)) throw refuse(name, 'locales must be an object', MAP_A_TAG);
+  // The schema's `minProperties: 1`: a pack that speaks no language translates nothing.
+  if (Object.keys(locales).length === 0) throw refuse(name, 'locales has no language', `${MAP_A_TAG}, or drop \`locales\``);
+  const problems = Object.entries(locales).flatMap(([locale, messages]) => localeProblems(name, locale, messages));
   const [only] = problems;
   if (only === undefined) return;
   const prefix = `plugin "${name}": `;
