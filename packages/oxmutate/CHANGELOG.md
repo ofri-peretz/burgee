@@ -1,5 +1,11 @@
 # oxmutate
 
+## 2.19.4
+
+### Patch Changes
+
+- [#2031](https://github.com/ofri-peretz/burgee/pull/2031) [`34077c0`](https://github.com/ofri-peretz/burgee/commit/34077c0fb0a024cf7ec97a4810f357cf7741fef8) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - A run's volume is labelled with its repository path, and each run removes this machine's unused volumes whose repository is gone. A deleted worktree no longer leaves its install volume behind (33 of them had piled up to 31 GB on one machine).
+
 ## 2.19.3
 
 ### Patch Changes

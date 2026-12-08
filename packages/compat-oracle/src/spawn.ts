@@ -37,7 +37,6 @@ import { createRequire } from 'node:module';
 
 // `import type`, never `import { type … }`: under `verbatimModuleSyntax` the inline form compiles to
 // `import {} from 'bellpull/cross-spawn'`, a static load, which is the one thing this file must not do.
-// eslint-disable-next-line import-next/consistent-type-specifier-style -- see the line above
 import type { ChildProcess, SpawnOptions, SpawnSyncReturns } from 'bellpull/cross-spawn';
 
 type CrossSpawn = typeof import('bellpull/cross-spawn');
