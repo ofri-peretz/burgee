@@ -44,17 +44,19 @@ interface Adopted {
  * `capabilityProblems` reads `capability.schema.json`, the capability slice. bellpull has no slice:
  * its `validate` reads the resolver, so its arbitraries come from the family schema it publishes.
  * burgee publishes three schemas; the one a check of its own holds input to is
- * `locale-pack-schema.json` (`checkLocales`).
+ * `locale-pack-schema.json` (`checkLocales`). caique is like bellpull: its `validate` reads the
+ * family schema's `widgets`, so its arbitraries come from the family schema it publishes.
  */
 const ADOPTED: Readonly<Record<string, Adopted>> = {
   flagstaff: { contract: 'packages/flagstaff/src/plugin.schema.json', module: 'packages/flagstaff/src/__fixtures__/plugin-arbitraries.ts' },
   paratext: { contract: 'packages/paratext/src/capability.schema.json', module: 'packages/paratext/src/__fixtures__/capability-arbitraries.ts' },
   bellpull: { contract: 'packages/bellpull/src/schema.json', module: 'packages/bellpull/src/__fixtures__/plugin-arbitraries.ts' },
   burgee: { contract: 'packages/burgee/src/locale-pack-schema.json', module: 'packages/burgee/src/__fixtures__/locale-pack-arbitraries.ts' },
+  caique: { contract: 'packages/caique/src/schema.json', module: 'packages/caique/src/__fixtures__/plugin-arbitraries.ts' },
 };
 
 /** Published with a contract, arbitraries not imported yet: one loop iteration per row. */
-const PENDING: readonly string[] = ['caique', 'closeout', 'controlroom', 'linegauge', 'roundel', 'seniority'];
+const PENDING: readonly string[] = ['closeout', 'controlroom', 'linegauge', 'roundel', 'seniority'];
 
 const emitCommand = (row: Adopted): string => `node packages/contractdiff/dist/bin.js props ${row.contract} --emit ${row.module}`;
 
