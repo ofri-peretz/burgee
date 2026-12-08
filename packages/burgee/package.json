@@ -202,6 +202,7 @@
     "seniority": "^2.0.2"
   },
   "devDependencies": {
+    "fast-check": "^4.11.0",
     "vitest": "^5.0.1"
   },
   "bin": {
