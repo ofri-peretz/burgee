@@ -167,7 +167,18 @@ function validateResolver(resolver: unknown, at: string): void {
     throw new PluginError('E_PLUGIN_SCHEMA', `${at} has no rank`, 'add `rank: -10` to search before PATH, or a positive rank to search after it');
   }
   validatePaths(resolver['paths'], at);
+  validateExtensions(resolver['extensions'], at);
   validateWhen(resolver['when'], at);
+}
+
+// The schema says `extensions` is an array of strings. Unchecked, `extensions: ".exe"` or `0`
+// registered, so `validate` and `bellpull/schema.json` gave two verdicts on one plugin (found
+// by the arbitraries `contractdiff props --emit` generates from the schema).
+function validateExtensions(extensions: unknown, at: string): void {
+  if (extensions === undefined) return;
+  if (!Array.isArray(extensions) || (extensions as unknown[]).some((v) => typeof v !== 'string')) {
+    throw new PluginError('E_PLUGIN_SCHEMA', `${at}: \`extensions\` must be an array of strings`, 'list them: `extensions: [".cmd", ".exe"]`, or leave it out to use PATHEXT');
+  }
 }
 
 function validatePaths(paths: unknown, at: string): void {
