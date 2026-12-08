@@ -40,14 +40,16 @@ interface Adopted {
 
 /**
  * flagstaff validates against `plugin.schema.json`, its slice of the family schema it publishes
- * as `./schema.json`, so the slice is the contract its arbitraries come from.
+ * as `./schema.json`, so the slice is the contract its arbitraries come from. paratext is the same:
+ * `capabilityProblems` reads `capability.schema.json`, the capability slice.
  */
 const ADOPTED: Readonly<Record<string, Adopted>> = {
   flagstaff: { contract: 'packages/flagstaff/src/plugin.schema.json', module: 'packages/flagstaff/src/__fixtures__/plugin-arbitraries.ts' },
+  paratext: { contract: 'packages/paratext/src/capability.schema.json', module: 'packages/paratext/src/__fixtures__/capability-arbitraries.ts' },
 };
 
 /** Published with a contract, arbitraries not imported yet: one loop iteration per row. */
-const PENDING: readonly string[] = ['bellpull', 'burgee', 'caique', 'closeout', 'controlroom', 'linegauge', 'paratext', 'roundel', 'seniority'];
+const PENDING: readonly string[] = ['bellpull', 'burgee', 'caique', 'closeout', 'controlroom', 'linegauge', 'roundel', 'seniority'];
 
 const emitCommand = (row: Adopted): string => `node packages/contractdiff/dist/bin.js props ${row.contract} --emit ${row.module}`;
 
@@ -94,7 +96,11 @@ describe.each(Object.entries(ADOPTED))('%s imports its generated arbitraries', (
 
   it('at least one test in the package imports it', () => {
     const name = row.module.split('/').at(-1)?.replace(/\.ts$/, '.js') ?? '';
-    const importing = testsOf(pkg).filter((file) => readFileSync(file, 'utf8').includes(`__fixtures__/${name}'`));
+    const imports = (file: string): boolean => {
+      const text = readFileSync(file, 'utf8');
+      return [`__fixtures__/${name}'`, `__fixtures__/${name}"`].some((specifier) => text.includes(specifier));
+    };
+    const importing = testsOf(pkg).filter(imports);
     expect(importing.length, `import ${name} in a test of ${pkg} (see flagstaff's plugin-arbitraries.test.ts)`).toBeGreaterThan(0);
   });
 });

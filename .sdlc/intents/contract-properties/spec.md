@@ -133,5 +133,14 @@ are accepted inside a plugin; a spinner without `static` is refused with `E_NO_S
 `validate`'s contract check loosened to `> CONTRACT + 1` (counterexample `{"name":" ","contract":2}`), green after.
 `scripts/published-arbitraries-lock.test.ts` lists every published package that exports a `*schema.json` as adopted
 or pending, and fails when an adopted package's module drifts from what `--emit` writes today or no test imports it
-(freshness red with the module absent, then 5 passed). Pending: bellpull, burgee, caique, closeout, controlroom,
-linegauge, paratext, roundel, seniority.
+(freshness red with the module absent, then 5 passed).
+
+**Second package (paratext), built 2026-12-08.** `paratext/src/capability-arbitraries.test.ts` imports
+`__fixtures__/capability-arbitraries.ts`, written by `contractdiff props packages/paratext/src/capability.schema.json
+--emit`. The properties: a capability the schema allows has no `capabilityProblems` and no `check` refusals inside a
+family document (no filter: the one keyword not held to is `osc`'s `oneOf`, whose branches, an integer and `'BEL'`,
+are disjoint, and the test reads that); dropping any required field is refused for that field, `fallback` as
+`E_NO_STATIC_PROJECTION`; an undeclared key is refused as `E_PLUGIN_SCHEMA`. Seen red with the missing-`fallback`
+code loosened to `E_PLUGIN_SCHEMA` (counterexample: `fallback` dropped), green after; the lock's freshness case red with
+the module absent (1 failed, 7 passed), then 8 passed. The lock now accepts a double-quoted import too. Pending:
+bellpull, burgee, caique, closeout, controlroom, linegauge, roundel, seniority.
