@@ -142,5 +142,15 @@ family document (no filter: the one keyword not held to is `osc`'s `oneOf`, whos
 are disjoint, and the test reads that); dropping any required field is refused for that field, `fallback` as
 `E_NO_STATIC_PROJECTION`; an undeclared key is refused as `E_PLUGIN_SCHEMA`. Seen red with the missing-`fallback`
 code loosened to `E_PLUGIN_SCHEMA` (counterexample: `fallback` dropped), green after; the lock's freshness case red with
-the module absent (1 failed, 7 passed), then 8 passed. The lock now accepts a double-quoted import too. Pending:
-bellpull, burgee, caique, closeout, controlroom, linegauge, roundel, seniority.
+the module absent (1 failed, 7 passed), then 8 passed. The lock now accepts a double-quoted import too.
+
+**Third package (bellpull), built 2026-12-08.** bellpull has no slice: `validate` reads `$defs/resolver` of the family
+schema it publishes, so `bellpull/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written
+by `contractdiff props packages/bellpull/src/schema.json --emit`. The one keyword the resolver arbitrary does not hold to
+is `pattern` on `paths`; filtering would discard nearly every draw, so the first property checks the raw draws: a
+resolver is accepted exactly when every path matches the schema's own pattern (read from the schema), else refused as
+`E_PLUGIN_SCHEMA`. With paths anchored, an allowed resolver registers and is contributed as written; a dropped required
+field, an undeclared `when` key, and `extensions` that are not an array of strings are each refused as
+`E_PLUGIN_SCHEMA`. The last was red on main (counterexample `{"rank":0,"paths":["/ "]}` with `extensions: 0`: `validate`
+accepted what the schema refuses), so `validate` now checks `extensions`, with two table cases for its message. Pending:
+burgee, caique, closeout, controlroom, linegauge, roundel, seniority.

@@ -41,15 +41,17 @@ interface Adopted {
 /**
  * flagstaff validates against `plugin.schema.json`, its slice of the family schema it publishes
  * as `./schema.json`, so the slice is the contract its arbitraries come from. paratext is the same:
- * `capabilityProblems` reads `capability.schema.json`, the capability slice.
+ * `capabilityProblems` reads `capability.schema.json`, the capability slice. bellpull has no slice:
+ * its `validate` reads the resolver, so its arbitraries come from the family schema it publishes.
  */
 const ADOPTED: Readonly<Record<string, Adopted>> = {
   flagstaff: { contract: 'packages/flagstaff/src/plugin.schema.json', module: 'packages/flagstaff/src/__fixtures__/plugin-arbitraries.ts' },
   paratext: { contract: 'packages/paratext/src/capability.schema.json', module: 'packages/paratext/src/__fixtures__/capability-arbitraries.ts' },
+  bellpull: { contract: 'packages/bellpull/src/schema.json', module: 'packages/bellpull/src/__fixtures__/plugin-arbitraries.ts' },
 };
 
 /** Published with a contract, arbitraries not imported yet: one loop iteration per row. */
-const PENDING: readonly string[] = ['bellpull', 'burgee', 'caique', 'closeout', 'controlroom', 'linegauge', 'roundel', 'seniority'];
+const PENDING: readonly string[] = ['burgee', 'caique', 'closeout', 'controlroom', 'linegauge', 'roundel', 'seniority'];
 
 const emitCommand = (row: Adopted): string => `node packages/contractdiff/dist/bin.js props ${row.contract} --emit ${row.module}`;
 
