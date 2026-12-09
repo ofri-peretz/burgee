@@ -37,8 +37,8 @@ describe('validate', () => {
   });
 
   it.each([
-    [{ name: 'p', keymaps: { k: { keys: {}, label: { quit: 'quit' } } } }, 'keymaps.k.label is not a field controlroom reads', 'the fields it reads are `keys` and `labels`; rename it to one of them, or remove it'],
-    [{ name: 'p', panes: { a: { component: 'x', title: 'Log' } } }, 'panes.a.title is not a field controlroom reads', 'the fields it reads are `component` and `label`; rename it to one of them, or remove it'],
+    [{ name: 'p', keymaps: { k: { keys: {}, label: { quit: 'quit' } } } }, 'keymaps.k.label is not a field controlroom reads', 'use keys or labels, or remove it'],
+    [{ name: 'p', panes: { a: { component: 'x', title: 'Log' } } }, 'panes.a.title is not a field controlroom reads', 'use component or label, or remove it'],
   ])('refuses a field the schema does not name in %j, as `additionalProperties: false` does', (plugin, message, fix) => {
     expect(refusal(plugin)).toMatchObject({ code: 'E_PLUGIN_SCHEMA', message, fix });
   });

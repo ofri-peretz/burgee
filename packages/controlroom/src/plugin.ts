@@ -53,10 +53,7 @@ const isStrings = (v: unknown): boolean => isRecord(v) && Object.values(v).every
  * Refused here, as the schema's `additionalProperties: false` refuses it, so the two give one verdict.
  */
 function refuseUnknown(at: string, def: Record<string, unknown>, known: readonly string[]): void {
-  const unknown = Object.keys(def).find((key) => !known.includes(key));
-  if (unknown !== undefined) {
-    throw new PluginError('E_PLUGIN_SCHEMA', `${at}.${unknown} is not a field controlroom reads`, `the fields it reads are ${known.map((k) => `\`${k}\``).join(' and ')}; rename it to one of them, or remove it`);
-  }
+  for (const key in def) if (!known.includes(key)) throw new PluginError('E_PLUGIN_SCHEMA', `${at}.${key} is not a field controlroom reads`, `use ${known.join(' or ')}, or remove it`);
 }
 
 function validateKeymap(name: string, def: unknown): void {
