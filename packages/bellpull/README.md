@@ -233,11 +233,11 @@ Graded by the incumbent's own test suite:
 
 | suite | passing |
 | :-- | --: |
-| `cross-spawn` | 72 / 72 |
+| `cross-spawn` | 68 / 68 |
 | `execa` | 0 / 1360 |
 | `which` | 5 / 5 |
 
-Weight, installed and tree-inclusive: **99,668 bytes** against **765,553** for the incumbents it replaces — a ratio of **0.1302** ([measured](https://burgee.interlace.tools/docs/benchmarks)).
+Weight, installed and tree-inclusive: **101,236 bytes** against **765,553** for the incumbents it replaces — a ratio of **0.1322** ([measured](https://burgee.interlace.tools/docs/benchmarks)).
 
 ## For agents
 
