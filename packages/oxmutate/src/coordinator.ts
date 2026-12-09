@@ -484,13 +484,17 @@ export async function run(options: Options): Promise<RunResult> {
       if (!built.ok) throw new InstrumentFault(`buildCommand \`${options.buildCommand}\` exited ${String(built.code)}: ${(built.stderr || built.stdout).trim().slice(-1500)}. fix: make the build pass on its own first`);
     }
 
+    const envKey = sha(JSON.stringify({ oxmutate: VERSION, node: process.version, lock: lockfileHash(root), options: verdictOptions(options) }));
+
     // ── 1c. The command runner: any test command, one process per mutant (command-runner.ts) ──
     if (options.commandRunner) {
       const m0 = performance.now();
       try {
-        const ran = await runCommandMutants({ root, command: options.commandRunner, codeMap, concurrency: options.concurrency, timeoutMS: options.timeoutMS, timeoutFactor: options.timeoutFactor, dryRunTimeoutMinutes: options.dryRunTimeoutMinutes }, mutants);
+        const cache = options.incremental ? { file: options.incrementalFile, key: envKey } : undefined;
+        const ran = await runCommandMutants({ root, command: options.commandRunner, codeMap, concurrency: options.concurrency, timeoutMS: options.timeoutMS, timeoutFactor: options.timeoutFactor, dryRunTimeoutMinutes: options.dryRunTimeoutMinutes, cache }, mutants);
         stats.dryRunMs = ran.dryMs;
         stats.testExecutions = ran.executions;
+        stats.reused = mutants.filter((m) => m.reused).length;
       } catch (error) {
         throw new InstrumentFault(error instanceof Error ? error.message : String(error));
       }
@@ -509,7 +513,6 @@ export async function run(options: Options): Promise<RunResult> {
       }
       return h;
     };
-    const envKey = sha(JSON.stringify({ oxmutate: VERSION, node: process.version, lock: lockfileHash(root), options: verdictOptions(options) }));
     type Cached = { fp: string; status: Status; killedBy?: string[] | undefined; testsCompleted?: number | undefined };
     const stored = options.incremental && existsSync(options.incrementalFile) ? (JSON.parse(readFileSync(options.incrementalFile, 'utf8')) as { mutants?: Record<string, Cached>; dry?: DryCache }) : undefined;
     // Roadmap 3.3: a test file's dry run is kept under a key of everything it depends on: the verdict

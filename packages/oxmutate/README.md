@@ -163,7 +163,8 @@ jobs:
 
 For the full run, `--shard i/n` splits the mutants across a matrix (a mutant's shard is a hash of
 its stable id, so the shards partition the run exactly and do not move when unrelated code does),
-and `--incremental` reuses every verdict whose source and covering tests did not change.
+and `--incremental` reuses every verdict whose source and covering tests did not change (with
+`testRunner: "command"`, which has no coverage: every verdict, while no file the sandbox copies changed).
 
 ## In a container
 

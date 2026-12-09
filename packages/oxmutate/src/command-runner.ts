@@ -12,6 +12,7 @@
  * which the runtime header reads, and written into each instrumented file (`armed`), for a test
  * host that runs code with no `process` (Claude Code's `claude plugin test`).
  */
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -24,6 +25,8 @@ export interface CommandMutant {
   status: string;
   statusReason?: string | undefined;
   testsCompleted?: number | undefined;
+  /** Taken from the incremental cache, not run. */
+  reused?: boolean | undefined;
 }
 
 export interface CommandRunOptions {
@@ -35,6 +38,12 @@ export interface CommandRunOptions {
   timeoutMS: number;
   timeoutFactor: number;
   dryRunTimeoutMinutes: number;
+  /**
+   * `incremental`: the verdicts file, and the key of everything outside the project a verdict
+   * depends on (oxmutate, node, lockfile, options). Without coverage, a verdict here depends on
+   * every file the sandbox holds, so a cached one is reused only while none of them has changed.
+   */
+  cache?: { file: string; key: string } | undefined;
 }
 
 const SANDBOX_DIR = '.oxmutate-tmp';
@@ -100,6 +109,30 @@ function rebaseExtends(from: string, to: string): void {
   }
 }
 
+/**
+ * The hash of everything a sandbox copy holds, as `makeSandbox` copies it: any change to a file the
+ * command could read is a new key. `skip` is the cache file itself.
+ * ponytail: one key for the whole tree, so one edited file re-runs every mutant; per-mutant keys
+ * would need the command's file reads (the Vitest path's module graph) to be safe.
+ */
+export function treeHash(root: string, skip: string): string {
+  const hash = createHash('sha256');
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const abs = path.join(dir, entry.name);
+      if (abs === skip || (dir === root && SKIP.has(entry.name)) || !copied(abs)) continue;
+      if (entry.isDirectory()) walk(abs);
+      else if (entry.isFile()) hash.update(`${path.relative(root, abs)}\0`).update(readFileSync(abs)).update('\0');
+    }
+  };
+  walk(root);
+  return hash.digest('hex').slice(0, KEY_LENGTH);
+}
+
+/** As long as the coordinator's verdict keys. */
+const KEY_LENGTH = 16;
+type Cached = Record<string, { fp: string; status: string }>;
+
 /** A first line that runs the file as a script (`#!/usr/bin/env node`): the arming goes after it. */
 const SHEBANG = /^#![^\n]*\n/;
 
@@ -126,6 +159,28 @@ const PROCESS_SLACK_MS = 5000;
 
 /** Runs the command over every mutant not already decided; returns the dry run's time. */
 export async function runCommandMutants(o: CommandRunOptions, mutants: CommandMutant[]): Promise<{ dryMs: number; executions: number }> {
+  // ── incremental: a verdict reached on this very tree, under the same command and key, stands ──
+  const fp = o.cache ? createHash('sha256').update(`${o.cache.key}:${o.command}:${treeHash(o.root, o.cache.file)}`).digest('hex').slice(0, KEY_LENGTH) : '';
+  const stored = new Map(Object.entries(o.cache && existsSync(o.cache.file) ? ((JSON.parse(readFileSync(o.cache.file, 'utf8')) as { mutants?: Cached }).mutants ?? {}) : {}));
+  for (const m of mutants) {
+    // Not a secret: a content hash of the project.
+    const hit = stored.get(m.id);
+    if (o.cache && m.status !== 'Ignored' && hit && Object.is(hit.fp, fp)) {
+      m.status = hit.status;
+      m.reused = true;
+    }
+  }
+  const save = (): void => {
+    if (!o.cache) return;
+    const next = mutants.filter((m) => ['Killed', 'Survived', 'Timeout'].includes(m.status)).map((m) => [m.id, { fp, status: m.status }]);
+    mkdirSync(path.dirname(o.cache.file), { recursive: true });
+    writeFileSync(o.cache.file, JSON.stringify({ version: 1, mutants: Object.fromEntries(next) }));
+  };
+  if (mutants.every((m) => m.reused || m.status === 'Ignored')) {
+    save();
+    return { dryMs: 0, executions: 0 };
+  }
+
   const workers = Math.max(1, o.concurrency);
   const sandboxes: string[] = [];
   try {
@@ -147,7 +202,7 @@ export async function runCommandMutants(o: CommandRunOptions, mutants: CommandMu
       throw new Error(`the command \`${o.command}\` ${why} with no mutant active: ${(dry.stderr || dry.stdout).trim().slice(-OUTPUT_TAIL)}. fix: make the command pass on the unmutated project first`);
     }
     const budget = Math.max(o.timeoutMS, PROCESS_SLACK_MS) + o.timeoutFactor * dry.duration;
-    const queue = mutants.filter((m) => m.status !== 'Ignored');
+    const queue = mutants.filter((m) => m.status !== 'Ignored' && !m.reused);
     let executions = 0;
     const worker = async (sandbox: string): Promise<void> => {
       for (let m = queue.shift(); m; m = queue.shift()) {
@@ -162,6 +217,7 @@ export async function runCommandMutants(o: CommandRunOptions, mutants: CommandMu
       }
     };
     await Promise.all(sandboxes.map(worker));
+    save();
     return { dryMs: dry.duration, executions };
   } finally {
     for (const sandbox of sandboxes) rmSync(sandbox, { recursive: true, force: true });
