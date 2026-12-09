@@ -83,7 +83,7 @@ const RULES: Record<string, EntryRule> = {
   // a program that only needs to find a binary does not load a spawner to do it. That is
   // also the design's "`which` ships first, and possibly alone". Measured 5,367 B.
   './which': { allow: [], budget: 6_500, denied: ['run.js', 'index.js', 'cross-spawn.js', 'plugin.js', 'project.js', 'enoent.js'] },
-  // The drop-in for `cross-spawn` (212.2 M/wk), graded 68 / 68 by its own suite. It reaches
+  // The drop-in for `cross-spawn` (212.2 M/wk), graded 72 / 72 by its own suite. It reaches
   // `ambient.js` — deliberately, and the only entry that does: a drop-in reads `process`
   // because its callers expect it to. Measured 12,852 B.
   './cross-spawn': { allow: [], budget: 14_000, denied: ['plugin.js', 'index.js', 'run.js', 'project.js'] },

@@ -35,7 +35,7 @@
  */
 import { win32 } from 'node:path';
 
-import { escapeArgument, escapeCommand, isCmdShim, isDirectlyExecutable } from './escape.js';
+import { escapeArgument, escapeBatchArgument, escapeCommand, isBatchFile, isDirectlyExecutable } from './escape.js';
 import { isWindows, type Runtime } from './runtime.js';
 import { readShebang } from './shebang.js';
 import { resolveExecutable } from './which.js';
@@ -104,7 +104,7 @@ export function normalizeArguments(
  * The interpreter is resolved in turn — `#!/usr/bin/env node` names `node`, which is itself
  * a `PATH` lookup — and the script becomes the interpreter's first argument.
  */
-function detectShebang(parsed: Parsed, runtime: Runtime): string | undefined {
+function resolveIn(parsed: Parsed, runtime: Runtime, command: string): string | undefined {
   // The spawn's own `env` decides the `PATH` the child would be found on, so resolution has
   // to use it too — `should support shebang…` puts the fixtures directory on `options.env`'s
   // PATH and nowhere else, and resolving against the parent's would miss it.
@@ -113,7 +113,11 @@ function detectShebang(parsed: Parsed, runtime: Runtime): string | undefined {
   // extensionless script on Windows, and it lives in `which.ts` so that `run.ts` cannot ask
   // the same question a different way. It did, and the disagreement was a Windows-only
   // rejection of a command this file had already resolved.
-  const resolve = (): string | undefined => resolveExecutable(parsed.command, { runtime: effective, cwd: parsed.options.cwd })?.path;
+  return resolveExecutable(command, { runtime: effective, cwd: parsed.options.cwd })?.path;
+}
+
+function detectShebang(parsed: Parsed, runtime: Runtime): string | undefined {
+  const resolve = (): string | undefined => resolveIn(parsed, runtime, parsed.command);
 
   parsed.file = resolve();
   // Stryker disable next-line ConditionalExpression: `readShebang` of nothing fails its open and answers `undefined`, and so does `parsed.file`
@@ -126,6 +130,20 @@ function detectShebang(parsed: Parsed, runtime: Runtime): string | undefined {
   parsed.command = interpreter;
   parsed.file = resolve();
   return parsed.file;
+}
+
+/** Windows drops trailing dots and spaces from a file name, so `foo.bat ` runs `foo.bat`. */
+const TRAILING_DOTS_AND_SPACES = /[.\s]+$/;
+
+/**
+ * Whether `cmd.exe` will run a batch file. An unresolved name still can be one: `foo ` may
+ * run `foo.bat` once cmd.exe strips the space (the CVE-2024-36138 shape).
+ */
+function isBatchCommand(parsed: Parsed, commandFile: string | undefined, runtime: Runtime): boolean {
+  if (commandFile !== undefined) return isBatchFile(commandFile.replace(TRAILING_DOTS_AND_SPACES, ''));
+  const command = parsed.command.replace(TRAILING_DOTS_AND_SPACES, '');
+  const file = command === parsed.command ? undefined : resolveIn(parsed, runtime, command);
+  return isBatchFile(file ?? command);
 }
 
 /**
@@ -151,6 +169,9 @@ export function parse(
   if (parsed.options.shell === true || typeof parsed.options.shell === 'string') return parsed;
   if (!isWindows(runtime)) return parsed;
 
+  // A Windows file name cannot hold `"` and `cmd.exe` ignores it in a command name, so a
+  // quoted `"foo.bat"` would otherwise go unresolved and run as a batch file undetected.
+  parsed.command = parsed.command.replaceAll('"', '');
   const commandFile = detectShebang(parsed, runtime);
   // A `.exe` or `.com` is an image Windows loads directly. Everything else — a `.cmd`, a
   // `.bat`, a script we just put an interpreter in front of, a name that resolved to
@@ -159,8 +180,6 @@ export function parse(
   const needsShell = commandFile === undefined || !isDirectlyExecutable(commandFile);
   if (parsed.options.forceShell !== true && !needsShell) return parsed;
 
-  // Stryker disable next-line ConditionalExpression: `isCmdShim` of `undefined` tests the string "undefined", which is no shim
-  const doubleEscape = commandFile !== undefined && isCmdShim(commandFile);
   // `foo/bar` is a path Windows understands only as `foo\bar`; without this the spawn is an
   // ENOENT that looks like a missing program.
   //
@@ -169,11 +188,22 @@ export function parse(
   // code happens to be running on. On Windows the two are the same function; on a Mac the
   // ambient one is posix and leaves the slashes alone, which is a Windows bug that only
   // ever reproduces on Windows — the exact class this package models its way out of.
-  parsed.command = escapeCommand(win32.normalize(parsed.command));
-  parsed.args = parsed.args.map((argument) => escapeArgument(argument, doubleEscape));
+  parsed.command = win32.normalize(parsed.command);
+  if (isBatchCommand(parsed, commandFile, runtime)) {
+    // By its resolved path when there is one: through a quoted name found on PATH, cmd.exe
+    // sets `%~dp0` to the working directory, which breaks batch files that find their own
+    // files by it (Gradle's does).
+    parsed.command = escapeCommand(commandFile === undefined ? parsed.command : win32.normalize(commandFile));
+    parsed.args = parsed.args.map((argument) => escapeBatchArgument(argument));
+  } else {
+    parsed.command = escapeCommand(parsed.command);
+    parsed.args = parsed.args.map((argument) => escapeArgument(argument));
+  }
 
   const line = [parsed.command, ...parsed.args].join(' ');
-  parsed.args = ['/d', '/s', '/c', `"${line}"`];
+  // `/e:on` for the `%cd:~,%` trick, which needs command extensions; `/v:off` so `!VAR!`
+  // stays literal even where the registry turns delayed expansion on.
+  parsed.args = ['/d', '/e:on', '/v:off', '/s', '/c', `"${line}"`];
   parsed.command = runtime.env['comspec'] ?? runtime.env['COMSPEC'] ?? 'cmd.exe';
   // The arguments are escaped already; without this Node would quote them a second time.
   parsed.options.windowsVerbatimArguments = true;

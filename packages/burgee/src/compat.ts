@@ -187,7 +187,7 @@ export const GRADED_VERSIONS: Readonly<Record<string, string>> = {
   colorette: '2.0.20',
   commander: '15.1.0',
   cosmiconfig: '10.0.1',
-  'cross-spawn': '7.0.6',
+  'cross-spawn': '7.1.2',
   dotenv: '18.0.10',
   'exit-hook': '5.1.0',
   'find-up': '8.0.0',

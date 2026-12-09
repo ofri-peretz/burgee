@@ -37,23 +37,45 @@ import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { discard } from './__fixtures__/scratch-dir.js';
-import { escapeArgument, escapeCommand, isCmdShim, isDirectlyExecutable } from './escape.js';
+import { escapeArgument, escapeBatchArgument, escapeCommand, isBatchFile, isDirectlyExecutable } from './escape.js';
 import { run } from './run.js';
 import { type Runtime } from './runtime.js';
 
 const WINDOWS = process.platform === 'win32';
 
 /**
- * `cmd.exe`'s tokenizer, which runs first and knows nothing about quotes.
+ * `cmd.exe`'s `%VAR%` expansion, which runs before carets mean anything, so `^%PATH^%` still
+ * expands. `%cd:~,%` (an empty substring of `%cd%`) expands to nothing; a `%` that closes an
+ * empty name is literal; any other `%NAME%` is an expansion, reported as live.
+ */
+function expandPercent(line: string, live: string[]): string {
+  let text = '';
+  for (let i = 0; i < line.length; i += 1) {
+    if (line[i] !== '%') {
+      text += line[i];
+    } else if (line.startsWith('%cd:~,%', i)) {
+      i += 6;
+    } else {
+      const close = line.indexOf('%', i + 1);
+      if (close > i + 1 && !line.startsWith('%cd:~,%', close)) live.push('%');
+      text += '%';
+    }
+  }
+  return text;
+}
+
+/**
+ * `cmd.exe`'s tokenizer, which runs after `%` expansion and knows nothing about quotes.
  *
  * Its rule for our purposes is one line: `^` escapes the next character, and every other
  * character is passed through — including the ones that would otherwise redirect, pipe or
  * separate commands. A `&` that is still live after this step is a command separator.
  */
-function cmdTokenize(line: string): { text: string; live: string[] } {
-  const SPECIAL = new Set(['&', '|', '<', '>', '(', ')', '%', '!', '^', '"', ',', ';', ' ']);
+function cmdTokenize(input: string): { text: string; live: string[] } {
+  const SPECIAL = new Set(['&', '|', '<', '>', '(', ')', '!', '^', '"', ',', ';', ' ']);
   let text = '';
   const live: string[] = [];
+  const line = expandPercent(input, live);
   for (let i = 0; i < line.length; i += 1) {
     const ch = line[i] as string;
     if (ch === '^') {
@@ -177,8 +199,6 @@ const VECTORS: Record<string, string> = {
   'backslash quote': 'a\\"b',
   'backslashes before quote': 'a\\\\\\"b',
   'escape the closing quote': 'foo\\',
-  newline: 'foo\ncalc',
-  'carriage return': 'foo\rcalc',
   'delayed expansion': 'foo !PATH! bar',
   'env expansion': '%PATH%',
   'for loop': 'foo %%i calc',
@@ -215,26 +235,35 @@ describe('escapeArgument survives cmd.exe and then the argv parser', () => {
  * The bytes, for the metacharacters the round trip above cannot see.
  *
  * `[`, `]`, `` ` ``, `*` and `?` do nothing to this file's model of `cmd.exe` or the argv
- * parser, so a set that forgot them would still round-trip. `cross-spawn` escapes them all —
- * its `metaCharsRegExp` is `/([()\][%!^"`<>&|;, *?])/g` — and a drop-in has to give the same
- * command line, so the expected strings here are `cross-spawn`'s own output for these inputs.
+ * parser, so a set that forgot them would still round-trip. A drop-in has to give the same
+ * command line, so the expected strings are `cross-spawn` 7.1.2's own output for these inputs
+ * (`lib/util/escape.js`: `command`, `argument`, `batchArgument`).
  */
-describe('escapeArgument gives cross-spawn’s bytes', () => {
-  it('carets every metacharacter, including the ones the model above does not act on', () => {
-    expect(escapeArgument('[a]`*?')).toBe('^"^[a^]^`^*^?^"');
-    expect(escapeCommand('[a]`*?')).toBe('^[a^]^`^*^?');
+const CROSS_SPAWN_BYTES: [string, string, string, string][] = [
+  ['[a]`*?', '"[a]`*?"', '^"^[a^]^`^*^?^"', '"[a]`*?"'],
+  ['foo & calc', '"foo & calc"', '^"foo^ ^&^ calc^"', '"foo & calc"'],
+  ['%PATH%', '"%%cd:~,%PATH%%cd:~,%"', '^"%%cd:~,%PATH%%cd:~,%^"', '"%%cd:~,%PATH%%cd:~,%"'],
+  ['bar\\', '"bar\\"', '^"bar\\\\^"', '"bar\\\\"'],
+  ['a"b', '"a"b"', '^"a\\^"b^"', '"a""b"'],
+];
+
+describe('the escapers give cross-spawn 7.1.2’s bytes', () => {
+  it.each(CROSS_SPAWN_BYTES)('%j', (input, command, argument, batchArgument) => {
+    expect(escapeCommand(input)).toBe(command);
+    expect(escapeArgument(input)).toBe(argument);
+    expect(escapeBatchArgument(input)).toBe(batchArgument);
   });
 });
 
 describe('which files take which path', () => {
   it.each([
     ['C:\\p\\node_modules\\.bin\\x.cmd', true],
-    ['/p/node_modules/.bin/x.CMD', true],
-    // A backup sitting beside the shim is not one; the extension has to end the name.
-    ['C:\\p\\node_modules\\.bin\\x.cmd.bak', false],
-    ['C:\\p\\tools\\x.cmd', false],
-  ])('isCmdShim(%j) is %s', (file, expected) => {
-    expect(isCmdShim(file)).toBe(expected);
+    ['C:\\tools\\x.BAT', true],
+    // A backup sitting beside a batch file is not one; the extension has to end the name.
+    ['C:\\p\\x.cmd.bak', false],
+    ['C:\\p\\tools\\x.exe', false],
+  ])('isBatchFile(%j) is %s', (file, expected) => {
+    expect(isBatchFile(file)).toBe(expected);
   });
 
   it.each([
@@ -287,55 +316,61 @@ describe('the naive fix — quote it and hand it to a shell — is broken on the
 });
 
 /**
- * A limit, named rather than claimed.
- *
- * `newline` was in the list above and this suite refused it: under the model here, naive
- * quoting handles a newline as well as the escaper does, so asserting that the escaper saves
- * you from one would have been asserting something nothing here can show.
- *
- * The reason is that **neither `cross-spawn` nor this port caret-escapes CR or LF** — the
- * metacharacter table both use is Rob van der Woude's, and it does not list them. Whether a
- * bare LF in a `cmd.exe` command line terminates the command is a property of `cmd.exe`,
- * this repository's CI does not run Windows, and a simulator written by the same person as
- * the escaper cannot settle it either way.
- *
- * So what is asserted is the part that *is* checkable — a newline survives the argv parser
- * as one argument — and the rest is written down as unverified, which is the honest state
- * until a Windows runner exists. On POSIX, where `run()` and the drop-in both pass an argv
- * array to `execve`, a newline is not special at all and the suite below proves it.
+ * CR and LF end a `cmd.exe` command line and no escape survives them, so the escapers refuse
+ * them, as `cross-spawn` 7.1 does. On POSIX, where `run()` passes an argv array to `execve`,
+ * a newline is not special at all and the suite below proves it.
  */
-describe('CR and LF: what is checked, and what is not', () => {
-  it.each(['foo\ncalc', 'foo\rcalc'])('%j survives the argv parser as one argument', (argument) => {
-    expect(argvParse(cmdTokenize(escapeArgument(argument)).text)).toEqual([argument]);
-  });
-
-  it('is not caret-escaped — the same as cross-spawn, and recorded as an unverified gap on Windows', () => {
-    // Asserting the current behaviour rather than the desired one, so that a future change
-    // to the metacharacter table has to come past this test and say why.
-    expect(escapeArgument('a\nb')).not.toContain('^\n');
+describe('CR and LF are refused on the way into cmd.exe', () => {
+  const message = 'The command and its arguments cannot contain line breaks when executed through cmd.exe';
+  it.each(['foo\ncalc', 'foo\rcalc'])('%j', (text) => {
+    expect(() => escapeArgument(text)).toThrow(new TypeError(message));
+    expect(() => escapeBatchArgument(text)).toThrow(new TypeError(message));
+    expect(() => escapeCommand(text)).toThrow(new TypeError(message));
   });
 });
 
 describe('escapeCommand', () => {
-  it('escapes metacharacters without quoting, because cmd.exe resolves the command first', () => {
-    expect(escapeCommand('C:\\Program Files\\node.exe')).toBe('C:\\Program^ Files\\node.exe');
-    expect(escapeCommand('foo&bar')).toBe('foo^&bar');
-  });
-
-  it('leaves a plain command alone', () => {
-    expect(escapeCommand('node')).toBe('node');
+  it('quotes the name, so it cannot end early at a space or a metacharacter', () => {
+    expect(escapeCommand('C:\\Program Files\\node.exe')).toBe('"C:\\Program Files\\node.exe"');
+    expect(cmdTokenize(escapeCommand('%COMSPEC%')).live).toEqual([]);
   });
 });
 
-describe('a double-escaped argument survives two interpreters', () => {
-  it.each(['foo & calc', '"(foo|bar>baz|foz)"', 'bar\\'])('%s through a node_modules/.bin cmd-shim', (argument) => {
-    // A cmd-shim re-enters cmd.exe, so the caret pass is undone once on the way in. Tokenize
-    // twice to model that, then parse.
-    const once = cmdTokenize(escapeArgument(argument, true));
+/**
+ * `cmd.exe` with quotes: metacharacters inside a quoted run are literal, outside it `^`
+ * escapes and specials are live. A batch file's `%*` puts its arguments through this twice.
+ */
+function cmdQuotedTokenize(input: string, expand = true): { text: string; live: string[] } {
+  const live: string[] = [];
+  // `%*` is substituted in the expansion phase, so what it inserts is not expanded again.
+  const line = expand ? expandPercent(input, live) : input;
+  let text = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i] as string;
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && ch === '^') {
+      i += 1;
+      text += line[i] ?? '';
+      continue;
+    } else if (!quoted && '&|<>()'.includes(ch)) live.push(ch);
+    text += ch;
+  }
+  return { text, live };
+}
+
+describe('a batch argument survives both of cmd.exe’s parses (BatBadBut)', () => {
+  it.each(['foo & calc', '"(foo|bar>baz|foz)"', 'bar\\', 'x" & calc & "', '%PATH%', '"&calc'])('%j', (argument) => {
+    const once = cmdQuotedTokenize(escapeBatchArgument(argument));
     expect(once.live).toEqual([]);
-    const twice = cmdTokenize(once.text);
-    expect(twice.live).toEqual([]);
-    expect(argvParse(twice.text)).toEqual([argument]);
+    expect(cmdQuotedTokenize(once.text, false).live).toEqual([]);
+  });
+
+  it('the caret escaping is what breaks there, so the check can fail', () => {
+    // Carets are consumed by the first parse; the second sees a live `&`.
+    const once = cmdQuotedTokenize(escapeArgument('x" & calc & "'));
+    expect(once.live).toEqual([]);
+    expect(cmdQuotedTokenize(once.text, false).live).not.toEqual([]);
   });
 });
 

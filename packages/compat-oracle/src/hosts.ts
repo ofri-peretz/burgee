@@ -1103,6 +1103,8 @@ export const HOSTS: Host[] = [
     // and `path-key` by name. They are declared in `vendorDeps` rather than at the root for
     // the reason written there.
     name: 'cross-spawn',
+    // 8.0.0 dropped CommonJS and grades 0/68; 7.1.2 carries the three Windows injection fixes.
+    pinnedVersion: '7.1.2',
     repo: 'https://github.com/moxystudio/node-cross-spawn',
     testDir: 'test',
     testGlob: '*.test.js',

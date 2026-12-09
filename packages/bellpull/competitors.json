@@ -265,7 +265,7 @@
       "claim": "compat",
       "seen": {
         "registry": "cross-spawn",
-        "version": "7.0.6",
+        "version": "7.1.2",
         "shasum": "8a58fe78f00dcd70c370451759dfbfaf03e8ee9f",
         "weight": 21211,
         "self": 9217,

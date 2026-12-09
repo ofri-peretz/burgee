@@ -217,11 +217,11 @@ beside a control run against the incumbent itself. Measured on 2026-09-15:
 
 | | control (`cross-spawn` itself) | `bellpull/cross-spawn` |
 | :-- | --: | --: |
-| `cross-spawn` suite, macOS | 68 / 68 | **68 / 68** |
+| `cross-spawn` suite, macOS | 72 / 72 | **72 / 72** |
 
-**What the 68 / 68 does not cover.** On POSIX `cross-spawn` is a pass-through, so its suite
+**What the 72 / 72 does not cover.** On POSIX `cross-spawn` is a pass-through, so its suite
 never reaches the escaping or the `cmd.exe` branch at all. Measured: replacing `escapeArgument`
-with `` arg => `"${arg}"` `` — the injection bug in its purest form — leaves the row at 68 / 68.
+with `` arg => `"${arg}"` `` — the injection bug in its purest form — leaves the row at 72 / 72.
 The Windows behaviour is covered by this package's own tests and by nothing else until a
 Windows runner exists.
 
@@ -233,7 +233,7 @@ Graded by the incumbent's own test suite:
 
 | suite | passing |
 | :-- | --: |
-| `cross-spawn` | 68 / 68 |
+| `cross-spawn` | 72 / 72 |
 | `execa` | 0 / 1360 |
 | `which` | 5 / 5 |
 

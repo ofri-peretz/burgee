@@ -38,18 +38,28 @@
  *     backslashes, because that parser halves them. Backslashes anywhere else are literal.
  *  2. **Escape for `cmd.exe`'s own tokenizer**, which runs *before* the C runtime sees
  *     anything and does not care about quotes it has not finished reading: each of
- *     ``( ) [ ] % ! ^ " ` < > & | ; ,`` and space, `*`, `?` is prefixed with `^`.
+ *     ``( ) [ ] ! ^ " ` < > & | ; ,`` and space, `*`, `?` is prefixed with `^`. Then each
+ *     `%` is neutralized (below), since a caret does not stop `%VAR%`.
  *
  * Doing (2) first would escape the quotes (1) is about to add, and doing (1) only would
  * leave `&` live inside a quoted string for the tokenizer to find.
  *
- * ## The pass this does twice
+ * ## Batch files take a different path
  *
- * A `node_modules/.bin/<name>.cmd` shim is itself a batch file that invokes `cmd.exe` again,
- * so anything escaped once is unescaped once on the way in and arrives at the second
- * interpreter bare. Those arguments get pass (2) twice. `cross-spawn`'s suite grades this
- * directly (`should double escape when executing node_modules/.bin/<file>.cmd`) — on
- * Windows only, so on this machine the path is exercised by this package's own tests instead.
+ * A `.bat` or `.cmd` (an npm shim included) forwards its arguments with `%*` or reads them
+ * with `"%~1"`, and `cmd.exe` parses that line a second time after the first pass has
+ * consumed every caret. Caret escaping cannot survive that (BatBadBut, CVE-2024-24576), so
+ * batch arguments are quoted instead, with an inner `"` doubled: quotes keep metacharacters
+ * literal in both parses. This is `cross-spawn` 7.1's `escapeBatchArgument`, the same
+ * approach Rust took.
+ *
+ * ## What no escape can fix
+ *
+ * - `%VAR%` expands inside quotes and after a caret, so each `%` becomes `%%cd:~,%`: an empty
+ *   substring of `%cd%` that breaks the variable name apart.
+ * - CR and LF end a `cmd.exe` command and have no escape, so they are refused with a
+ *   `TypeError` rather than passed through.
+ * - `!VAR!` is inert because the shell runs with `/v:off`, not because of anything here.
  *
  * ## Written as a scan, not as a regular expression
  *
@@ -63,63 +73,72 @@
  */
 
 /**
- * Characters `cmd.exe` acts on before any quoting is considered. Exactly `cross-spawn`'s
- * set, which is Rob van der Woude's table of `cmd.exe` metacharacters.
+ * Characters `cmd.exe` acts on before any quoting is considered: `cross-spawn` 7.1's set,
+ * Rob van der Woude's table without `%`, which a caret does not stop (see `escapePercent`).
  */
-const META = new Set(['(', ')', ']', '[', '%', '!', '^', '"', '`', '<', '>', '&', '|', ';', ',', ' ', '*', '?']);
+const META = new Set(['(', ')', ']', '[', '!', '^', '"', '`', '<', '>', '&', '|', ';', ',', ' ', '*', '?']);
 
-/** Prefix every `cmd.exe` metacharacter with `^`. Applied once, or twice through a cmd-shim. */
+/** Prefix every `cmd.exe` metacharacter with `^`. */
 function caretEscape(text: string): string {
   let out = '';
   for (const ch of text) out += META.has(ch) ? `^${ch}` : ch;
   return out;
 }
 
-/**
- * Escape a command *name* for `cmd.exe`.
- *
- * Only pass (2): the command is not quoted, because `cmd.exe` resolves it before the C
- * runtime parses anything, and a quoted command with a caret in it is not found.
- */
-export function escapeCommand(command: string): string {
-  return caretEscape(command);
+/** CR and LF end the command and cannot be escaped, so a line holding one is refused. */
+function assertNoLineBreaks(text: string): void {
+  if (/[\r\n]/.test(text)) throw new TypeError('The command and its arguments cannot contain line breaks when executed through cmd.exe');
 }
 
+/** `%cd:~,%` expands to nothing, so `%%cd:~,%` leaves a `%` that starts no variable name. */
+const escapePercent = (text: string): string => text.replaceAll('%', '%%cd:~,%');
+
 /**
- * Escape one argument so `cmd.exe` and then the callee's argv parser both give it back
- * unchanged.
- *
- * `doubleEscape` is for a `node_modules/.bin/*.cmd` shim, which re-enters `cmd.exe`.
+ * Quote for the C runtime's argv parser: a run of backslashes before a `"` (written, or the
+ * closing one) is doubled, and the `"` itself becomes `escapedQuote`.
  */
-export function escapeArgument(argument: unknown, doubleEscape = false): string {
-  const text = `${argument as string}`;
+function quoteArgument(text: string, escapedQuote: string): string {
   let quoted = '"';
   let backslashes = 0;
-
   for (const ch of text) {
     if (ch === '\\') {
       backslashes += 1;
       continue;
     }
-    if (ch === '"') {
-      // The run before a quote is doubled, and the quote itself is escaped.
-      quoted += `${'\\'.repeat(backslashes * 2)}\\"`;
-      backslashes = 0;
-      continue;
-    }
-    quoted += `${'\\'.repeat(backslashes)}${ch}`;
+    quoted += ch === '"' ? `${'\\'.repeat(backslashes * 2)}${escapedQuote}` : `${'\\'.repeat(backslashes)}${ch}`;
     backslashes = 0;
   }
-  // A trailing run sits immediately before the closing quote, so it is doubled too —
-  // otherwise `bar\` closes as `"bar\"` and swallows the next argument.
-  quoted += `${'\\'.repeat(backslashes * 2)}"`;
-
-  const once = caretEscape(quoted);
-  return doubleEscape ? caretEscape(once) : once;
+  // A trailing run sits before the closing quote, so it is doubled too: otherwise `bar\`
+  // closes as `"bar\"` and swallows the next argument.
+  return `${quoted}${'\\'.repeat(backslashes * 2)}"`;
 }
 
-/** A `node_modules/.bin/<name>.cmd` shim, whose arguments cross two interpreters. */
-export const isCmdShim = (file: string): boolean => /node_modules[\\/]\.bin[\\/][^\\/]+\.cmd$/i.test(file);
+/**
+ * Escape a command *name* for `cmd.exe`: quoted, so the name cannot end early at a space,
+ * `,`, `;` or `=` and run something else. A name cannot hold `"` (`parse` strips them), and
+ * metacharacters are literal inside quotes. Batch files and everything else alike.
+ */
+export function escapeCommand(command: string): string {
+  assertNoLineBreaks(command);
+  return `"${escapePercent(command)}"`;
+}
+
+/** Escape one argument so `cmd.exe` and then the callee's argv parser give it back unchanged. */
+export function escapeArgument(argument: unknown): string {
+  const text = `${argument as string}`;
+  assertNoLineBreaks(text);
+  return escapePercent(caretEscape(quoteArgument(text, '\\"')));
+}
+
+/** Escape one argument to a batch file, which parses it twice: quoted, no carets. */
+export function escapeBatchArgument(argument: unknown): string {
+  const text = `${argument as string}`;
+  assertNoLineBreaks(text);
+  return escapePercent(quoteArgument(text, '""'));
+}
+
+/** A `.bat` or `.cmd`, whose arguments cross `cmd.exe` twice. */
+export const isBatchFile = (file: string): boolean => /\.(?:bat|cmd)$/i.test(file);
 
 /** A file Windows can execute directly, so no `cmd.exe` and no escaping are needed. */
 export const isDirectlyExecutable = (file: string): boolean => /\.(?:com|exe)$/i.test(file);
