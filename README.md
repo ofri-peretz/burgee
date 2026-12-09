@@ -712,6 +712,17 @@ reporting path — please do not open a public issue for a vulnerability.
 
 ---
 
+## 💖 Sponsors
+
+burgee is built in the open and funded by its users. [Sponsor on GitHub](https://github.com/sponsors/ofri-peretz)
+to put your logo here and in the docs: Bronze from $250/mo, Gold adds changelog credit and
+priority triage. Tiers and promises: [SPONSORS.md](./SPONSORS.md).
+
+<!-- sponsors-start -->
+<!-- sponsors-end -->
+
+---
+
 ## 📄 License
 
 MIT © [Ofri Peretz](https://github.com/ofri-peretz) — see [LICENSE](./LICENSE). Every
