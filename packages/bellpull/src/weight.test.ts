@@ -77,16 +77,16 @@ interface EntryRule {
 
 const RULES: Record<string, EntryRule> = {
   // Everything but the drop-in and the plugin host: run, the deadline, resolution, the three
-  // projections. Measured 18,314 B on 2026-09-15.
-  '.': { allow: [], budget: 19_000, denied: ['plugin.js', 'cross-spawn.js'] },
+  // projections. Measured 18,314 B on 2026-09-15; 19,969 B once cross-spawn 7.1.2's cmd.exe fixes landed.
+  '.': { allow: [], budget: 20_500, denied: ['plugin.js', 'cross-spawn.js'] },
   // Resolution alone — the part of this layer nobody contests, and a leaf by construction:
   // a program that only needs to find a binary does not load a spawner to do it. That is
   // also the design's "`which` ships first, and possibly alone". Measured 5,367 B.
   './which': { allow: [], budget: 6_500, denied: ['run.js', 'index.js', 'cross-spawn.js', 'plugin.js', 'project.js', 'enoent.js'] },
   // The drop-in for `cross-spawn` (212.2 M/wk), graded 72 / 72 by its own suite. It reaches
   // `ambient.js` — deliberately, and the only entry that does: a drop-in reads `process`
-  // because its callers expect it to. Measured 12,852 B.
-  './cross-spawn': { allow: [], budget: 14_000, denied: ['plugin.js', 'index.js', 'run.js', 'project.js'] },
+  // because its callers expect it to. Measured 12,852 B; 14,436 B with the 7.1.2 fixes.
+  './cross-spawn': { allow: [], budget: 15_000, denied: ['plugin.js', 'index.js', 'run.js', 'project.js'] },
   // The drop-in for node-which 7 (`which`, 50 M/wk), graded 5 / 5 by its own suite. Like
   // `./cross-spawn` it reaches `ambient.js` on purpose — a drop-in reads the process because
   // its callers expect it to — and so it is its own entry, keeping `./which` resolution alone.
