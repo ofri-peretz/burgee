@@ -29,8 +29,9 @@ interface Emit {
 
 const json = (value: unknown): string => JSON.stringify(value);
 
+const ESCAPED: Readonly<Record<string, string>> = { '<': '\\u003c', '>': '\\u003e', '/': '\\u002f', '\u2028': '\\u2028', '\u2029': '\\u2029' };
 /** `json`, with the characters that end a script or a line in older parsers written as `\u` escapes: for names that land inside generated code. */
-const safeJson = (value: unknown): string => json(value).replaceAll(/[<>/\u2028\u2029]/gu, (char) => `\\u${(char.codePointAt(0) as number).toString(16).padStart(4, '0')}`);
+const safeJson = (value: unknown): string => json(value).replaceAll(/[<>/\u2028\u2029]/gu, (char) => ESCAPED[char] as string);
 
 const FORMAT_ARBITRARY: Readonly<Record<Format, string>> = {
   date: "fc.date({ min: new Date('1970-01-01T00:00:00Z'), max: new Date('2099-12-31T00:00:00Z'), noInvalidDate: true }).map((d) => d.toISOString().slice(0, 10))",
