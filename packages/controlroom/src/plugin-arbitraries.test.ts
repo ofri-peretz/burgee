@@ -10,10 +10,9 @@
  * schema allows is one controlroom registers under its name, and one it refuses is refused as
  * E_PLUGIN_SCHEMA.
  *
- * Two things need care. The emitted arbitraries draw an object's named properties only, never the
- * entries its `additionalProperties` schema allows, so a drawn keymap's `keys` and `labels` are
- * always `{}`: this test draws those maps itself, from key specs caique reads, near misses and any
- * string. And the schema cannot spell caique's key grammar (`keys` is any string to any non-empty
+ * Two things need care. The emitted arbitraries draw a keymap's `keys` and `labels` entries from
+ * any string, which almost never names a key caique reads, so this test also draws those maps
+ * itself, from key specs caique reads, near misses and any string. And the schema cannot spell caique's key grammar (`keys` is any string to any non-empty
  * string), so controlroom refuses more than the schema does there, and only there: a spec caique
  * cannot read. The model below says so in one line rather than hiding it.
  */
@@ -118,13 +117,21 @@ describe('contract-properties end state · controlroom imports its generated arb
     expect([SCHEMA.$defs.keymaps.additionalProperties.$ref, SCHEMA.$defs.panes.additionalProperties.$ref]).toEqual(['#/$defs/keymap', '#/$defs/pane']);
   });
 
-  it('a raw generated keymap and pane are accepted: every draw is one the schema allows', () => {
+  it('a raw generated keymap and pane are accepted exactly when caique reads every drawn key spec', () => {
+    let accepted = 0;
+    let unread = 0;
     fc.assert(
       fc.property(mapKey, keymapValue, paneValue, (name, keymap, pane) => {
-        expect(verdict(plugin({ keymaps: { [name]: keymap }, panes: { [name]: pane } }))).toBeUndefined();
+        expect(schemaAllowsKeymap(keymap) && schemaAllowsPane(pane)).toBe(true);
+        const reads = Object.keys(keymap['keys'] as Dict).every(caiqueReads);
+        if (reads) accepted += 1;
+        else unread += 1;
+        expect(verdict(plugin({ keymaps: { [name]: keymap }, panes: { [name]: pane } }))).toBe(reads ? undefined : 'E_PLUGIN_SCHEMA');
       }),
       { numRuns: 300, seed: 1 },
     );
+    expect(accepted).toBeGreaterThan(0);
+    expect(unread).toBeGreaterThan(0);
   });
 
   it('controlroom accepts a pane exactly when the schema does', () => {

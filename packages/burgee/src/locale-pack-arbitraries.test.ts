@@ -11,9 +11,11 @@
  *
  * Two things the schema cannot say are held fixed rather than drawn. The language tag is `ja`:
  * the schema lists `zero`…`other` for a plural message, and only the locale decides which of them
- * are required (`ja` selects `other` alone, so `{ other }` is complete there). And `pattern` is
- * not generated (`notGenerated` says so), so the agreement is checked on the raw values: burgee
- * accepts the messages exactly when every text matches its id's `pattern`, read from the schema.
+ * are required (`ja` selects `other` alone, so `{ other }` is complete there, and any other form
+ * the schema's `propertyNames` allows is one too many). And `pattern` and `propertyNames` are not
+ * generated (`notGenerated` says so), so the agreement is checked on the raw values: burgee
+ * accepts the messages exactly when every text matches its id's `pattern` and every plural names
+ * only forms the schema lists, read from the schema, and `ja`'s `other` alone.
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -32,7 +34,7 @@ const messagesValue = arbitraries['messages value'] as fc.Arbitrary<Messages>;
 
 interface MessageSchema {
   readonly pattern?: string;
-  readonly anyOf?: readonly [{ readonly pattern: string }, { readonly additionalProperties: { readonly pattern: string } }];
+  readonly anyOf?: readonly [{ readonly pattern: string }, { readonly propertyNames: { readonly enum: readonly string[] }; readonly additionalProperties: { readonly pattern: string } }];
 }
 const IDS = SCHEMA.$defs.messages.properties as unknown as Record<string, MessageSchema>;
 
@@ -43,11 +45,19 @@ const patternOf = (id: string, plural: boolean): RegExp => {
   return new RegExp(source as string, 'u');
 };
 
-/** The schema's verdict on the one keyword the generator does not hold to here. */
+/** The plural forms the schema lists for `id`. */
+const formsOf = (id: string): readonly string[] => (IDS[id] as MessageSchema).anyOf?.[1].propertyNames.enum ?? [];
+
+/** The schema's verdict on the keywords the generator does not hold to here. */
 const allowed = (messages: Messages): boolean =>
   Object.entries(messages).every(([id, message]) =>
-    typeof message === 'string' ? patternOf(id, false).test(message) : Object.values(message).every((text) => patternOf(id, true).test(text)),
+    typeof message === 'string'
+      ? patternOf(id, false).test(message)
+      : Object.entries(message).every(([form, text]) => formsOf(id).includes(form) && patternOf(id, true).test(text)),
   );
+
+/** `ja` selects `other` alone: a plural with any other form is one the locale refuses, though the schema allows it. */
+const japanese = (messages: Messages): boolean => Object.values(messages).every((message) => typeof message === 'string' || Object.keys(message).join() === 'other');
 
 /** What `checkLocales` says: `undefined` for accepted, the refusal's code otherwise. */
 const verdict = (pack: unknown): string | undefined => {
@@ -65,26 +75,36 @@ const inJapanese = (messages: Messages): Pack => ({ name: 'generated', contract:
 /** Take the braces out of every text, so no placeholder is stray and the accepted branch is reached on every run. */
 const plain = (text: string): string => text.replaceAll(/[{}]/gu, '');
 const anchored = messagesValue.map(
-  (messages): Messages => Object.fromEntries(Object.entries(messages).map(([id, m]) => [id, typeof m === 'string' ? plain(m) : Object.fromEntries(Object.entries(m).map(([form, text]) => [form, plain(text)]))])),
+  (messages): Messages => Object.fromEntries(Object.entries(messages).map(([id, m]) => [id, typeof m === 'string' ? plain(m) : { other: plain(m.other as string) }])),
 );
 
 describe('contract-properties end state · burgee imports the arbitraries of its locale pack schema', () => {
   it('the generated module names the pack and its messages, and says which keywords it does not hold to', () => {
-    expect(Object.keys(arbitraries)).toEqual([ROOT, 'messages value']);
+    expect(Object.keys(arbitraries)).toEqual([ROOT, 'messages value', '#/$defs/messages']);
     // Read, not assumed: if the generator learns one of these, the property it gates can tighten.
-    expect(notGenerated.filter(({ key }) => key === ROOT).map(({ keyword }) => keyword)).toEqual(['minProperties', 'propertyNames']);
+    expect(notGenerated.filter(({ key }) => key === ROOT).map(({ keyword }) => keyword)).toEqual(['minProperties', 'propertyNames', 'via #/$defs/messages']);
     expect(notGenerated.filter(({ key }) => key === 'messages value').map(({ keyword }) => keyword)).toContain('pattern');
   });
 
-  it('a pack with no language (what the generator draws for the root) is refused, as the schema’s minProperties does', () => {
+  it('a pack with no language is refused, as the schema’s minProperties does, and any drawn pack is judged, never thrown past', () => {
+    let empty = 0;
+    let withLanguages = 0;
     fc.assert(
       fc.property(packValue, (pack) => {
         expect(SCHEMA.properties.locales.minProperties).toBe(1);
-        expect(Object.keys(pack.locales)).toEqual([]);
-        expect(verdict(pack)).toBe('E_PLUGIN_SCHEMA');
+        if (Object.keys(pack.locales).length === 0) {
+          empty += 1;
+          expect(verdict(pack)).toBe('E_PLUGIN_SCHEMA');
+        } else {
+          // Drawn tags and plural forms are not held to (`notGenerated`), so only the verdict's shape is fixed here.
+          withLanguages += 1;
+          expect([undefined, 'E_PLUGIN_SCHEMA']).toContain(verdict(pack));
+        }
       }),
       { numRuns: 200, seed: 1 },
     );
+    expect(empty).toBeGreaterThan(0);
+    expect(withLanguages).toBeGreaterThan(0);
   });
 
   it('generated messages are accepted exactly when the schema allows every text', () => {
@@ -92,7 +112,7 @@ describe('contract-properties end state · burgee imports the arbitraries of its
     let refused = 0;
     fc.assert(
       fc.property(messagesValue, (messages) => {
-        if (allowed(messages)) {
+        if (allowed(messages) && japanese(messages)) {
           accepted += 1;
           expect(verdict(inJapanese(messages))).toBeUndefined();
         } else {
