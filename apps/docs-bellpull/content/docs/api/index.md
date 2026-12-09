@@ -25,23 +25,23 @@ function ambientRuntime(): Runtime;
 
 ### escapeArgument
 
-Escape one argument so `cmd.exe` and then the callee's argv parser both give it back
-unchanged.
+Escape one argument so `cmd.exe` and then the callee's argv parser give it back unchanged.
 
 ```ts
-function escapeArgument(argument: unknown, doubleEscape?: boolean): string;
+function escapeArgument(argument: unknown): string;
 ```
 
 | Parameter | Type |
 | :-- | :-- |
 | `argument` | `unknown` |
-| `doubleEscape` (optional) | `boolean` |
 
 **Returns** `string`
 
 ### escapeCommand
 
-Escape a command *name* for `cmd.exe`.
+Escape a command *name* for `cmd.exe`: quoted, so the name cannot end early at a space,
+`,`, `;` or `=` and run something else. A name cannot hold `"` (`parse` strips them), and
+metacharacters are literal inside quotes. Batch files and everything else alike.
 
 ```ts
 function escapeCommand(command: string): string;
