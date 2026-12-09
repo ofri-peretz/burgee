@@ -172,4 +172,14 @@ packages/caique/src/schema.json --emit` (the generator holds to every keyword on
 functions, every draw registers and is drawn for its kind; a dropped `static` is refused as `E_NO_STATIC_PROJECTION`
 and a `sample` the schema refuses as `E_PLUGIN_SCHEMA`. No disagreement found. Lock red with caique adopted and no test
 importing the module, green with it. Known gap: the schema's `widgets` names no `propertyNames`, so it allows the six
-built-in kinds and an empty kind that `validate` refuses. Pending: closeout, controlroom, linegauge, roundel, seniority.
+built-in kinds and an empty kind that `validate` refuses.
+
+**Sixth package (closeout), built 2026-12-09.** closeout's `validate` reads the family schema's `handlers`
+(`$defs/handler`), so `closeout/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by
+`contractdiff props packages/closeout/src/schema.json --emit`. The generator skips one keyword on the handler, `phase`'s
+`pattern`, so the test reads that pattern from the schema and judges each draw with it. A raw draw (plain JSON `run`) is
+refused as `E_PLUGIN_SCHEMA`; with `run` a function, closeout accepts a handler exactly when the schema does (the draw
+also tries closeout's own phases and near misses); an allowed handler is registered and ordered in its phase; a dropped
+`name` or `run` is refused. No disagreement found. Property red with `validate` admitting every closeout phase
+(counterexample `{"name":" ","phase":"restore"}`), lock red with closeout adopted and no module. Pending: controlroom,
+linegauge, roundel, seniority.
