@@ -29,6 +29,9 @@ interface Emit {
 
 const json = (value: unknown): string => JSON.stringify(value);
 
+/** `json`, with the characters that end a script or a line in older parsers written as `\u` escapes: for names that land inside generated code. */
+const safeJson = (value: unknown): string => json(value).replaceAll(/[<>/\u2028\u2029]/gu, (char) => `\\u${(char.codePointAt(0) as number).toString(16).padStart(4, '0')}`);
+
 const FORMAT_ARBITRARY: Readonly<Record<Format, string>> = {
   date: "fc.date({ min: new Date('1970-01-01T00:00:00Z'), max: new Date('2099-12-31T00:00:00Z'), noInvalidDate: true }).map((d) => d.toISOString().slice(0, 10))",
   'date-time': "fc.date({ min: new Date('1970-01-01T00:00:00Z'), max: new Date('2099-12-31T00:00:00Z'), noInvalidDate: true }).map((d) => d.toISOString())",
@@ -142,7 +145,7 @@ const object = (emit: Emit, schema: Dict): string => {
   if (!isDict(extra)) return known;
   // A name it declares is held to that property's schema, never the map's, so extra entries never take one.
   const declared = Object.keys(properties);
-  const names = declared.length === 0 ? 'fc.string()' : `fc.string().filter((key) => !${json(declared)}.includes(key))`;
+  const names = declared.length === 0 ? 'fc.string()' : `fc.string().filter((key) => !${safeJson(declared)}.includes(key))`;
   return `fc.tuple(${known}, fc.dictionary(${names}, ${arbitrary(emit, extra)}, { maxKeys: 4 })).map(([known, more]) => ({ ...more, ...known }))`;
 };
 
