@@ -98,8 +98,8 @@ describe('emitArbitraries', () => {
   });
 
   it('escapes a declared name that could end a script or a line, and still never draws it', async () => {
-    const odd = '</script>\u2028/';
-    expect(line({ type: 'object', properties: { [odd]: { type: 'null' } }, additionalProperties: { const: 1 } })).toContain('!["\\u003c\\u002fscript\\u003e\\u2028\\u002f"].includes(key)');
+    const odd = '</script>\u2028\u2029/';
+    expect(line({ type: 'object', properties: { [odd]: { type: 'null' } }, additionalProperties: { const: 1 } })).toContain('!["\\u003c\\u002fscript\\u003e\\u2028\\u2029\\u002f"].includes(key)');
     const module = await valid(single({ type: 'object', properties: { [odd]: { type: 'null' } }, additionalProperties: { const: 1 } }));
     for (const value of fc.sample(module.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 200, seed: 5 })) if (odd in value) expect(value[odd]).toBeNull();
   });
