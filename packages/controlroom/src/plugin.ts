@@ -48,9 +48,21 @@ export class PluginError extends Error {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStrings = (v: unknown): boolean => isRecord(v) && Object.values(v).every((s) => typeof s === 'string' && s !== '');
 
+/**
+ * A field controlroom does not read is a setting that silently does nothing (`label` for `labels`).
+ * Refused here, as the schema's `additionalProperties: false` refuses it, so the two give one verdict.
+ */
+function refuseUnknown(at: string, def: Record<string, unknown>, known: readonly string[]): void {
+  const unknown = Object.keys(def).find((key) => !known.includes(key));
+  if (unknown !== undefined) {
+    throw new PluginError('E_PLUGIN_SCHEMA', `${at}.${unknown} is not a field controlroom reads`, `the fields it reads are ${known.map((k) => `\`${k}\``).join(' and ')}; rename it to one of them, or remove it`);
+  }
+}
+
 function validateKeymap(name: string, def: unknown): void {
   if (!isRecord(def) || !isStrings(def['keys'])) throw new PluginError('E_PLUGIN_SCHEMA', `keymaps.${name}.keys must map key specs to action names`, "write `keys: { left: 'tab.prev' }`");
   if (def['labels'] !== undefined && !isStrings(def['labels'])) throw new PluginError('E_PLUGIN_SCHEMA', `keymaps.${name}.labels must map action names to labels`, "write `labels: { 'tab.prev': 'switch tab' }`");
+  refuseUnknown(`keymaps.${name}`, def, ['keys', 'labels']);
   for (const spec of Object.keys(def['keys'] as Record<string, string>)) {
     try {
       canonical(spec);
@@ -67,6 +79,7 @@ function validatePane(name: string, def: unknown): void {
     throw new PluginError('E_PLUGIN_SCHEMA', `panes.${name} must name the flagstaff component that draws it`, "write `component: 'log-tail'`");
   }
   if (def['label'] !== undefined && typeof def['label'] !== 'string') throw new PluginError('E_PLUGIN_SCHEMA', `panes.${name}.label must be a string`, 'make the label the text a pipe prints above the pane');
+  refuseUnknown(`panes.${name}`, def, ['component', 'label']);
 }
 
 /** Refuse what the schema refuses, and say why. */

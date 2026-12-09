@@ -181,5 +181,16 @@ built-in kinds and an empty kind that `validate` refuses.
 refused as `E_PLUGIN_SCHEMA`; with `run` a function, closeout accepts a handler exactly when the schema does (the draw
 also tries closeout's own phases and near misses); an allowed handler is registered and ordered in its phase; a dropped
 `name` or `run` is refused. No disagreement found. Property red with `validate` admitting every closeout phase
-(counterexample `{"name":" ","phase":"restore"}`), lock red with closeout adopted and no module. Pending: controlroom,
-linegauge, roundel, seniority.
+(counterexample `{"name":" ","phase":"restore"}`), lock red with closeout adopted and no module.
+
+**Seventh package (controlroom), built 2026-12-09.** controlroom's `validate` reads the family schema's `keymaps` and
+`panes` (`$defs/keymap`, `$defs/pane`), so `controlroom/src/plugin-arbitraries.test.ts` imports
+`__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props packages/controlroom/src/schema.json --emit`. The
+emitted arbitraries draw named properties only, never the entries an `additionalProperties` schema allows, so a drawn
+keymap's `keys` and `labels` are always `{}` and `notGenerated` does not say so; the test draws those maps itself (key
+specs caique reads, near misses, any string). The schema cannot spell caique's key grammar, so the model holds a keymap
+to the schema and to "caique reads every key spec". Found: `validate` accepted a keymap or pane field it does not read
+(counterexamples `{"keys":{},"":"extra"}` and `{"component":" ","":"extra"}`), which the schema's
+`additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). Lock red with controlroom
+adopted and no test importing the module, green with it. Next at the source: `--emit` should draw `additionalProperties`
+entries, or list the keyword in `notGenerated`. Pending: linegauge, roundel, seniority.
