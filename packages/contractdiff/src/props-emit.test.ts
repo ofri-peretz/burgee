@@ -86,6 +86,17 @@ describe('emitArbitraries', () => {
     await valid(single(schema));
   });
 
+  it('draws entries a map-type object allows, never under a name it declares', async () => {
+    const schema = { type: 'object', required: ['id'], properties: { id: { type: 'string' }, label: { type: 'boolean' } }, additionalProperties: { type: 'integer', minimum: 0 } };
+    const module = await valid(single(schema));
+    const values = fc.sample(module.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 200, seed: 3 });
+    const extras = values.flatMap((value) => Object.keys(value).filter((key) => key !== 'id' && key !== 'label'));
+    expect(extras.length).toBeGreaterThan(0);
+    expect(values.every((value) => value.label === undefined || typeof value.label === 'boolean')).toBe(true);
+    const map = await valid(single({ type: 'object', additionalProperties: { $ref: '#/$defs/Count' } }, { $defs: { Count: { type: 'integer' } } }));
+    expect(fc.sample(map.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 100, seed: 4 }).some((value) => Object.keys(value).length > 0)).toBe(true);
+  });
+
   it('holds to OpenAPI 3.0 bounds and nullable', async () => {
     const schema = { type: 'integer', nullable: true, minimum: 1, exclusiveMinimum: true, maximum: 3, exclusiveMaximum: true };
     const module = await valid(single(schema, { openapi: '3.0.3' }));
@@ -174,7 +185,10 @@ describe('emitArbitraries', () => {
     ["fc.tuple(fc.tuple(fc.constant(\"x\"), fc.constant(\"y\")), fc.constant([]), fc.integer({ min: 1, max: 1 })).map(([head, tail, cut]) => (cut < head.length ? head.slice(0, cut) : [...head, ...tail]))", { type: 'array', prefixItems: [{ const: 'x' }, { const: 'y' }], items: { type: 'string' }, minItems: 1, maxItems: 1 }],
     ["fc.record({ \"a\": fc.constant(null) }, { requiredKeys: [] })", { type: 'object', properties: { a: { type: 'null' } } }],
     ["fc.record({ \"a\": fc.constant(null), \"n\": fc.jsonValue() }, { requiredKeys: [\"a\",\"n\"] })", { type: 'object', required: ['a', 'n'], properties: { a: { type: 'null' } } }],
-    ["fc.record({ \"n\": fc.constant(1) }, { requiredKeys: [\"n\"] })", { type: 'object', required: ['n'], additionalProperties: { const: 1 } }],
+    ["fc.tuple(fc.record({ \"n\": fc.constant(1) }, { requiredKeys: [\"n\"] }), fc.dictionary(fc.string(), fc.constant(1), { maxKeys: 4 })).map(([known, more]) => ({ ...more, ...known }))", { type: 'object', required: ['n'], additionalProperties: { const: 1 } }],
+    ["fc.tuple(fc.record({ \"a\": fc.boolean() }, { requiredKeys: [] }), fc.dictionary(fc.string().filter((key) => ![\"a\"].includes(key)), fc.integer(), { maxKeys: 4 })).map(([known, more]) => ({ ...more, ...known }))", { type: 'object', properties: { a: { type: 'boolean' } }, additionalProperties: { type: 'integer' } }],
+    ["fc.record({ \"a\": fc.boolean() }, { requiredKeys: [] })", { type: 'object', properties: { a: { type: 'boolean' } }, additionalProperties: false }],
+    ["fc.record({ \"a\": fc.boolean() }, { requiredKeys: [] })", { type: 'object', properties: { a: { type: 'boolean' } }, additionalProperties: true }],
     ["fc.oneof(fc.constant(null), fc.boolean())", { type: ['null', 'boolean'] }],
     ["fc.boolean()", { anyOf: [], type: 'boolean' }],
     ["fc.string()", { allOf: [{ type: 'string' }, { maxLength: 2 }] }],

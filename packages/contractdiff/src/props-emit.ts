@@ -137,7 +137,13 @@ const object = (emit: Emit, schema: Dict): string => {
   const required = Array.isArray(schema.required) ? schema.required.map(String) : [];
   const extra: unknown = schema.additionalProperties ?? true;
   const entries = [...Object.keys(properties).map((name) => [name, arbitrary(emit, properties[name])]), ...required.filter((name) => !has(properties, name)).map((name) => [name, arbitrary(emit, extra)])];
-  return `fc.record({ ${entries.map(([name, value]) => `${json(name)}: ${String(value)}`).join(', ')} }, { requiredKeys: ${json(required)} })`;
+  const known = `fc.record({ ${entries.map(([name, value]) => `${json(name)}: ${String(value)}`).join(', ')} }, { requiredKeys: ${json(required)} })`;
+  // Only a schema for the other names makes a map: `true` stays a record (every value still meets it), `false` allows none.
+  if (!isDict(extra)) return known;
+  // A name it declares is held to that property's schema, never the map's, so extra entries never take one.
+  const declared = Object.keys(properties);
+  const names = declared.length === 0 ? 'fc.string()' : `fc.string().filter((key) => !${json(declared)}.includes(key))`;
+  return `fc.tuple(${known}, fc.dictionary(${names}, ${arbitrary(emit, extra)}, { maxKeys: 4 })).map(([known, more]) => ({ ...more, ...known }))`;
 };
 
 const TYPED: Readonly<Record<string, (emit: Emit, schema: Dict) => string>> = {

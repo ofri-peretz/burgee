@@ -7,7 +7,8 @@
  * `scripts/published-arbitraries-lock.test.ts` fails when it drifts from what `--emit` writes
  * today). The property is the agreement between the published schema and the host: a plugin the
  * schema allows is one `validate` accepts, unless it declares a newer contract than this
- * flagstaff knows, which is the one rule the host adds and the schema cannot say.
+ * flagstaff knows or a component whose `static` is not a function, the two rules the host adds
+ * and the schema cannot say.
  *
  * `notGenerated` lists the keywords an arbitrary does not hold to; as the module asks, those
  * values are filtered with the schema itself (`check`, the family's walker), so nothing the
@@ -42,28 +43,38 @@ describe('contract-properties end state · flagstaff imports its generated arbit
     expect(Object.keys(arbitraries)).toEqual(expect.arrayContaining(['schema value', 'spinner value', 'border value', 'component value']));
     // Read, not assumed: a keyword the generator learns to hold to leaves this list, and the
     // filter below stops being needed for it.
-    expect(notGenerated.map(({ keyword }) => keyword)).toEqual(['propertyNames']);
+    expect(notGenerated.map(({ keyword }) => keyword)).toEqual(['pattern', 'propertyNames']);
   });
 
-  it('a plugin the schema allows is accepted, or refused only for a newer contract', () => {
+  it('a plugin the schema allows is accepted, or refused only for a newer contract or a static that is no function', () => {
     let accepted = 0;
     let newer = 0;
+    let notFunction = 0;
     fc.assert(
       fc.property(arbitraries['schema value'].filter(allowed), (plugin) => {
-        const contract = (plugin as { contract?: number }).contract ?? CONTRACT;
+        const { contract = CONTRACT, components = {} } = plugin as { contract?: number; components?: Record<string, { static: unknown }> };
+        // The schema cannot say a component's `static` is a function (`{}` allows any value): the
+        // generator draws data there, so the same plugin is judged as drawn and with functions.
+        const withFunctions = { ...(plugin as object), components: Object.fromEntries(Object.entries(components).map(([name, component]) => [name, { ...component, static: () => 'done' }])) };
         if (contract > CONTRACT) {
           newer += 1;
           expect(verdict(plugin)).toBe('E_PLUGIN_CONTRACT');
-        } else {
-          accepted += 1;
-          expect(verdict(plugin)).toBeUndefined();
+          expect(verdict(withFunctions)).toBe('E_PLUGIN_CONTRACT');
+          return;
         }
+        accepted += 1;
+        expect(verdict(withFunctions)).toBeUndefined();
+        if (Object.keys(components).length > 0) {
+          notFunction += 1;
+          expect(verdict(plugin)).toBe('E_NO_STATIC_PROJECTION');
+        } else expect(verdict(plugin)).toBeUndefined();
       }),
       { numRuns: 500, seed: 1 },
     );
-    // Both branches are reached, or the property is checking one of them only.
+    // Every branch is reached, or the property is checking some of them only.
     expect(accepted).toBeGreaterThan(0);
     expect(newer).toBeGreaterThan(0);
+    expect(notFunction).toBeGreaterThan(0);
   });
 
   it('a spinner and a border the schema allows are accepted inside a plugin', () => {
