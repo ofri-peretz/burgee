@@ -3,6 +3,14 @@ title: Changelog
 description: "Every release of controlroom, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 2.0.6
+
+### Patch Changes
+
+- [#2062](https://github.com/ofri-peretz/burgee/pull/2062) [`77f0643`](https://github.com/ofri-peretz/burgee/commit/77f06438f902607068546cac379f4220fb754868) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `validate` refuses a keymap or pane field controlroom does not read (`label` for `labels`, `title` on a pane) as
+  `E_PLUGIN_SCHEMA`, naming the fields it reads. The published schema's `additionalProperties: false` already refused
+  them; until now controlroom kept the plugin and ignored the field.
+
 ## 2.0.5
 
 ### Patch Changes

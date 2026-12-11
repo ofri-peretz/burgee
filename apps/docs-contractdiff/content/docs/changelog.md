@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of contractdiff, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.1.7
+
+### Patch Changes
+
+- [#2064](https://github.com/ofri-peretz/burgee/pull/2064) [`46fe8af`](https://github.com/ofri-peretz/burgee/commit/46fe8af0fb2a835a40ae25ba5386a20112cc5d04) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `props --emit` now draws the entries of a map-type object: where `additionalProperties` is a schema, the generated arbitrary adds up to four entries under names the object does not declare, each drawn from that schema. Before, every such object was drawn as `{}` (or with its declared properties only), and `notGenerated` did not say so.
+
 ## 1.1.6
 
 ### Patch Changes
