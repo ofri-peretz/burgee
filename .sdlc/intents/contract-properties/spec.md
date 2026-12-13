@@ -194,3 +194,16 @@ to the schema and to "caique reads every key spec". Found: `validate` accepted a
 `additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). Lock red with controlroom
 adopted and no test importing the module, green with it. Next at the source: `--emit` should draw `additionalProperties`
 entries, or list the keyword in `notGenerated`. Pending: linegauge, roundel, seniority.
+
+**Eighth package (seniority), built 2026-12-13.** seniority's `validate` reads the family schema's `sources`
+(`$defs/source`), so `seniority/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by
+`contractdiff props packages/seniority/src/schema.json --emit`. The generator holds to every keyword on the source
+(`notGenerated` lists none), and the test checks that the schema's rank bounds are `RANK.flag + 1` and
+`RANK.default - 1`. Two host rules sit outside the schema and the properties state them: `read` must be a function (the
+schema only describes it), and a source gives exactly one of `values` or `read` (the schema's description says so, no
+keyword holds it). A raw draw is accepted exactly when it has `values` and no `read`; with `read` a function, seniority
+accepts a source exactly when the schema does and it gives one answer (the draw also tries ranks 0, 40, -1, 1.5 and
+`'10'`, and `values`/`location` of the wrong kind); an accepted source is read at its rank, sorted, with its
+`location`; a dropped `rank` is refused. No disagreement found. Property red with `validate` admitting rank 40
+(counterexample `{"rank":40,"values":{}}`) and with the `location` check removed; lock red with seniority adopted and no
+module. Pending: linegauge, roundel.
