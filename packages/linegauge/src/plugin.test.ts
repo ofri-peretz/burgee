@@ -117,6 +117,12 @@ describe('a refused plugin says what is wrong and what to do (R6)', () => {
     expect(first?.fix).toContain('which terminal');
   });
 
+  it('refuses a field the schema does not name, which would otherwise register and be ignored', () => {
+    expect(problems({ name: 'x', widths: { bad: { ranges: [[1, 2]], columns: 2, why: 'w', reason: 'typo' } } })).toEqual([
+      { code: 'E_PLUGIN_SCHEMA', line: 'widths.bad.reason is not a field of a width override', fix: 'an override has only ranges, columns and why' },
+    ]);
+  });
+
   it('ignores every key another package in the family reads', () => {
     expect(problems({ name: 'x', spinners: { dots: {} }, tokens: { error: 'red' }, capabilities: {} })).toEqual([]);
   });

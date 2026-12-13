@@ -48,8 +48,9 @@ interface Adopted {
  * family schema's `widgets`, so its arbitraries come from the family schema it publishes. closeout
  * is the same: its `validate` reads the family schema's `handlers` (`$defs/handler`), and so is
  * controlroom, whose `validate` reads `keymaps` and `panes` (`$defs/keymap`, `$defs/pane`), and
- * roundel, whose `validate` reads the family schema's `tokens`, and seniority, whose `validate`
- * reads `sources` (`$defs/source`).
+ * roundel, whose `validate` reads the family schema's `tokens`, seniority, whose `validate`
+ * reads `sources` (`$defs/source`), and linegauge, whose `validate` reads `widths`
+ * (`$defs/widthOverride`).
  */
 const ADOPTED: Readonly<Record<string, Adopted>> = {
   flagstaff: { contract: 'packages/flagstaff/src/plugin.schema.json', module: 'packages/flagstaff/src/__fixtures__/plugin-arbitraries.ts' },
@@ -59,12 +60,13 @@ const ADOPTED: Readonly<Record<string, Adopted>> = {
   caique: { contract: 'packages/caique/src/schema.json', module: 'packages/caique/src/__fixtures__/plugin-arbitraries.ts' },
   closeout: { contract: 'packages/closeout/src/schema.json', module: 'packages/closeout/src/__fixtures__/plugin-arbitraries.ts' },
   controlroom: { contract: 'packages/controlroom/src/schema.json', module: 'packages/controlroom/src/__fixtures__/plugin-arbitraries.ts' },
+  linegauge: { contract: 'packages/linegauge/src/schema.json', module: 'packages/linegauge/src/__fixtures__/plugin-arbitraries.ts' },
   roundel: { contract: 'packages/roundel/src/schema.json', module: 'packages/roundel/src/__fixtures__/plugin-arbitraries.ts' },
   seniority: { contract: 'packages/seniority/src/schema.json', module: 'packages/seniority/src/__fixtures__/plugin-arbitraries.ts' },
 };
 
 /** Published with a contract, arbitraries not imported yet: one loop iteration per row. */
-const PENDING: readonly string[] = ['linegauge'];
+const PENDING: readonly string[] = [];
 
 const emitCommand = (row: Adopted): string => `node packages/contractdiff/dist/bin.js props ${row.contract} --emit ${row.module}`;
 

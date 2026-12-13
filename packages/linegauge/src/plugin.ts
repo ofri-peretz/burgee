@@ -144,6 +144,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 const MAX_CODE_POINT = 0x10_ff_ff;
 const MAX_COLUMNS = 2;
+const OVERRIDE_FIELDS = new Set(['ranges', 'columns', 'why']);
 
 /** One range, checked the way the schema declares it: `[low, high]`, both in range, low first. */
 function rangeProblem(label: string, range: unknown): string | undefined {
@@ -179,6 +180,16 @@ function headerProblems(plugin: Record<string, unknown>): Problem[] {
   return out;
 }
 
+/**
+ * The schema's `additionalProperties: false`: a misspelt field (`column`, `reason`) would
+ * otherwise register clean and be ignored, the same silent no-op a reversed range is.
+ */
+function unknownFields(name: string, value: Record<string, unknown>): Problem[] {
+  return Object.keys(value)
+    .filter((key) => !OVERRIDE_FIELDS.has(key))
+    .map((key) => ({ code: 'E_PLUGIN_SCHEMA', line: `widths.${name}.${key} is not a field of a width override`, fix: 'an override has only ranges, columns and why' }));
+}
+
 /** One override: its ranges, its column count, and the provenance this host insists on. */
 function overrideProblems(name: string, value: unknown): Problem[] {
   if (!isRecord(value)) return [{ code: 'E_PLUGIN_SCHEMA', line: `widths.${name} is not an object`, fix: 'each override is { ranges, columns, why }' }];
@@ -203,6 +214,7 @@ function overrideProblems(name: string, value: unknown): Problem[] {
       fix: 'say which terminal or font disagrees, and how you measured it — ambiguous width is wrong often enough that the next reader needs the provenance',
     });
   }
+  out.push(...unknownFields(name, value));
   return out;
 }
 

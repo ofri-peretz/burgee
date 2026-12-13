@@ -217,4 +217,13 @@ a leading space, five digits). The one host rule the schema does not state is ve
 than roundel's is refused as `E_PLUGIN_CONTRACT`. A raw draw and a near draw get the verdict the schema predicts; allowed
 tokens are registered and the last plugin to name a token wins it; a missing `name` is refused. No disagreement found.
 Property red under four sabotages of `validate` (an eleventh name, a case-sensitive colour, an unanchored start or end,
-skipping maps over four entries), lock red with roundel adopted and no module. Pending: linegauge.
+skipping maps over four entries), lock red with roundel adopted and no module.
+
+**Tenth package (linegauge), built 2026-12-13.** linegauge's `validate` reads the family schema's `widths`
+(`$defs/widthOverride`, ranges `$defs/widthRange`), so `linegauge/src/plugin-arbitraries.test.ts` imports
+`__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props packages/linegauge/src/schema.json --emit`. No
+keyword is skipped on the override. The schema cannot say that a `[low, high]` range runs forwards, so the model holds an
+override to the schema and to "every range runs forwards" (raw draws: both outcomes seen at seed 1). Found: `validate`
+accepted an override field it does not read (counterexample `{"ranges":[[0,0]],"columns":0,"why":" ","":"extra"}`),
+which the schema's `additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). With linegauge,
+every package that publishes a contract imports its arbitraries; nothing is pending.
