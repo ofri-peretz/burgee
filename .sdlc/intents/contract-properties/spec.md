@@ -206,4 +206,15 @@ accepts a source exactly when the schema does and it gives one answer (the draw 
 `'10'`, and `values`/`location` of the wrong kind); an accepted source is read at its rank, sorted, with its
 `location`; a dropped `rank` is refused. No disagreement found. Property red with `validate` admitting rank 40
 (counterexample `{"rank":40,"values":{}}`) and with the `location` check removed; lock red with seniority adopted and no
-module. Pending: linegauge, roundel.
+module.
+
+**Ninth package (roundel), built 2026-12-13.** roundel's `validate` reads the family schema's `tokens` (and `name`,
+`contract`), so `roundel/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by
+`contractdiff props packages/roundel/src/schema.json --emit`. `tokens` is made of the two keywords the generator skips
+(`propertyNames.enum`, the ten names; `pattern`, `#rrggbb`), so the test reads both from the schema and judges each draw
+with them, and also draws the ten names and real colours next to near misses (`Error`, `__proto__`, a trailing newline,
+a leading space, five digits). The one host rule the schema does not state is version negotiation: a contract newer
+than roundel's is refused as `E_PLUGIN_CONTRACT`. A raw draw and a near draw get the verdict the schema predicts; allowed
+tokens are registered and the last plugin to name a token wins it; a missing `name` is refused. No disagreement found.
+Property red under four sabotages of `validate` (an eleventh name, a case-sensitive colour, an unanchored start or end,
+skipping maps over four entries), lock red with roundel adopted and no module. Pending: linegauge.
