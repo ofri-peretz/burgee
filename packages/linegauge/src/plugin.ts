@@ -204,10 +204,18 @@ function overrideProblems(name: string, value: unknown): Problem[] {
       fix: 'say which terminal or font disagrees, and how you measured it — ambiguous width is wrong often enough that the next reader needs the provenance',
     });
   }
-  // A field linegauge does not read is a setting that silently does nothing (`column` for
-  // `columns`); refused as the schema's `additionalProperties: false` refuses it.
-  for (const key in value) if (!OVERRIDE_FIELDS.includes(key)) out.push({ code: 'E_PLUGIN_SCHEMA', line: `widths.${name}.${key} is not a field linegauge reads`, fix: 'use ranges, columns or why, or remove it' });
+  out.push(...unknownFields(name, value));
   return out;
+}
+
+/**
+ * A field linegauge does not read is a setting that silently does nothing (`column` for
+ * `columns`); refused as the schema's `additionalProperties: false` refuses it.
+ */
+function unknownFields(name: string, value: Record<string, unknown>): Problem[] {
+  return Object.keys(value)
+    .filter((key) => !OVERRIDE_FIELDS.includes(key))
+    .map((key) => ({ code: 'E_PLUGIN_SCHEMA', line: `widths.${name}.${key} is not a field linegauge reads`, fix: 'use ranges, columns or why, or remove it' }));
 }
 
 /** Everything wrong with a plugin document, in the family's vocabulary. Empty means it registers. */
