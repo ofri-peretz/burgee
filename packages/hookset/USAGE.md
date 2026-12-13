@@ -21,6 +21,12 @@ private until it has run in every Interlace repo. Intent: [`.sdlc/intents/hookse
   Stations that are not enforced are wired with `npm run --if-present`, so a repo that has not
   declared one passes. The list is data: [`stations.json`](./stations.json).
 
+  The pre-push preset first waits in `hookset-queue`: [`heavy`](./heavy), one machine-wide queue
+  that lets at most two heavy jobs run at once (`HEAVY_SLOTS`) and holds the slot until the push
+  ends, so pushes from many agent sessions take turns instead of all starting when the load dips.
+  Copy it to `~/.local/bin`; wrap other heavy jobs too (`heavy npm ci`, `heavy npx vitest run`).
+  Without it on `PATH` the step passes at once.
+
 - **A Claude hook pack** under [`claude/`](./claude/), vendored byte-identical into a repo's
   `.claude/hooks/`:
   - `guard-bash.mjs` (PreToolUse): denies skipping git hooks (`--no-verify` or an abbreviation
