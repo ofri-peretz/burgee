@@ -7,7 +7,7 @@
 > for every verification station, and every product CLI is a burgee program. This is the
 > "contract property tests" station. Working name.
 
-**Status:** review · **Opened:** `2026-11-23` · **Owner:** `@ofri-peretz`
+**Status:** shipped · **Opened:** `2026-11-23` · **Owner:** `@ofri-peretz` · **Shipped:** 2026-12-13 on [`be652a219d`](https://github.com/ofri-peretz/burgee/commit/be652a219d), every criterion and the end state checked against `main` at that commit · accepted under the owner's 2026-11-24 delegation (the loop decides intents within a written plan)
 
 ---
 
@@ -62,6 +62,21 @@ import the generated arbitraries.
 - **End state (the owner, 2026-11-23: every concept to its strongest form):** diff soundness runs
   on every PR that touches the classifier, and every published Interlace package with a contract
   imports its generated arbitraries in at least one test.
+
+## Shipped — 2026-12-13
+
+**Status raised to `shipped`.** The last pending package (linegauge, burgee#2076) merged on
+2026-12-13, so every criterion and the end state hold on `main` at `be652a219d`. The readings and
+each package's adoption are in [`spec.md`](./spec.md) ("Corpus lane" and "End state"); this table
+is what the weekly `intent-evidence.yml` re-runs.
+
+| Criterion | Command | Output |
+| :-- | :-- | :-- |
+| 1. all four properties at 1,000 cases on every pinned contract | bench run [47715815705](https://github.com/ofri-peretz/burgee/actions/runs/47715815705), bench.yml dispatched with props-full, 2026-12-07 (not a local command: the full corpus takes the job's 180 minutes) | 4,265 of 4,265 documents and 506 of 506 pairs, 0 unmeasured, 0 counterexamples |
+| 2. a planted classifier bug caught by diff soundness | `npx vitest run --root packages/contractdiff src/props-run.test.ts -t "a classifier that calls a breaking change compatible"` | exit 0, `src/props-run.test.ts`, `1 passed` |
+| 3. the arbitraries cover every keyword the validator reads (`GENERATED` and `REPORTED` in `props-generate.ts` are the table) | `npx vitest run --root packages/contractdiff src/props-keywords.test.ts` | exit 0, `src/props-keywords.test.ts`, `48 passed` |
+| End state, first half: diff soundness on every classifier PR | `npx vitest run --config vitest.root.config.ts scripts/props-soundness-workflow-lock.test.ts` | exit 0, `scripts/props-soundness-workflow-lock.test.ts`, `4 passed` |
+| End state, second half: every published package with a contract imports its arbitraries (10 adopted, none pending) | `npx vitest run --config vitest.root.config.ts scripts/published-arbitraries-lock.test.ts` | exit 0, `scripts/published-arbitraries-lock.test.ts`, `32 passed` |
 
 ## Defaults taken
 

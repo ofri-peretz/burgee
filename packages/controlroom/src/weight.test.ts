@@ -61,7 +61,8 @@ const RULES: Record<string, EntryRule> = {
   '.': {
     // 24,200 -> 24,250 on 2026-11-13 (D-20261113-string-width-9: measuring comes from `linegauge/v8`, beside the root's `widest` and `truncate`; measured 24,231).
     allow: ['caique/editor', 'caique/keys', 'closeout', 'closeout/cursor', 'flagstaff/loop', 'flagstaff/plugin', 'linegauge', 'linegauge/v8', 'roundel/policy'],
-    budget: 24_250,
+    // 24,250 -> 24,650 on 2026-12-09 (D-20261209-controlroom-plugin-unknown-fields-weight; measured 24,609).
+    budget: 24_650,
     denied: ['react', 'react-reconciler', ...INK],
   },
   // The Ink drop-in (R11, R12): the host config, the flexbox subset, the output grid, Ink's
@@ -75,7 +76,8 @@ const RULES: Record<string, EntryRule> = {
     allow: ['caique/keys'],
     // measured 3,965 B on 2026-10-05; raised 2026-10-19, measured 4,246 B, for the six scroll
     // keys and their labels in the default keymap (D-20261019-controlroom-scroll-pane-weight)
-    budget: 4_250,
+    // 4,250 -> 4,650 on 2026-12-09 (D-20261209-controlroom-plugin-unknown-fields-weight: unknown keymap and pane fields refused; measured 4,624).
+    budget: 4_650,
     denied: ['react', 'react-reconciler', ...INK],
   },
   './ink': {

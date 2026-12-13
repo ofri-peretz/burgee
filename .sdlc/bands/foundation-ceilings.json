@@ -4,7 +4,7 @@
   "method": "benchmarks/axes/weight.ts installedBytes(name, dir), tree-inclusive, one count per realpath — `dir` a fresh `npm i <incumbent>@latest` in an empty directory, one per incumbent, never the workspace install (whose hoisted copies lag the registry)",
   "layers": {
     "linegauge": {
-      "ours": 117802,
+      "ours": 118234,
       "incumbents": {
         "string-width": 36801,
         "wrap-ansi": 80185,
@@ -12,7 +12,7 @@
         "slice-ansi": 66999
       },
       "ceiling": 194329,
-      "ratio": 0.6062,
+      "ratio": 0.6084,
       "lightestIncumbent": {
         "name": "strip-ansi",
         "bytes": 10344
@@ -33,7 +33,7 @@
       }
     },
     "seniority": {
-      "ours": 225048,
+      "ours": 225077,
       "incumbents": {
         "cosmiconfig": 1832269,
         "dotenv": 44951,

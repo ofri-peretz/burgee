@@ -1,5 +1,15 @@
 # oxmutate
 
+## 2.19.6
+
+### Patch Changes
+
+- [#2059](https://github.com/ofri-peretz/burgee/pull/2059) [`a47978f`](https://github.com/ofri-peretz/burgee/commit/a47978ff75069fe26f4e0e624cb6e203e1493b21) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `incremental` now works with `testRunner: "command"`. Before, the command runner returned before the cache was
+  written, so every run re-ran every mutant (lanai's pre-push: 202 mutants, 9 minutes, against a 5-minute hook
+  timeout). A verdict is keyed on oxmutate, node, the lockfile, the options, the command and a hash of every file
+  the sandbox copies, and is reused only while none of them changed. When every verdict is reused, the dry run is
+  skipped too.
+
 ## 2.19.5
 
 ### Patch Changes

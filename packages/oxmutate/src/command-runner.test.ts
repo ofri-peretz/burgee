@@ -95,6 +95,8 @@ describe("makeSandbox", () => {
   });
 });
 
+const verdicts = (ms: CommandMutant[]): string[][] => ms.map((m) => [m.id, m.status, String(Boolean(m.reused))]);
+
 describe("runCommandMutants", () => {
   // A test host that runs code with no `process` (Claude Code's `claude plugin test` sandbox)
   // never sees the env var, so the armed mutant must reach the instrumented file another way.
@@ -133,6 +135,56 @@ describe("runCommandMutants", () => {
         ["3", "Ignored"],
       ]);
       expect(readFileSync(path.join(root, "lib.js"), "utf8")).toBe("export const value = 1;\n");
+    } finally {
+      discard(root);
+    }
+  }, 60_000);
+
+  // lanai's pre-push: 202 mutants, each the whole node:test suite, ran 9 minutes against a 5-minute
+  // hook timeout on every push, the second as long as the first (2026-12-08).
+  it("reuses each verdict from the cache file while the project is unchanged, and runs again once a file changes", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "oxmutate-command-"));
+    try {
+      writeFileSync(path.join(root, "package.json"), '{"type":"module"}');
+      writeFileSync(path.join(root, "lib.js"), "export const value = 1;\n");
+      writeFileSync(path.join(root, "check.mjs"), "const { value } = await import('./lib.js');\nprocess.exit(value === 1 ? 0 : 1);\n");
+      const instrumented =
+        "const ns = globalThis.__oxmutate__ || {};\nexport const value = ns.activeMutant === '1' ? 2 : 1;\n";
+      const cacheFile = path.join(root, "reports/oxmutate-incremental.json");
+      const run = async (): Promise<{ executions: number; mutants: CommandMutant[] }> => {
+        const mutants: CommandMutant[] = [
+          { id: "1", status: "Pending" },
+          { id: "2", status: "Pending" },
+        ];
+        const { executions } = await runCommandMutants(
+          {
+            root,
+            command: "node check.mjs",
+            codeMap: { [path.join(root, "lib.js")]: instrumented },
+            concurrency: 1,
+            timeoutMS: 30_000,
+            timeoutFactor: 1,
+            dryRunTimeoutMinutes: 1,
+            cache: { file: cacheFile, key: "env" },
+          },
+          mutants,
+        );
+        return { executions, mutants };
+      };
+
+      const first = await run();
+      expect(first.executions).toBe(2);
+      expect(verdicts(first.mutants)).toEqual([["1", "Killed", "false"], ["2", "Survived", "false"]]);
+
+      const second = await run();
+      expect(second.executions).toBe(0);
+      expect(verdicts(second.mutants)).toEqual([["1", "Killed", "true"], ["2", "Survived", "true"]]);
+
+      // A test the command runs changed: no verdict is the same run's any more.
+      writeFileSync(path.join(root, "check.mjs"), "await import('./lib.js');\nprocess.exit(0);\n");
+      const third = await run();
+      expect(third.executions).toBe(2);
+      expect(verdicts(third.mutants)).toEqual([["1", "Survived", "false"], ["2", "Survived", "false"]]);
     } finally {
       discard(root);
     }

@@ -29,6 +29,10 @@ interface Emit {
 
 const json = (value: unknown): string => JSON.stringify(value);
 
+const ESCAPED: Readonly<Record<string, string>> = { '<': '\\u003c', '>': '\\u003e', '/': '\\u002f', '\u2028': '\\u2028', '\u2029': '\\u2029' };
+/** `json`, with the characters that end a script or a line in older parsers written as `\u` escapes: for names that land inside generated code. */
+const safeJson = (value: unknown): string => json(value).replaceAll(/[<>/\u2028\u2029]/gu, (char) => ESCAPED[char] as string);
+
 const FORMAT_ARBITRARY: Readonly<Record<Format, string>> = {
   date: "fc.date({ min: new Date('1970-01-01T00:00:00Z'), max: new Date('2099-12-31T00:00:00Z'), noInvalidDate: true }).map((d) => d.toISOString().slice(0, 10))",
   'date-time': "fc.date({ min: new Date('1970-01-01T00:00:00Z'), max: new Date('2099-12-31T00:00:00Z'), noInvalidDate: true }).map((d) => d.toISOString())",
@@ -137,7 +141,13 @@ const object = (emit: Emit, schema: Dict): string => {
   const required = Array.isArray(schema.required) ? schema.required.map(String) : [];
   const extra: unknown = schema.additionalProperties ?? true;
   const entries = [...Object.keys(properties).map((name) => [name, arbitrary(emit, properties[name])]), ...required.filter((name) => !has(properties, name)).map((name) => [name, arbitrary(emit, extra)])];
-  return `fc.record({ ${entries.map(([name, value]) => `${json(name)}: ${String(value)}`).join(', ')} }, { requiredKeys: ${json(required)} })`;
+  const known = `fc.record({ ${entries.map(([name, value]) => `${json(name)}: ${String(value)}`).join(', ')} }, { requiredKeys: ${json(required)} })`;
+  // Only a schema for the other names makes a map: `true` stays a record (every value still meets it), `false` allows none.
+  if (!isDict(extra)) return known;
+  // A name it declares is held to that property's schema, never the map's, so extra entries never take one.
+  const declared = Object.keys(properties);
+  const names = declared.length === 0 ? 'fc.string()' : `fc.string().filter((key) => !${safeJson(declared)}.includes(key))`;
+  return `fc.tuple(${known}, fc.dictionary(${names}, ${arbitrary(emit, extra)}, { maxKeys: 4 })).map(([known, more]) => ({ ...more, ...known }))`;
 };
 
 const TYPED: Readonly<Record<string, (emit: Emit, schema: Dict) => string>> = {
