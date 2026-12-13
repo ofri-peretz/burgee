@@ -42,3 +42,7 @@ second run passed with 2 the same and 1 approved. Since 2026-11-26 it runs on ev
 that touches packages (`.github/workflows/replz-compare.yml`): the base is a worktree with its own
 `npm ci` and build, both trees share the ~/.npm cache and one Turbo cache directory saved per base
 commit. That approval went stale once #1873 merged and was dropped.
+Since 2026-12-13 `scripts/replz-compare-workflow-lock.test.ts` holds that workflow: its triggers,
+the built `compare --base` with the exit code kept through `tee`, and an inputs folder that is not
+empty. Moving this intent to `shipped` needs a `spec.md`, which waits for a person's
+`spec-accepted`.
