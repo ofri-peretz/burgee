@@ -1,5 +1,13 @@
 # linegauge
 
+## 2.2.3
+
+### Patch Changes
+
+- [#2076](https://github.com/ofri-peretz/burgee/pull/2076) [`be652a2`](https://github.com/ofri-peretz/burgee/commit/be652a219d43fa1f974cec990952b8445d7ac3ee) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `validate` refuses a width override field linegauge does not read (`reason` for `why`, `column` for `columns`) as
+  `E_PLUGIN_SCHEMA`, naming the fields it reads. The published schema's `additionalProperties: false` already refused
+  them; until now linegauge registered the override and ignored the field.
+
 ## 2.2.2
 
 ### Patch Changes
