@@ -117,6 +117,12 @@ describe('a refused plugin says what is wrong and what to do (R6)', () => {
     expect(first?.fix).toContain('which terminal');
   });
 
+  it('refuses an override field it does not read, which the schema refuses too', () => {
+    expect(problems({ name: 'x', widths: { bad: { ranges: [[1, 2]], columns: 2, why: 'font', column: 1 } } })).toEqual([
+      { code: 'E_PLUGIN_SCHEMA', line: 'widths.bad.column is not a field linegauge reads', fix: 'use ranges, columns or why, or remove it' },
+    ]);
+  });
+
   it('ignores every key another package in the family reads', () => {
     expect(problems({ name: 'x', spinners: { dots: {} }, tokens: { error: 'red' }, capabilities: {} })).toEqual([]);
   });

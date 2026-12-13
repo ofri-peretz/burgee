@@ -144,6 +144,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 const MAX_CODE_POINT = 0x10_ff_ff;
 const MAX_COLUMNS = 2;
+const OVERRIDE_FIELDS = ['ranges', 'columns', 'why'];
 
 /** One range, checked the way the schema declares it: `[low, high]`, both in range, low first. */
 function rangeProblem(label: string, range: unknown): string | undefined {
@@ -203,6 +204,9 @@ function overrideProblems(name: string, value: unknown): Problem[] {
       fix: 'say which terminal or font disagrees, and how you measured it — ambiguous width is wrong often enough that the next reader needs the provenance',
     });
   }
+  // A field linegauge does not read is a setting that silently does nothing (`column` for
+  // `columns`); refused as the schema's `additionalProperties: false` refuses it.
+  for (const key in value) if (!OVERRIDE_FIELDS.includes(key)) out.push({ code: 'E_PLUGIN_SCHEMA', line: `widths.${name}.${key} is not a field linegauge reads`, fix: 'use ranges, columns or why, or remove it' });
   return out;
 }
 

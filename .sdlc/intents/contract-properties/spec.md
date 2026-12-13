@@ -193,4 +193,13 @@ to the schema and to "caique reads every key spec". Found: `validate` accepted a
 (counterexamples `{"keys":{},"":"extra"}` and `{"component":" ","":"extra"}`), which the schema's
 `additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). Lock red with controlroom
 adopted and no test importing the module, green with it. Next at the source: `--emit` should draw `additionalProperties`
-entries, or list the keyword in `notGenerated`. Pending: linegauge, roundel, seniority.
+entries, or list the keyword in `notGenerated`.
+
+**Eighth package (linegauge), built 2026-12-13.** linegauge's `validate` reads the family schema's `widths`
+(`$defs/widthOverride`, ranges `$defs/widthRange`), so `linegauge/src/plugin-arbitraries.test.ts` imports
+`__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props packages/linegauge/src/schema.json --emit`. The
+generator skips no keyword on the override. The schema cannot say a range runs low to high, so the model holds an
+override to the schema and to "every range runs forward"; a raw draw is accepted exactly then. Found: `validate`
+accepted an override field it does not read (counterexample `{"ranges":[[0,0]],"columns":0,"why":" ","":"extra"}`),
+which the schema's `additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). Pending:
+roundel, seniority.
