@@ -193,13 +193,37 @@ to the schema and to "caique reads every key spec". Found: `validate` accepted a
 (counterexamples `{"keys":{},"":"extra"}` and `{"component":" ","":"extra"}`), which the schema's
 `additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). Lock red with controlroom
 adopted and no test importing the module, green with it. Next at the source: `--emit` should draw `additionalProperties`
-entries, or list the keyword in `notGenerated`.
+entries, or list the keyword in `notGenerated`. Pending: linegauge, roundel, seniority.
 
-**Eighth package (linegauge), built 2026-12-13.** linegauge's `validate` reads the family schema's `widths`
+**Eighth package (seniority), built 2026-12-13.** seniority's `validate` reads the family schema's `sources`
+(`$defs/source`), so `seniority/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by
+`contractdiff props packages/seniority/src/schema.json --emit`. The generator holds to every keyword on the source
+(`notGenerated` lists none), and the test checks that the schema's rank bounds are `RANK.flag + 1` and
+`RANK.default - 1`. Two host rules sit outside the schema and the properties state them: `read` must be a function (the
+schema only describes it), and a source gives exactly one of `values` or `read` (the schema's description says so, no
+keyword holds it). A raw draw is accepted exactly when it has `values` and no `read`; with `read` a function, seniority
+accepts a source exactly when the schema does and it gives one answer (the draw also tries ranks 0, 40, -1, 1.5 and
+`'10'`, and `values`/`location` of the wrong kind); an accepted source is read at its rank, sorted, with its
+`location`; a dropped `rank` is refused. No disagreement found. Property red with `validate` admitting rank 40
+(counterexample `{"rank":40,"values":{}}`) and with the `location` check removed; lock red with seniority adopted and no
+module.
+
+**Ninth package (roundel), built 2026-12-13.** roundel's `validate` reads the family schema's `tokens` (and `name`,
+`contract`), so `roundel/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by
+`contractdiff props packages/roundel/src/schema.json --emit`. `tokens` is made of the two keywords the generator skips
+(`propertyNames.enum`, the ten names; `pattern`, `#rrggbb`), so the test reads both from the schema and judges each draw
+with them, and also draws the ten names and real colours next to near misses (`Error`, `__proto__`, a trailing newline,
+a leading space, five digits). The one host rule the schema does not state is version negotiation: a contract newer
+than roundel's is refused as `E_PLUGIN_CONTRACT`. A raw draw and a near draw get the verdict the schema predicts; allowed
+tokens are registered and the last plugin to name a token wins it; a missing `name` is refused. No disagreement found.
+Property red under four sabotages of `validate` (an eleventh name, a case-sensitive colour, an unanchored start or end,
+skipping maps over four entries), lock red with roundel adopted and no module.
+
+**Tenth package (linegauge), built 2026-12-13.** linegauge's `validate` reads the family schema's `widths`
 (`$defs/widthOverride`, ranges `$defs/widthRange`), so `linegauge/src/plugin-arbitraries.test.ts` imports
 `__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props packages/linegauge/src/schema.json --emit`. No
 keyword is skipped on the override. The schema cannot say that a `[low, high]` range runs forwards, so the model holds an
 override to the schema and to "every range runs forwards" (raw draws: both outcomes seen at seed 1). Found: `validate`
 accepted an override field it does not read (counterexample `{"ranges":[[0,0]],"columns":0,"why":" ","":"extra"}`),
-which the schema's `additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). Pending:
-roundel, seniority.
+which the schema's `additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). With linegauge,
+every package that publishes a contract imports its arbitraries; nothing is pending.
