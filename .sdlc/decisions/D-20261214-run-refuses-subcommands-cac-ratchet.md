@@ -10,6 +10,9 @@ superseded_by: —
 (was 24,511), over cac's 10,452 B = 2.352. The derive rule unchanged: (24,582 + 80) / 10,452 =
 2.360, rounded up to the next 0.05, is 2.40.
 
+B4's byte ceiling on the bare bundle (`benchmarks/axes/weight.ts`) rises with it, 24,560 → 24,650:
+CI's 24,582 plus its ~32 B drift, rounded up to the next 50.
+
 **What costs the bytes.** One line in `run()`: a command with `commands` throws
 `burgee: use defineProgram` (about 55 B), and the option-key clash in `checkDefinition` now ends
 `; keep "<camelKey>"` (about 16 B).
