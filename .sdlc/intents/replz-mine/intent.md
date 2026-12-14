@@ -4,7 +4,7 @@
 > ([`D-20261124-replz-1-0`](../../decisions/D-20261124-replz-1-0.md)). The case-drafting half of
 > R5 shipped as `replz propose`; this is the other half. A new command, so a minor of replz 1.x.
 
-**Status:** review · **Opened:** `2026-11-24` · **Owner:** `@ofri-peretz`
+**Status:** shipped · **Opened:** `2026-11-24` · **Owner:** `@ofri-peretz` · **Shipped:** 2026-12-14 on [`b44256a`](https://github.com/ofri-peretz/burgee/commit/b44256a), the criterion checked against `main` at that commit · spec accepted by the owner's merge of #2097
 
 ---
 
@@ -34,6 +34,23 @@ a finding a reviewer keeps writing by hand is a lint rule or lock test nobody ha
 
 Built on 2026-11-26 as `replz mine` (`packages/replz/src/mine.ts`). On burgee's last 30 days it drafts
 one candidate, a missing changeset named by hand in four pull requests, in
-[`.sdlc/replz/rule-candidates.md`](../../replz/rule-candidates.md). The second criterion, a person
-turning a candidate into a rule, is open. Reverts are not mined yet: a revert's subject names what
-was undone, not what was wrong, so it adds no words a rule could match.
+[`.sdlc/replz/rule-candidates.md`](../../replz/rule-candidates.md). That candidate became a CI step
+in burgee#1877 (merged 2026-11-26): hookset's `coverage()` names every package that ships a change
+no changeset names, and burgee#1881 retired the review item it replaced. Reverts are not mined: a
+revert's subject names what was undone, not what was wrong, so it adds no words a rule could match.
+Since 2026-12-14 [`spec.md`](./spec.md) states what was built (R1–R8, all built); the owner
+merged it on 2026-12-14, so the intent moved to `shipped`.
+
+## Shipped — 2026-12-14
+
+**Status raised to `shipped`.** R1–R8 are built and [`spec.md`](./spec.md) names the test for each.
+This table is what the weekly `intent-evidence.yml` re-runs.
+
+| Criterion | Command | Output |
+| :-- | :-- | :-- |
+| a pattern counts by pull request, not by finding | `npx vitest run --root packages/replz src/mine.test.ts -t "needs minPrs pull requests, not minPrs findings"` | exit 0, `src/mine.test.ts`, `1 passed` |
+| a pattern seen in two pull requests is drafted | `npx vitest run --root packages/replz src/mine.test.ts -t "drafts a pair of content words seen in two pull requests"` | exit 0, `src/mine.test.ts`, `1 passed` |
+| each cluster is drafted once | `npx vitest run --root packages/replz src/mine.test.ts -t "drafts a cluster once"` | exit 0, `src/mine.test.ts`, `1 passed` |
+| reads both comment sources through gh and drafts | `npx vitest run --root packages/replz src/cli.test.ts -t "reads both comment sources through gh"` | exit 0, `src/cli.test.ts`, `1 passed` |
+| the drafted candidate became a CI check | `npx vitest run --root packages/hookset src/changesets.test.ts -t "names the package a changeset for another package leaves out"` | exit 0, `src/changesets.test.ts`, `1 passed` |
+| on burgee itself | [`.sdlc/replz/rule-candidates.md`](../../replz/rule-candidates.md), 19 findings since 2026-10-27 (not a local command: it reads GitHub through `gh`) | one candidate, "skip-changeset label", in #1839, #1854, #1861, #1870; made a CI step by #1877 |

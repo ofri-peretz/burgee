@@ -45,16 +45,29 @@ inputs:
     description: Comment authors whose comments stay out of the reviewer's prompt, comma-separated. CodeRabbit's long reviews pushed the prompt over its limit, so the run ended with is_error and no model call and the required check went red.
     required: false
     default: coderabbitai[bot]
+  model:
+    description: The model id that reviews. Empty reads `.review` from the caller's .sdlc/model.json, the one place a repository sets its model.
+    required: false
+    default: ''
   claude-args:
-    description: Extra claude_args for the review, such as --model and --max-turns.
+    description: Extra claude_args for the review, such as --max-turns. A --model here overrides the model input.
     required: false
     default: |
-      --model claude-sonnet-4-6
       --max-turns 50
 
 runs:
   using: composite
   steps:
+    - name: Which model reviews
+      id: model
+      shell: bash
+      env:
+        MODEL: ${{ inputs.model }}
+      run: |
+        model=$MODEL
+        [ -n "$model" ] || model=$(jq -er .review .sdlc/model.json)
+        echo "id=$model" >> "$GITHUB_OUTPUT"
+
     - name: Brief the reviewer from the base branch
       id: brief
       shell: bash
@@ -127,6 +140,7 @@ runs:
 
           ${{ steps.brief.outputs.text }}
         claude_args: |
+          --model ${{ steps.model.outputs.id }}
           ${{ inputs.claude-args }}
           --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)${{ inputs.extra-tools && format(',{0}', inputs.extra-tools) || '' }}"
 
