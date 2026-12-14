@@ -26,30 +26,16 @@ function ambientRuntime(): Runtime;
 ### escapeArgument
 
 Escape one argument so `cmd.exe` and then the callee's argv parser give it back unchanged.
+A batch file parses its arguments twice, so for one (`batch`) they are quoted, no carets.
 
 ```ts
-function escapeArgument(argument: unknown): string;
+function escapeArgument(argument: unknown, batch?: boolean): string;
 ```
 
 | Parameter | Type |
 | :-- | :-- |
 | `argument` | `unknown` |
-
-**Returns** `string`
-
-### escapeCommand
-
-Escape a command *name* for `cmd.exe`: quoted, so the name cannot end early at a space,
-`,`, `;` or `=` and run something else. A name cannot hold `"` (`parse` strips them), and
-metacharacters are literal inside quotes. Batch files and everything else alike.
-
-```ts
-function escapeCommand(command: string): string;
-```
-
-| Parameter | Type |
-| :-- | :-- |
-| `command` | `string` |
+| `batch` (optional) | `boolean` |
 
 **Returns** `string`
 
@@ -227,6 +213,16 @@ Milliseconds a child may take before it is killed. Finite by default — Y10.
 
 ```ts
 const DEFAULT_TIMEOUT = 30000;
+```
+
+### escapeCommand
+
+Escape a command *name* for `cmd.exe`: quoted, so the name cannot end early at a space,
+`,`, `;` or `=` and run something else. A name cannot hold `"` (`parse` strips them), and
+metacharacters are literal inside quotes. Batch files and everything else alike.
+
+```ts
+const escapeCommand: (command: string) => string;
 ```
 
 ### name
