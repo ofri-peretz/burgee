@@ -1,5 +1,14 @@
 # hookset
 
+## 1.12.0
+
+### Minor Changes
+
+- [#2094](https://github.com/ofri-peretz/burgee/pull/2094) [`8fea7f5`](https://github.com/ofri-peretz/burgee/commit/8fea7f5b8babbc2d32b892e8311613eec507903b) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - Pre-push now waits in one machine-wide queue first. `hookset-queue` runs the new `heavy` script,
+  which lets at most two heavy jobs run at once and holds the slot until the push ends, so pushes from
+  many sessions take turns and no step spends its own timeout waiting. A killed job frees its slot.
+  Without `heavy` on `PATH` the step passes at once.
+
 ## 1.11.0
 
 ### Minor Changes
