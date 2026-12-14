@@ -22,4 +22,13 @@ describe('run with a command that has subcommands', () => {
     expect(code).toBe(0);
     expect(JSON.parse(out.join(''))).toMatchObject({ ok: true, data: { scanned: true } });
   });
+
+  it("keeps the root's description in help", async () => {
+    const out: string[] = [];
+    await run(
+      defineCommand({ name: 'ringosec', description: 'Scans a repo for findings', commands: [defineCommand({ name: 'scan', effects: 'read_only', run: () => ({}) })] }),
+      { argv: ['--help'], stdout: { write: (s) => void out.push(s) }, stderr: { write: () => undefined }, exit: () => undefined },
+    );
+    expect(out.join('')).toContain('Scans a repo for findings');
+  });
 });

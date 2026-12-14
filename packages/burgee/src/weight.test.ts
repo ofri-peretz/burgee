@@ -295,7 +295,9 @@ const RULES: Record<string, EntryRule> = {
     // 36,100 on 2026-10-20 for default-command R1 (D-20261020-default-command-weight): `default` is one
     // of `NODE_KEYS`, and `defineProgram` refuses two defaults at one level where it builds the tree.
     // Dispatch, help and completions read the key from their own chunks. Measured 35,822 -> 36,069.
-    budget: 36_100,
+    // 36,250 on 2026-12-14: `run()` hands a command with `commands` to `defineProgram` (name,
+    // description, commands) instead of dropping its subcommands. Measured 36,215.
+    budget: 36_250,
     // 45,400 with D-140 and #521 on top of S4. Measured 45,361.
     // 45,250 with D-140 (the `--json` failure classification) on top of D-122 and #521. Measured 45,227.
     // 43,500 on 2026-09-23 for P2/P3: a thrown refusal names its exit code by string (`USAGE`, `CANCELLED`, …), which is how caique's prompt verdicts reach an exit status with no dependency edge — the four-row table and its lookup sit in `describeFailure`, where every failure is read. Measured 43,450.
