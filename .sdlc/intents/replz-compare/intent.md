@@ -44,5 +44,5 @@ that touches packages (`.github/workflows/replz-compare.yml`): the base is a wor
 commit. That approval went stale once #1873 merged and was dropped.
 Since 2026-12-13 `scripts/replz-compare-workflow-lock.test.ts` holds that workflow: its triggers,
 the built `compare --base` with the exit code kept through `tee`, and an inputs folder that is not
-empty. Moving this intent to `shipped` needs a `spec.md`, which waits for a person's
-`spec-accepted`.
+empty. Since 2026-12-14 [`spec.md`](./spec.md) states what was built (R1–R8, all built);
+moving this intent to `shipped` waits for a person's `spec-accepted` on it.
