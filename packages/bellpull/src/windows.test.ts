@@ -213,6 +213,8 @@ describe('parse on Windows, when the command resolves', () => {
     expect(parse('npm.cmd ', ['a&b'], undefined, win({ PATHEXT: '' })).args[5]).toContain('"a&b"');
     // The name gives no extension away, so only resolving the stripped `npm` finds `npm.CMD`.
     expect(parse('npm ', ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
+    // Every trailing dot and space goes, not only the last: `npm . ` still runs `npm.CMD`.
+    expect(parse('npm . ', ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
   });
 
   it('a path that resolves as written, trailing dot and all, is still a batch file', () => {
