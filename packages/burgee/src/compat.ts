@@ -53,7 +53,7 @@ export const GRADED: Readonly<Record<string, Row>> = {
   'cli-table3': { reference: 29, passed: 29, rate: 1, control: 29 },
   'string-width': { reference: 466, passed: 466, rate: 1, control: 466 },
   'strip-ansi': { reference: 8, passed: 8, rate: 1, control: 8 },
-  'cross-spawn': { reference: 68, passed: 68, rate: 1, control: 68 },
+  'cross-spawn': { reference: 72, passed: 72, rate: 1, control: 72 },
   which: { reference: 5, passed: 5, rate: 1, control: 5 },
   rc: { reference: 1, passed: 1, rate: 1, control: 1 },
   'wrap-ansi': { reference: 85, passed: 85, rate: 1, control: 85 },
