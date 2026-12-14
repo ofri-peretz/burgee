@@ -10,7 +10,7 @@ description: "Swap cross-spawn for bellpull/cross-spawn in one import, then move
 + import spawn from 'bellpull/cross-spawn';
 ```
 
-`bellpull/cross-spawn` passes cross-spawn 7.0.6's own suite, 68 of 68, and `require()` works
+`bellpull/cross-spawn` passes cross-spawn 7.1.2's own suite, 72 of 72, and `require()` works
 too. The dependency tree goes from four packages to none. `npx burgee migrate --dry-run` lists
 the imports it would rewrite.
 

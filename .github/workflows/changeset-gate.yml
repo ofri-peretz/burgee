@@ -59,7 +59,7 @@ jobs:
           else echo "status=missing" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         if: steps.check.outputs.status == 'present'
         with:
           node-version-file: .nvmrc
@@ -95,7 +95,7 @@ jobs:
           persist-credentials: false
 
       # changesets.ts runs by type stripping, which needs Node 22.18 or later whatever .nvmrc says.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         if: steps.check.outputs.status == 'present'
         with:
           node-version: 24

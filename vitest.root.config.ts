@@ -7,6 +7,9 @@ import { timeouts } from './vitest-timeouts.config.js';
 // too, so a globalSetup or any child it spawns cannot `git init` into the developer's repository.
 dropGitEnv();
 
+// Files pre-push's root suite runs in its second pass (scripts/root-suite-changed.mjs), so the first skips them.
+const SKIP = process.env.ROOT_SUITE_SKIP?.split(',').filter(Boolean) ?? [];
+
 /**
  * The root locks that drive a real shell (`bash`, `pwsh`, …), as `scripts/vitest-pool-lock.test.ts`
  * finds them. On the full `windows-latest` cell a shell spawned beside the install-heavy locks
@@ -40,8 +43,8 @@ export default defineConfig({
     // One `vitest run`, two groups, as in `packages/burgee/vitest.config.ts`: `include` lives in
     // each project, since `extends: true` concatenates arrays.
     projects: [
-      { extends: true, test: { name: 'pool', include: ['scripts/**/*.test.ts'], exclude: [...SHELL_DRIVING], sequence: { groupOrder: 0 } } },
-      { extends: true, test: { name: 'shells', include: [...SHELL_DRIVING], fileParallelism: false, sequence: { groupOrder: 1 } } },
+      { extends: true, test: { name: 'pool', include: ['scripts/**/*.test.ts'], exclude: [...SHELL_DRIVING, ...SKIP], sequence: { groupOrder: 0 } } },
+      { extends: true, test: { name: 'shells', include: [...SHELL_DRIVING], exclude: SKIP, fileParallelism: false, sequence: { groupOrder: 1 } } },
     ],
   },
 });

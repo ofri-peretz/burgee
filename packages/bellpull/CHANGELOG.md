@@ -1,5 +1,11 @@
 # bellpull
 
+## 2.0.5
+
+### Patch Changes
+
+- [#2088](https://github.com/ofri-peretz/burgee/pull/2088) [`55ce88d`](https://github.com/ofri-peretz/burgee/commit/55ce88d9d10536fc5c01f8e3d1e38d84ba81d76d) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - bellpull's `cross-spawn` drop-in now escapes `cmd.exe` arguments the way cross-spawn 7.1.2 does, closing three Windows command-injection advisories. burgee grades cross-spawn at 7.1.2.
+
 ## 2.0.4
 
 ### Patch Changes

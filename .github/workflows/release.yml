@@ -319,7 +319,7 @@ jobs:
       # `_authToken=${NODE_AUTH_TOKEN}` with a placeholder value, which is not a credential: npm
       # authenticates through OIDC first, and no workflow names an npm token
       # (`trusted-publishing-lock.test.ts`).
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version-file: .nvmrc
           cache: npm

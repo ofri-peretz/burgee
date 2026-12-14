@@ -36,7 +36,7 @@ export function isExecutable(file: string, runtime: Runtime, pathExt: string[]):
   }
   // Stryker restore BlockStatement
   // Absent: not this one.
-  if (stat === undefined) return false;
+  if (!stat) return false;
   return isWindows(runtime) ? executableByName(file, stat, pathExt) : executableByMode(stat, runtime);
 }
 

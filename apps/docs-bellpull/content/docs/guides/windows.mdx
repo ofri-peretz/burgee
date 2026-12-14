@@ -37,12 +37,13 @@ plain            -> ^"plain^"
 two words        -> ^"two^ words^"
 foo & calc       -> ^"foo^ ^&^ calc^"
 "(foo|bar>baz)"  -> ^"\^"^(foo^|bar^>baz^)\^"^"
-%PATH%           -> ^"^%PATH^%^"
-my^&tool
+%PATH%           -> ^"%%cd:~,%PATH%%cd:~,%^"
+"my&tool"
 ```
 
-The command is escaped without quotes, because `cmd.exe` resolves it before it parses
-arguments.
+The command is quoted, not caret-escaped, because `cmd.exe` resolves it before it parses
+arguments. `%` becomes `%%cd:~,%`: `cmd.exe` expands variables before it reads carets, so a
+caret cannot protect a `%`, but an empty substring of `%cd%` breaks the name apart.
 
 ## How it is checked
 
@@ -53,12 +54,11 @@ and hand it to a shell) lets the dangerous half of the corpus through, so the co
 real one. On a Windows runner, the same suite runs a hostile argument through a real
 cmd-shim and checks that an argument written to create a file does not create it.
 
-**What is not covered:** CR and LF. `cmd.exe` treats both as command separators and has no
-escape for them. bellpull does not caret-escape them — the same as cross-spawn — and records
-that as an unverified gap on Windows. execa 10 refuses arguments containing either, which is
-the stricter answer.
+**CR and LF are refused.** `cmd.exe` treats both as command separators and has no escape for
+them, so bellpull throws a `TypeError` for a command or argument that contains either, the same
+as cross-spawn 7.1 and execa 10.
 
-cross-spawn's own suite, which grades `bellpull/cross-spawn` 68 of 68, is a pass-through on
+cross-spawn's own suite, which grades `bellpull/cross-spawn` 72 of 72, is a pass-through on
 POSIX: it never reaches this branch. The Windows behaviour is covered by bellpull's own tests.
 
 ## What is tested

@@ -1,6 +1,6 @@
 ---
 title: Coming from cross-spawn
-description: "A cross-spawn alternative with a drop-in path: import spawn from bellpull/cross-spawn, graded 68 / 68 by cross-spawn's own test suite — then zero dependencies, and a run() whose result says which binary ran and treats a non-zero exit as a value."
+description: "A cross-spawn alternative with a drop-in path: import spawn from bellpull/cross-spawn, graded 72 / 72 by cross-spawn's own test suite — then zero dependencies, and a run() whose result says which binary ran and treats a non-zero exit as a value."
 ---
 
 **bellpull** is a **cross-spawn alternative** you adopt by changing one import.
@@ -33,15 +33,15 @@ real cross-spawn:
 
 | | passing | rate |
 | :-- | --: | --: |
-| `bellpull/cross-spawn` | 68 / 68 | 100.0% |
-| cross-spawn itself (control) | 68 / 68 | 100.0% |
+| `bellpull/cross-spawn` | 72 / 72 | 100.0% |
+| cross-spawn itself (control) | 72 / 72 | 100.0% |
 
 From [Compatibility](https://burgee.interlace.tools/docs/compatibility), which `npm run compat:page` generates from the
 oracle's last run; that page is the authority. The suite runs each case four ways — `spawn`,
 `spawn` with a forced shell, `sync`, and `sync` with a forced shell — so a divergence in one
 path cannot hide behind the other three.
 
-What 68 / 68 does not cover: on POSIX cross-spawn is a pass-through, so its suite never
+What 72 / 72 does not cover: on POSIX cross-spawn is a pass-through, so its suite never
 reaches the Windows escaping or the `cmd.exe` branch. That half is covered by bellpull's own
 tests, which round-trip a 37-vector injection corpus through simulations of both Windows
 parsers.

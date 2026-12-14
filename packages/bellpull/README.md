@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="https://burgee.interlace.tools/docs/compatibility"><img src="https://img.shields.io/badge/cross--spawn%20suite-68%2F68-0a6b47?style=flat-square" alt="bellpull/cross-spawn passes 68 of 68 cases of the cross-spawn test suite" /></a>
+  <a href="https://burgee.interlace.tools/docs/compatibility"><img src="https://img.shields.io/badge/cross--spawn%20suite-72%2F72-0a6b47?style=flat-square" alt="bellpull/cross-spawn passes 72 of 72 cases of the cross-spawn test suite" /></a>
   <a href="https://burgee.interlace.tools/docs/compatibility"><img src="https://img.shields.io/badge/execa%20suite-0%2F1360-b45309?style=flat-square" alt="bellpull passes 0 of 1360 cases of the execa test suite" /></a>
   <a href="https://burgee.interlace.tools/docs/compatibility"><img src="https://img.shields.io/badge/which%20suite-5%2F5-0a6b47?style=flat-square" alt="bellpull passes 5 of 5 cases of the which test suite" /></a>
 </p>
@@ -217,11 +217,11 @@ beside a control run against the incumbent itself. Measured on 2026-09-15:
 
 | | control (`cross-spawn` itself) | `bellpull/cross-spawn` |
 | :-- | --: | --: |
-| `cross-spawn` suite, macOS | 68 / 68 | **68 / 68** |
+| `cross-spawn` suite, macOS | 72 / 72 | **72 / 72** |
 
-**What the 68 / 68 does not cover.** On POSIX `cross-spawn` is a pass-through, so its suite
+**What the 72 / 72 does not cover.** On POSIX `cross-spawn` is a pass-through, so its suite
 never reaches the escaping or the `cmd.exe` branch at all. Measured: replacing `escapeArgument`
-with `` arg => `"${arg}"` `` — the injection bug in its purest form — leaves the row at 68 / 68.
+with `` arg => `"${arg}"` `` — the injection bug in its purest form — leaves the row at 72 / 72.
 The Windows behaviour is covered by this package's own tests and by nothing else until a
 Windows runner exists.
 
@@ -233,11 +233,11 @@ Graded by the incumbent's own test suite:
 
 | suite | passing |
 | :-- | --: |
-| `cross-spawn` | 68 / 68 |
+| `cross-spawn` | 72 / 72 |
 | `execa` | 0 / 1360 |
 | `which` | 5 / 5 |
 
-Weight, installed and tree-inclusive: **99,668 bytes** against **765,553** for the incumbents it replaces — a ratio of **0.1302** ([measured](https://burgee.interlace.tools/docs/benchmarks)).
+Weight, installed and tree-inclusive: **100,266 bytes** against **765,553** for the incumbents it replaces — a ratio of **0.1310** ([measured](https://burgee.interlace.tools/docs/benchmarks)).
 
 ## For agents
 
