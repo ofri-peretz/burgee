@@ -47,7 +47,8 @@
     "!dist/**/*.test.*",
     "presets",
     "claude",
-    "stations.json"
+    "stations.json",
+    "heavy"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node ../../scripts/strip-comments.mjs dist && node ../../scripts/declaration-reach.mts --prune",

@@ -1,0 +1,98 @@
+#!/bin/bash
+# heavy — one machine-wide queue for heavy local jobs (pre-push suites, npm ci, full vitest runs),
+# so sessions take turns instead of each polling the load average and all starting at once.
+#
+#   heavy <cmd...>       wait for a slot, run <cmd>, free the slot when it exits (any exit, kill -9 too)
+#   heavy --hold <pid>   wait for a slot and keep it until <pid> exits: the hookset pre-push preset
+#                        passes lefthook's pid, so the whole push holds one slot and no hook step
+#                        spends its own timeout waiting.
+#
+# HEAVY_SLOTS (default 2) holders at once; HEAVY_DIR (default ~/.cache/heavy) holds the state;
+# HEAVY_POLL (default 2) is the seconds between checks while waiting.
+# A slot is a file holding its owner's pid; a slot whose owner is dead is free, so a killed job never
+# leaves the queue stuck. Waiters take numbered tickets and go first come, first served.
+# A process already under a slot (a hook run by `heavy git push`, `heavy npm test` inside a held push)
+# runs straight through: taking a second slot there would deadlock.
+set -uC # -C: `>` fails on an existing file, which makes ticket and slot creation atomic
+dir=${HEAVY_DIR:-$HOME/.cache/heavy}
+slots=${HEAVY_SLOTS:-2}
+mkdir -p "$dir/wait" || exit 1
+
+hold=
+if [ "${1:-}" = --hold ]; then
+  hold=${2:?usage: heavy --hold <pid>}
+  shift 2
+elif [ $# -eq 0 ]; then
+  echo 'usage: heavy <cmd...> | heavy --hold <pid>' >&2
+  exit 64
+fi
+owner=${hold:-$$}
+
+alive() { [ -z "$1" ] || kill -0 "$1" 2>/dev/null; } # empty = being written, counts as alive
+pid_of() { p=; read -r p <"$1" 2>/dev/null; }
+
+# Under a slot already? Walk up from the owner to init.
+held=' '
+for s in "$dir"/slot.*; do [ -f "$s" ] && pid_of "$s" && held="$held$p "; done
+a=$owner
+while [ -n "$a" ] && [ "$a" -gt 1 ]; do
+  case "$held" in *" $a "*)
+    [ -n "$hold" ] && exit 0
+    exec "$@" ;;
+  esac
+  a=$(ps -o ppid= -p "$a" 2>/dev/null | tr -d ' ')
+done
+
+ticket= slot= child=
+cleanup() {
+  [ -n "$ticket" ] && rm -f "$ticket"
+  [ -z "$hold" ] && [ -n "$slot" ] && rm -f "$slot"
+}
+trap cleanup EXIT
+trap '[ -n "$child" ] && kill -TERM "$child" 2>/dev/null; exit 143' TERM
+trap '[ -n "$child" ] && kill -INT "$child" 2>/dev/null; exit 130' INT
+trap '[ -n "$child" ] && kill -HUP "$child" 2>/dev/null; exit 129' HUP
+
+# Take the next ticket number: one past the highest, retried until the create wins.
+n=0
+for t in "$dir"/wait/*; do [ -f "$t" ] && n=$((10#${t##*/})); done
+while :; do
+  n=$((n + 1))
+  t=$(printf '%s/wait/%010d' "$dir" "$n")
+  if echo $$ 2>/dev/null >"$t"; then ticket=$t; break; fi
+done
+
+shown=
+while :; do
+  place=1
+  for t in "$dir"/wait/*; do
+    [ "$t" = "$ticket" ] && break
+    [ -f "$t" ] || continue
+    if pid_of "$t" && alive "$p"; then place=$((place + 1)); else rm -f "$t"; fi
+  done
+  if [ "$place" = 1 ]; then
+    i=1
+    while [ "$i" -le "$slots" ]; do
+      s="$dir/slot.$i"
+      # ponytail: only the head of the queue reaps a dead slot, so two reapers never race.
+      [ -f "$s" ] && pid_of "$s" && ! alive "$p" && rm -f "$s"
+      if echo "$owner" 2>/dev/null >"$s"; then slot=$s; break 2; fi
+      i=$((i + 1))
+    done
+  fi
+  if [ "$place" != "$shown" ]; then
+    echo "heavy: waiting, place $place in the queue" >&2
+    shown=$place
+  fi
+  # ponytail: polls every 2 s with shell builtins only (one `sleep` per tick). A blocking lock
+  # can't wait on "either of N slots"; switch to lockf per slot if N grows past a handful.
+  sleep "${HEAVY_POLL:-2}"
+done
+rm -f "$ticket"
+ticket=
+echo "heavy: running in ${slot##*/} of $slots${*:+: $*}" >&2
+
+[ -n "$hold" ] && exit 0
+"$@" <&0 &
+child=$!
+wait "$child"
