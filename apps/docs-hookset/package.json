@@ -16,7 +16,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "docs-chassis": "*",
     "fumadocs-mdx": "^15.4.10",
-    "next": "^16.4.5",
+    "next": "^16.5.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "tailwindcss": "^4.3.3"
