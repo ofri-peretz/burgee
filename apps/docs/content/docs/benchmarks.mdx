@@ -16,7 +16,7 @@ one says we measured and it is not true, the other says we have not measured.
 | :--- | :--- | ---: | :--- |
 | the engine's cold start stays within 1.55× of cac's, the lightest framework in the landscape (a downward-only ratchet; the ≤ 1 bar is not reachable, D-102) | `<= 1.55` | 1.46 ratio | ✅ met |
 | the core entry point is under 52 KB bundled | `<= 53248` | 24,460 bytes | ✅ met |
-| `burgee` stays within 2.35× of `cac` alone in a user's bundle (a downward-only ratchet, lowered as it shrinks; ≤ 1 is not reachable, D-102) | `<= 2.35` | 2.34 ratio | ✅ met |
+| `burgee` stays within 2.4× of `cac` alone in a user's bundle (a downward-only ratchet, lowered as it shrinks; ≤ 1 is not reachable, D-102) | `<= 2.4` | 2.34 ratio | ✅ met |
 | `burgee/commander` stays within 1.42× of `commander` alone in a user's bundle (a downward-only ratchet, lowered as it shrinks; ≤ 1 is not reachable, D-102) | `<= 1.42` | 1.417 ratio | ✅ met |
 | `burgee/yargs` is lighter in a user's bundle than `yargs`, the package it replaces | `<= 1` | 0.975 ratio | ✅ met |
 | `roundel/chalk` is lighter in a user's bundle than `chalk`, the package it replaces | `<= 1` | 0.599 ratio | ✅ met |

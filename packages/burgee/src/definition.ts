@@ -110,7 +110,7 @@ export function checkDefinition(name: string, options: Record<string, OptionSpec
     // to be carried through help, --schema, Fig, the env, config and package.json layers and
     // the relation names, to reach a key the engine already has one canonical form of.
     const clash = flags.get(flag) ?? (camel(flag) === key ? undefined : camel(flag));
-    if (clash !== undefined) throw new Error(`burgee: options "${clash}" and "${key}" of "${name}" are both --${flag}`);
+    if (clash !== undefined) throw new Error(`burgee: options "${clash}" and "${key}" of "${name}" are both --${flag}; keep "${camel(flag)}"`);
     flags.set(flag, key);
     checkSpec(name, key, spec, options);
   }
