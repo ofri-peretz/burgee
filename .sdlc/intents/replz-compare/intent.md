@@ -4,7 +4,7 @@
 > incumbents it replaces, and nothing else in any repo diffs a change against the code it changes.
 > A new command, so a minor of replz 1.x.
 
-**Status:** review · **Opened:** `2026-11-26` · **Owner:** `@ofri-peretz`
+**Status:** shipped · **Opened:** `2026-11-26` · **Owner:** `@ofri-peretz` · **Shipped:** 2026-12-14 on [`c381205c57`](https://github.com/ofri-peretz/burgee/commit/c381205c57), the criterion checked against `main` at that commit · spec accepted by the owner's merge of #2087
 
 ---
 
@@ -45,4 +45,18 @@ commit. That approval went stale once #1873 merged and was dropped.
 Since 2026-12-13 `scripts/replz-compare-workflow-lock.test.ts` holds that workflow: its triggers,
 the built `compare --base` with the exit code kept through `tee`, and an inputs folder that is not
 empty. Since 2026-12-14 [`spec.md`](./spec.md) states what was built (R1–R8, all built);
-moving this intent to `shipped` waits for a person's `spec-accepted` on it.
+the owner merged it on 2026-12-14, so the intent moved to `shipped`.
+
+## Shipped — 2026-12-14
+
+**Status raised to `shipped`.** R1–R8 are built and [`spec.md`](./spec.md) names the test for each.
+This table is what the weekly `intent-evidence.yml` re-runs.
+
+| Criterion | Command | Output |
+| :-- | :-- | :-- |
+| passes when only noise differs, through a real base worktree | `npx vitest run --root packages/replz src/cli.test.ts -t "passes when only noise differs"` | exit 0, `src/cli.test.ts`, `1 passed` |
+| fails naming the first changed line | `npx vitest run --root packages/replz src/compare.test.ts -t "names the first line that differs"` | exit 0, `src/compare.test.ts`, `1 passed` |
+| shows each change with the entry that approves it | `npx vitest run --root packages/replz src/compare.test.ts -t "shows each change with the entry that approves it"` | exit 0, `src/compare.test.ts`, `1 passed` |
+| an approval holds for those two exact outputs only | `npx vitest run --root packages/replz src/compare.test.ts -t "a person approved for those two exact outputs"` | exit 0, `src/compare.test.ts`, `1 passed` |
+| runs on every pull request that touches packages, with its exit code kept | `npx vitest run --config vitest.root.config.ts scripts/replz-compare-workflow-lock.test.ts` | exit 0, `scripts/replz-compare-workflow-lock.test.ts`, `5 passed` |
+| on burgee itself | CI run [49221944872](https://github.com/ofri-peretz/burgee/actions/runs/49221944872) on #2088, 2026-12-14 (not a local command: it needs a base worktree with its own install) | `3 input(s) through c381205c57 and the working tree: 3 the same, 0 approved, 0 changed` |
