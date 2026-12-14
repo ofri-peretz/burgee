@@ -1,5 +1,11 @@
 # burgee
 
+## 2.3.0
+
+### Minor Changes
+
+- [#2100](https://github.com/ofri-peretz/burgee/pull/2100) [`5a14bbf`](https://github.com/ofri-peretz/burgee/commit/5a14bbf18fc4480cb1468db3b6e8cb9249e9a8b0) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `run()` refuses a command that declares `commands` with `burgee: use defineProgram`, where it used to drop the subcommands silently so each answered "unknown command". A kebab-case option key such as `max-files` is still refused, and the error now names the key to keep: `keep "maxFiles"`.
+
 ## 2.2.6
 
 ### Patch Changes
