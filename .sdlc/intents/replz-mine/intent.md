@@ -34,6 +34,9 @@ a finding a reviewer keeps writing by hand is a lint rule or lock test nobody ha
 
 Built on 2026-11-26 as `replz mine` (`packages/replz/src/mine.ts`). On burgee's last 30 days it drafts
 one candidate, a missing changeset named by hand in four pull requests, in
-[`.sdlc/replz/rule-candidates.md`](../../replz/rule-candidates.md). The second criterion, a person
-turning a candidate into a rule, is open. Reverts are not mined yet: a revert's subject names what
-was undone, not what was wrong, so it adds no words a rule could match.
+[`.sdlc/replz/rule-candidates.md`](../../replz/rule-candidates.md). That candidate became a CI step
+in burgee#1877 (merged 2026-11-26): hookset's `coverage()` names every package that ships a change
+no changeset names, and burgee#1881 retired the review item it replaced. Reverts are not mined: a
+revert's subject names what was undone, not what was wrong, so it adds no words a rule could match.
+Since 2026-12-14 [`spec.md`](./spec.md) states what was built (R1–R8, all built); moving this
+intent to `shipped` waits for a person's `spec-accepted` on it.
