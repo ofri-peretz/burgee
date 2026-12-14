@@ -29,6 +29,10 @@ describe('option keys are canonical', () => {
     expect(() => checkDefinition('c', { 'dry-run': { type: 'boolean' } })).toThrow(/"dryRun" and "dry-run".*--dry-run/);
   });
 
+  it('names the fix: the camelCase key to declare instead', () => {
+    expect(() => checkDefinition('scan', { 'max-files': { type: 'number' } })).toThrow(/keep one, keyed "maxFiles"/);
+  });
+
   it('still accepts the canonical key, whose flag is kebab-case', async () => {
     const c = defineCommand({
       name: 'c',
