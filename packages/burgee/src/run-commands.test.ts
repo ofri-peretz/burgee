@@ -1,34 +1,24 @@
 /**
  * `run(defineCommand({ commands }))` used to drop `commands`: `run` copied only the root's
  * own fields, so every subcommand answered "unknown command" (found building ringosec's
- * `scan` on 2.2.6). `run` now builds the tree through `defineProgram`, the one path that
- * reads `commands`.
+ * `scan` on 2.2.6). Only `defineProgram` reads `commands`, so `run` now refuses such a
+ * command and names the fix, rather than pulling `defineProgram` into every bare bundle.
  */
 import { describe, expect, it } from 'vitest';
 
-import { defineCommand, run } from './index.js';
+import { defineCommand, defineProgram, run } from './index.js';
+
+const io = (out: string[]) => ({ stdout: { write: (s: string) => void out.push(s) }, stderr: { write: () => undefined }, exit: () => undefined });
 
 describe('run with a command that has subcommands', () => {
-  it('runs the subcommand rather than dropping it', async () => {
-    const out: string[] = [];
-    let code = 0;
-    await run(
-      defineCommand({
-        name: 'ringosec',
-        commands: [defineCommand({ name: 'scan', effects: 'read_only', run: () => ({ scanned: true }) })],
-      }),
-      { argv: ['scan', '--json'], stdout: { write: (s) => void out.push(s) }, stderr: { write: () => undefined }, exit: (c) => void (code = c) },
-    );
-    expect(code).toBe(0);
-    expect(JSON.parse(out.join(''))).toMatchObject({ ok: true, data: { scanned: true } });
+  it('refuses it and names defineProgram', async () => {
+    const cmd = defineCommand({ name: 'ringosec', commands: [defineCommand({ name: 'scan', effects: 'read_only', run: () => ({}) })] });
+    await expect(run(cmd, { argv: ['scan'], ...io([]) })).rejects.toThrow("use defineProgram");
   });
 
-  it("keeps the root's description in help", async () => {
+  it('runs the subcommand once wrapped in defineProgram', async () => {
     const out: string[] = [];
-    await run(
-      defineCommand({ name: 'ringosec', description: 'Scans a repo for findings', commands: [defineCommand({ name: 'scan', effects: 'read_only', run: () => ({}) })] }),
-      { argv: ['--help'], stdout: { write: (s) => void out.push(s) }, stderr: { write: () => undefined }, exit: () => undefined },
-    );
-    expect(out.join('')).toContain('Scans a repo for findings');
+    await run(defineProgram({ name: 'ringosec', commands: [defineCommand({ name: 'scan', effects: 'read_only', run: () => ({ scanned: true }) })] }), { argv: ['scan', '--json'], ...io(out) });
+    expect(JSON.parse(out.join(''))).toMatchObject({ ok: true, data: { scanned: true } });
   });
 });

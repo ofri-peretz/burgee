@@ -295,9 +295,7 @@ const RULES: Record<string, EntryRule> = {
     // 36,100 on 2026-10-20 for default-command R1 (D-20261020-default-command-weight): `default` is one
     // of `NODE_KEYS`, and `defineProgram` refuses two defaults at one level where it builds the tree.
     // Dispatch, help and completions read the key from their own chunks. Measured 35,822 -> 36,069.
-    // 36,250 on 2026-12-14: `run()` hands a command with `commands` to `defineProgram` (name,
-    // description, commands) instead of dropping its subcommands. Measured 36,215.
-    budget: 36_250,
+    budget: 36_100,
     // 45,400 with D-140 and #521 on top of S4. Measured 45,361.
     // 45,250 with D-140 (the `--json` failure classification) on top of D-122 and #521. Measured 45,227.
     // 43,500 on 2026-09-23 for P2/P3: a thrown refusal names its exit code by string (`USAGE`, `CANCELLED`, …), which is how caique's prompt verdicts reach an exit status with no dependency edge — the four-row table and its lookup sit in `describeFailure`, where every failure is read. Measured 43,450.
@@ -894,9 +892,8 @@ const RULES: Record<string, EntryRule> = {
     // 223,750 on 2026-11-13 (D-20261113-yargs-argsert-usage-cache-bytes): `argsert` parses each usage string once,
     // not on every builder call. Main at `8886ca5e0d` measured 223,511 and this reads 223,691
     // (+180), on a clean build; plus the ~32 B, rounded up to the next 50.
-    // 223,800 on 2026-12-14: `run()` hands a command with `commands` to `defineProgram` rather than
-    // dropping them, and a kebab option key's error names the camelCase key. The last raise read 223,691
-    // and this reads 223,766 (+75); plus the ~32 B, rounded up to the next 50.
+    // 223,800 on 2026-12-14: `run()` refuses a command with `commands` and names `defineProgram`, and a
+    // kebab option key's error names the camelCase key to keep. Reads 223,755 (+64).
     budget: 223_800,
     // 217,100 with D-140 on top of D-122, N14 and E7, after merging #521. Measured 217,090.
     // 217,150 with A29's CommonJS export on top. Measured 217,123.
@@ -914,8 +911,7 @@ const RULES: Record<string, EntryRule> = {
   // 226,500 on 2026-10-29 with `./yargs`' +740 B for embedded English: 225,727 -> 226,467.
   // 226,600 on 2026-11-01 with `./yargs`' +55 B for linear parse-command: 226,467 -> 226,522.
   // 226,800 on 2026-11-13 with `./yargs`' +180 B for `argsert` parsing once: 226,553 -> 226,733.
-  // 226,850 on 2026-12-14 with `./yargs`' +75 B for `run()` subcommands: reads 226,808.
-  "./yargs/v17": { allow: ["linegauge", "linegauge/v8"], budget: 226_850, denied: ["testing.js", "testing-helpers.js", "dev.js"] },
+  "./yargs/v17": { allow: ["linegauge", "linegauge/v8"], budget: 226_800, denied: ["testing.js", "testing-helpers.js", "dev.js"] },
   // 17's `yargs/yargs`: `./yargs/v17` and one function carrying three statics. 224,919 measured.
   // 225,100 on 2026-10-27 with `./yargs`' +56 B for parseSync() surfaces: 224,965 -> 225,021.
   // 225,550 on 2026-10-28 with `./yargs`' +493 B for `--mcp` under parseSync(): 225,021 -> 225,514.
@@ -923,8 +919,8 @@ const RULES: Record<string, EntryRule> = {
   // 226,750 on 2026-10-29 with `./yargs`' +740 B for embedded English: 225,951 -> 226,691.
   // 226,800 on 2026-11-01 with `./yargs`' +55 B for linear parse-command: 226,691 -> 226,746.
   // 227,000 on 2026-11-13 with `./yargs`' +180 B for `argsert` parsing once: 226,777 -> 226,957.
-  // 227,100 on 2026-12-14 with `./yargs`' +75 B for `run()` subcommands: reads 227,032.
-  "./yargs/v17/yargs": { allow: ["linegauge", "linegauge/v8"], budget: 227_100, denied: ["testing.js", "testing-helpers.js", "dev.js"] },
+  // 227,050 on 2026-12-14 with `./yargs`' +64 B for `run()` refusing subcommands: reads 227,021.
+  "./yargs/v17/yargs": { allow: ["linegauge", "linegauge/v8"], budget: 227_050, denied: ["testing.js", "testing-helpers.js", "dev.js"] },
   "./yargs/helpers": {
     allow: [],
     budget: 64_000,

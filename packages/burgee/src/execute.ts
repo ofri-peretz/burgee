@@ -773,9 +773,9 @@ export async function runCommand(manifest: Manifest, argv: readonly string[], op
  */
 export async function run<S extends OptionSpecs, A extends readonly DeclaredArgument[] = readonly []>(target: Command<S, CommandOutput, A> | Manifest, opts: RunOptions = {}): Promise<void> {
   if (target instanceof Manifest) return await execute(target, opts);
-  // A command with subcommands is a program: only `defineProgram` reads `commands`, and the
-  // copy below used to drop them silently, so every subcommand answered "unknown command".
-  if (target.commands) return await execute(defineProgram({ ...target, commands: target.commands }), opts);
+  // Only `defineProgram` reads `commands`; the copy below used to drop them silently, so every
+  // subcommand answered "unknown command". Routing through it here put +968 B in the bare bundle.
+  if (target.commands) throw Error("burgee: use defineProgram");
   const manifest = new Manifest();
   manifest.rootPath = [target.name];
   // Every declared field, through the same copy `defineProgram` uses. This listed three by

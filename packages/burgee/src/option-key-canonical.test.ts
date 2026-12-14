@@ -30,7 +30,7 @@ describe('option keys are canonical', () => {
   });
 
   it('names the fix: the camelCase key to declare instead', () => {
-    expect(() => checkDefinition('scan', { 'max-files': { type: 'number' } })).toThrow(/keep one, keyed "maxFiles"/);
+    expect(() => checkDefinition('scan', { 'max-files': { type: 'number' } })).toThrow(/keep "maxFiles"/);
   });
 
   it('still accepts the canonical key, whose flag is kebab-case', async () => {
