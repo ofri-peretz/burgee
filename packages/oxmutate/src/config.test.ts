@@ -11,6 +11,9 @@ import { disables, loadOptions, type Options } from './config.js';
 const cores = vi.hoisted(() => ({ n: 4 }));
 vi.mock('node:os', async (original) => ({ ...(await original<typeof import('node:os')>()), availableParallelism: () => cores.n }));
 
+// These cases are the host's defaults; a run inside oxmutate's own container (its pre-push gate) sets this.
+delete process.env['OXMUTATE_CONTAINER'];
+
 const base = mkdtempSync(path.join(tmpdir(), 'oxmutate-config-'));
 afterAll(() => discard(base));
 let n = 0;

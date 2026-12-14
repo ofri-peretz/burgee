@@ -236,9 +236,15 @@ describe('burgee check reads a locale pack (R4)', () => {
     ['a tag that is not one', { 'not a tag': {} }, 'plugin "pack": locales has "not a tag", which is not a language tag as Intl.Locale writes it'],
     ['a locale that is not an object', { de: 'x' }, 'plugin "pack": locales.de must be an object'],
     ['locales that are not an object', ['de'], 'plugin "pack": locales must be an object'],
+    ['locales with no language', {}, 'plugin "pack": locales has no language'],
   ])('refuses %s, under E_PLUGIN_SCHEMA with a fix', async (_, locales, message) => {
     const report = await checkPlugin(pack(locales));
     expect(report).toMatchObject({ refused: { code: 'E_PLUGIN_SCHEMA', message, fix: expect.any(String) as string }, exitCode: ExitCode.RUNTIME });
+  });
+
+  it('tells a pack with no language how to add one, or to drop locales', async () => {
+    const report = await checkPlugin(pack({}));
+    expect(report).toMatchObject({ refused: { fix: 'map a language tag to its messages: `{ de: { "usage.unknownOption": "…" } }`, or drop `locales`' } });
   });
 
   it('refuses every problem in a pack at once, each with its own fix, so one repair clears them all', async () => {

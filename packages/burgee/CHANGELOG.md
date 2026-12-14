@@ -1,5 +1,13 @@
 # burgee
 
+## 2.2.5
+
+### Patch Changes
+
+- [#2049](https://github.com/ofri-peretz/burgee/pull/2049) [`61dbc93`](https://github.com/ofri-peretz/burgee/commit/61dbc93ca96720e309641b216aac825af6caddff) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `burgee check` (through `checkLocales`) refuses a pack whose `locales` is `{}`, as
+  `burgee/locale-pack-schema.json` already did (`minProperties: 1`), with `E_PLUGIN_SCHEMA` and the fix to write.
+  Before, a pack that speaks no language passed the check, so the schema and burgee gave two verdicts on one pack.
+
 ## 2.2.4
 
 ### Patch Changes

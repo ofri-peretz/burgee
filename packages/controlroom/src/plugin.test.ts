@@ -36,6 +36,13 @@ describe('validate', () => {
     expect(error.fix).not.toBe('');
   });
 
+  it.each([
+    [{ name: 'p', keymaps: { k: { keys: {}, label: { quit: 'quit' } } } }, 'keymaps.k.label is not a field controlroom reads', 'use keys or labels, or remove it'],
+    [{ name: 'p', panes: { a: { component: 'x', title: 'Log' } } }, 'panes.a.title is not a field controlroom reads', 'use component or label, or remove it'],
+  ])('refuses a field the schema does not name in %j, as `additionalProperties: false` does', (plugin, message, fix) => {
+    expect(refusal(plugin)).toMatchObject({ code: 'E_PLUGIN_SCHEMA', message, fix });
+  });
+
   it('a key spec caique cannot read is refused with caique’s own fix', () => {
     const error = refusal({ name: 'p', keymaps: { k: { keys: { 'ctrl+nothing-real': 'x' } } } });
     expect(error.code).toBe('E_PLUGIN_SCHEMA');

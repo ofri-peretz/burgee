@@ -291,6 +291,20 @@ const refusals: readonly (readonly [string, unknown, string, string, string])[] 
     'plugin "a": resolver "r" has a path that is not a string',
     'each path is a string; `{VAR}` is substituted from the environment',
   ],
+  [
+    'extensions that are not an array',
+    { name: 'a', resolvers: { r: { rank: 0, paths: ['/o'], extensions: '.exe' } } },
+    'E_PLUGIN_SCHEMA',
+    'plugin "a": resolver "r": `extensions` must be an array of strings',
+    'list them: `extensions: [".cmd", ".exe"]`, or leave it out to use PATHEXT',
+  ],
+  [
+    'an extension that is not a string',
+    { name: 'a', resolvers: { r: { rank: 0, paths: ['/o'], extensions: ['.cmd', 1] } } },
+    'E_PLUGIN_SCHEMA',
+    'plugin "a": resolver "r": `extensions` must be an array of strings',
+    'list them: `extensions: [".cmd", ".exe"]`, or leave it out to use PATHEXT',
+  ],
   ['a relative path', { name: 'a', resolvers: { r: { rank: 0, paths: ['bin'] } } }, 'E_PLUGIN_SCHEMA', 'plugin "a": resolver "r": "bin" is not an absolute path', relativeFix],
   // A drive letter only counts at the start: `tools/C:/bin` is relative, whatever follows.
   ['a drive letter that is not at the start', { name: 'a', resolvers: { r: { rank: 0, paths: ['tools/C:/bin'] } } }, 'E_PLUGIN_SCHEMA', 'plugin "a": resolver "r": "tools/C:/bin" is not an absolute path', relativeFix],

@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { repair } from './lockfile-repair.js';
+import { npmOrder, repair } from './lockfile-repair.js';
 import { type Lock, unresolved } from './lockfile-resolves.js';
 import { discard } from './scratch-dir.js';
 
@@ -35,11 +35,20 @@ const write = (lock: Lock): string => `${JSON.stringify(lock, null, 2)}\n`;
  * `@tailwindcss/oxide-wasm32-wasi`; from tailwindcss 4.3.5 that package bundles its own copies
  * (`inBundle`), so nothing hoisted resolves to `node_modules/@emnapi/core` and pruning it dangles
  * nothing. The fixture keeps the incident's shape with a consumer of its own, whatever the
- * committed lock's tailwind does.
+ * committed lock's tailwind does. Since import-next 4 dropped oxc-resolver, nothing hoisted
+ * needs the `@emnapi` entries either, so the fixture hoists its own copies of the nested ones
+ * and sorts the way npm writes (root first, then `localeCompare(…, 'en')`).
  */
 const CONSUMER = 'node_modules/@fixture/emnapi-consumer';
+const EMNAPI = ['core', 'runtime', 'wasi-threads'];
 const committedLock = JSON.parse(execFileSync('git', ['show', 'HEAD:package-lock.json'], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: LOCK_BUFFER_BYTES })) as Lock;
-committedLock.packages[CONSUMER] = entry({ version: '1.0.0', dependencies: { '@emnapi/core': '^1.11.1', '@emnapi/runtime': '^1.11.1', '@emnapi/wasi-threads': '^1.2.2' } });
+const fixturePackages: Lock['packages'] = { ...committedLock.packages, [CONSUMER]: entry({ version: '1.0.0', dependencies: { '@emnapi/core': '^1.11.1', '@emnapi/runtime': '^1.11.1', '@emnapi/wasi-threads': '^1.2.2' } }) };
+for (const name of EMNAPI) {
+  const hoisted = `node_modules/@emnapi/${name}`;
+  const copy = Object.keys(committedLock.packages).find((p) => p.endsWith(`/${hoisted}`));
+  if (!(hoisted in fixturePackages) && copy) fixturePackages[hoisted] = committedLock.packages[copy]!;
+}
+committedLock.packages = Object.fromEntries(Object.keys(fixturePackages).sort(npmOrder).map((k) => [k, fixturePackages[k]!]));
 const committedText = write(committedLock);
 const committed = (): Lock => JSON.parse(committedText) as Lock;
 

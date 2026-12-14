@@ -44,7 +44,7 @@ export interface Repair {
 const LOCK_BUFFER_BYTES = 64 * 1024 * 1024;
 
 /** npm writes `packages` with the root first and the rest sorted by `localeCompare(…, 'en')`. */
-function npmOrder(a: string, b: string): number {
+export function npmOrder(a: string, b: string): number {
   if (a === '') return -1;
   if (b === '') return 1;
   return a.localeCompare(b, 'en');

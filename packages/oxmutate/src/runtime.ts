@@ -59,6 +59,14 @@ export const killGroup = (leader: number): boolean => {
     return false;
   }
 };
+/** Whether a process with this pid exists: signal 0 checks without sending; EPERM is one owned by another user. */
+export const alive = (target: number): boolean => {
+  try {
+    return process.kill(target, 0);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
 /** The signals an interrupted run is stopped by, and the exit code each gives (128 + its number). */
 export const INTERRUPTS = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 } as const;
 export type Interrupt = keyof typeof INTERRUPTS;

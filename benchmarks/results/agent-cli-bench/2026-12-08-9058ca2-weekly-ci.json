@@ -1,0 +1,642 @@
+{
+  "schema": 1,
+  "suite": "agent-cli-bench",
+  "measured": "2026-12-08T17:19:05.532Z",
+  "commit": "9058ca284c8465a4e47909c8128401ff5310a3ec-dirty",
+  "machine": {
+    "os": "linux",
+    "release": "7.0.0-1020-azure",
+    "arch": "x64",
+    "cpu": "Intel(R) Xeon(R) 6973P-C",
+    "cores": 4,
+    "memoryGb": 16,
+    "node": "v24.13.0",
+    "ci": true
+  },
+  "axes": {
+    "agent": {
+      "status": "measured",
+      "method": "For each of the 5 tasks and each of the two CLI builds, `claude -p <prompt> --tools Bash --allowedTools 'Bash(demo:*)' --settings <file> --max-turns <n> --output-format stream-json --verbose --setting-sources project,local --strict-mcp-config` — the `claude` pinned in `.github/tools/claude-code` when it is installed there — is spawned in a scratch directory with the build installed as `demo`, 5 times, in the caller's environment minus `CI`, `GITHUB_*`, `RUNNER_*` and `ACTIONS_*`; the task's own `check` decides success. Bash is the only built-in tool, and the settings file's PreToolUse hook (`benchmarks/axes/bash-guard.ts`) refuses every Bash call that is not `demo` with arguments, with no other shell syntax but `2>&1`, so the CLI's own output is the agent's only channel. Tokens are input + cache + output as the CLI reports them; turns is its `num_turns`, including runs that ended at the turn limit; a run that reported no usage is left out of the medians and totals and counted as a failure. The claims are settled on each build's tokens and turns summed over its task-runs, burgee's over commander's (per run, which is the ratio of the totals when both measured the same number); the pooled medians are reported beside them. The model and the `claude` version are recorded per results file, and a change of either starts a new band history. On the weekly schedule, a `bench:agent` PR and an owner's dispatch with `mcp-arm` set only (`BENCH_AGENT_MCP=1`), a third arm, `burgee-mcp`, runs the same burgee build over `--mcp` on the 3 tasks that hold word for word without a shell, with `--tools '' --mcp-config <file> --allowedTools mcp__demo` in place of Bash and its hook, so no built-in tool at all, and every other flag the same; it is compared with `burgee` over those tasks only. The config takes the server's name and arguments from the demo's `--mcp --print-config` and starts the same shim; before the arm's first run the harness starts that server and asks for its tools, and a server that lists none spends no run. A run whose `init` event does not report the server `connected` is a failure in no median, and the arm leaves a ratio only when every run connected and at least 0.8 of them passed."
+    }
+  },
+  "records": [
+    {
+      "axis": "agent",
+      "variant": "burgee",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "samples": 25,
+      "metric": "tokens-per-task",
+      "unit": "tokens",
+      "median": 55173,
+      "p95": 74058,
+      "note": "median over 25 task-runs on model claude-sonnet-5-5"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "samples": 25,
+      "metric": "turns-per-task",
+      "unit": "turns",
+      "median": 4,
+      "p95": 6,
+      "note": "`num_turns` as `claude -p` reports it, including runs that ended at --max-turns"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "failed": 0,
+        "diagnose-provenance.turns": "6,6,6,5,6",
+        "diagnose-provenance.tokens": "73873,74058,74033,70209,74154",
+        "diagnose-provenance.passed": "5/5",
+        "diagnose-provenance.denials": 5,
+        "discover-subcommand.turns": "4,3,3,3,3",
+        "discover-subcommand.tokens": "55791,41629,41638,41652,41670",
+        "discover-subcommand.passed": "5/5",
+        "discover-subcommand.denials": 1,
+        "non-tty-required.turns": "3,3,3,3,3",
+        "non-tty-required.tokens": "41358,41346,41322,41398,41397",
+        "non-tty-required.passed": "5/5",
+        "non-tty-required.denials": 5,
+        "recover-failure.turns": "4,4,4,4,4",
+        "recover-failure.tokens": "55173,55186,55236,55310,55166",
+        "recover-failure.passed": "5/5",
+        "recover-failure.denials": 5,
+        "structured-output.turns": "3,4,3,4,4",
+        "structured-output.tokens": "41779,56116,41801,56133,56381",
+        "structured-output.passed": "5/5",
+        "structured-output.denials": 3
+      },
+      "samples": 25,
+      "metric": "success-rate",
+      "unit": "ratio",
+      "median": 1,
+      "p95": 1,
+      "gate": {
+        "min": 0.8,
+        "why": "below this the tokens and turns medians are taken over whichever task-runs happened to survive, which is a different measurement from the one the band is watching"
+      },
+      "note": "25 of 25 task-runs passed their own check"
+    },
+    {
+      "axis": "agent",
+      "variant": "commander",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "samples": 25,
+      "metric": "tokens-per-task",
+      "unit": "tokens",
+      "median": 68921,
+      "p95": 116112,
+      "note": "median over 25 task-runs on model claude-sonnet-5-5"
+    },
+    {
+      "axis": "agent",
+      "variant": "commander",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "samples": 25,
+      "metric": "turns-per-task",
+      "unit": "turns",
+      "median": 5,
+      "p95": 10,
+      "note": "`num_turns` as `claude -p` reports it, including runs that ended at --max-turns"
+    },
+    {
+      "axis": "agent",
+      "variant": "commander",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "failed": 0,
+        "diagnose-provenance.turns": "8,10,10,9,9",
+        "diagnose-provenance.tokens": "100491,145320,116112,101361,115612",
+        "diagnose-provenance.passed": "5/5",
+        "diagnose-provenance.denials": 5,
+        "discover-subcommand.turns": "4,4,4,4,4",
+        "discover-subcommand.tokens": "54709,54709,54685,54703,54703",
+        "discover-subcommand.passed": "5/5",
+        "discover-subcommand.denials": 0,
+        "non-tty-required.turns": "3,3,3,3,3",
+        "non-tty-required.tokens": "41109,41225,41059,41053,41198",
+        "non-tty-required.passed": "5/5",
+        "non-tty-required.denials": 5,
+        "recover-failure.turns": "6,6,6,6,6",
+        "recover-failure.tokens": "86575,71912,71868,71970,86757",
+        "recover-failure.passed": "5/5",
+        "recover-failure.denials": 5,
+        "structured-output.turns": "5,5,6,5,5",
+        "structured-output.tokens": "68896,68921,83973,68991,68915",
+        "structured-output.passed": "5/5",
+        "structured-output.denials": 1
+      },
+      "samples": 25,
+      "metric": "success-rate",
+      "unit": "ratio",
+      "median": 1,
+      "p95": 1,
+      "gate": {
+        "min": 0.8,
+        "why": "below this the tokens and turns medians are taken over whichever task-runs happened to survive, which is a different measurement from the one the band is watching"
+      },
+      "note": "25 of 25 task-runs passed their own check"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "samples": 15,
+      "metric": "tokens-per-task",
+      "unit": "tokens",
+      "median": 19191,
+      "p95": 29601,
+      "note": "median over 15 task-runs on model claude-sonnet-5-5"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "samples": 15,
+      "metric": "turns-per-task",
+      "unit": "turns",
+      "median": 2,
+      "p95": 3,
+      "note": "`num_turns` as `claude -p` reports it, including runs that ended at --max-turns"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "failed": 0,
+        "diagnose-provenance.turns": "3,3,3,3,3",
+        "diagnose-provenance.tokens": "19876,19846,29601,19937,19838",
+        "diagnose-provenance.passed": "5/5",
+        "diagnose-provenance.denials": 0,
+        "discover-subcommand.turns": "2,2,2,2,2",
+        "discover-subcommand.tokens": "19136,19106,19106,19102,19106",
+        "discover-subcommand.passed": "5/5",
+        "discover-subcommand.denials": 0,
+        "structured-output.turns": "2,2,2,2,2",
+        "structured-output.tokens": "19194,19277,19191,19186,19191",
+        "structured-output.passed": "5/5",
+        "structured-output.denials": 0
+      },
+      "samples": 15,
+      "metric": "success-rate",
+      "unit": "ratio",
+      "median": 1,
+      "p95": 1,
+      "gate": {
+        "min": 0.8,
+        "why": "below this the tokens and turns medians are taken over whichever task-runs happened to survive, which is a different measurement from the one the band is watching"
+      },
+      "note": "15 of 15 task-runs passed their own check"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee ÷ commander",
+      "unit": "ratio",
+      "samples": 25,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "metric": "tokens-per-task-ratio",
+      "median": 0.801,
+      "p95": 0.801,
+      "note": "median tokens on the floor-meeting build over median tokens on the plain one; kept for history, the claim reads tokens-total-ratio"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee ÷ commander",
+      "unit": "ratio",
+      "samples": 25,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "metric": "turns-per-task-ratio",
+      "median": 0.8,
+      "p95": 0.8,
+      "note": "median turns on the floor-meeting build over median turns on the plain one; kept for history, the claim reads turns-total-ratio"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee",
+      "samples": 25,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "metric": "tokens-total",
+      "unit": "tokens",
+      "median": 1323809,
+      "p95": 1323809,
+      "note": "sum over 25 task-runs that reported usage"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee",
+      "samples": 25,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "metric": "turns-total",
+      "unit": "turns",
+      "median": 98,
+      "p95": 98,
+      "note": "sum over 25 task-runs that reported usage"
+    },
+    {
+      "axis": "agent",
+      "variant": "commander",
+      "samples": 25,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "metric": "tokens-total",
+      "unit": "tokens",
+      "median": 1806827,
+      "p95": 1806827,
+      "note": "sum over 25 task-runs that reported usage"
+    },
+    {
+      "axis": "agent",
+      "variant": "commander",
+      "samples": 25,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "metric": "turns-total",
+      "unit": "turns",
+      "median": 137,
+      "p95": 137,
+      "note": "sum over 25 task-runs that reported usage"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee ÷ commander",
+      "unit": "ratio",
+      "samples": 25,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "metric": "tokens-total-ratio",
+      "median": 0.733,
+      "p95": 0.733,
+      "note": "tokens summed over every task-run on the floor-meeting build over the same on the plain one, per run; 0.6 or below confirms the ≥40% claim"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee ÷ commander",
+      "unit": "ratio",
+      "samples": 25,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH"
+      },
+      "metric": "turns-total-ratio",
+      "median": 0.715,
+      "p95": 0.715,
+      "note": "turns summed over every task-run on the floor-meeting build over the same on the plain one, per run; 0.7 or below confirms the ≥30% claim"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee",
+      "metric": "mcp-mapped-tokens-per-task",
+      "unit": "tokens",
+      "samples": 15,
+      "median": 56116,
+      "p95": 74154,
+      "note": "over the 3 tasks both surfaces can state; 15 of 15 task-runs reported usage",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output",
+        "runs": 15,
+        "passed": 15,
+        "min": 41629,
+        "max": 74154,
+        "diagnose-provenance.runs": 5,
+        "diagnose-provenance.median": 74033,
+        "diagnose-provenance.min": 70209,
+        "diagnose-provenance.max": 74154,
+        "discover-subcommand.runs": 5,
+        "discover-subcommand.median": 41652,
+        "discover-subcommand.min": 41629,
+        "discover-subcommand.max": 55791,
+        "structured-output.runs": 5,
+        "structured-output.median": 56116,
+        "structured-output.min": 41779,
+        "structured-output.max": 56381
+      }
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee",
+      "metric": "mcp-mapped-turns-per-task",
+      "unit": "turns",
+      "samples": 15,
+      "median": 4,
+      "p95": 6,
+      "note": "over the 3 tasks both surfaces can state; 15 of 15 task-runs reported usage",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output",
+        "runs": 15,
+        "passed": 15,
+        "min": 3,
+        "max": 6,
+        "diagnose-provenance.runs": 5,
+        "diagnose-provenance.median": 6,
+        "diagnose-provenance.min": 5,
+        "diagnose-provenance.max": 6,
+        "discover-subcommand.runs": 5,
+        "discover-subcommand.median": 3,
+        "discover-subcommand.min": 3,
+        "discover-subcommand.max": 4,
+        "structured-output.runs": 5,
+        "structured-output.median": 4,
+        "structured-output.min": 3,
+        "structured-output.max": 4
+      }
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee",
+      "metric": "mcp-mapped-success-rate",
+      "unit": "ratio",
+      "samples": 15,
+      "median": 1,
+      "p95": 1,
+      "note": "task-runs over the mapped tasks that passed their own check",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output"
+      }
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp",
+      "metric": "mcp-mapped-tokens-per-task",
+      "unit": "tokens",
+      "samples": 15,
+      "median": 19191,
+      "p95": 29601,
+      "note": "over the 3 tasks both surfaces can state; 15 of 15 task-runs reported usage",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output",
+        "runs": 15,
+        "passed": 15,
+        "min": 19102,
+        "max": 29601,
+        "diagnose-provenance.runs": 5,
+        "diagnose-provenance.median": 19876,
+        "diagnose-provenance.min": 19838,
+        "diagnose-provenance.max": 29601,
+        "discover-subcommand.runs": 5,
+        "discover-subcommand.median": 19106,
+        "discover-subcommand.min": 19102,
+        "discover-subcommand.max": 19136,
+        "structured-output.runs": 5,
+        "structured-output.median": 19191,
+        "structured-output.min": 19186,
+        "structured-output.max": 19277
+      }
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp",
+      "metric": "mcp-mapped-turns-per-task",
+      "unit": "turns",
+      "samples": 15,
+      "median": 2,
+      "p95": 3,
+      "note": "over the 3 tasks both surfaces can state; 15 of 15 task-runs reported usage",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output",
+        "runs": 15,
+        "passed": 15,
+        "min": 2,
+        "max": 3,
+        "diagnose-provenance.runs": 5,
+        "diagnose-provenance.median": 3,
+        "diagnose-provenance.min": 3,
+        "diagnose-provenance.max": 3,
+        "discover-subcommand.runs": 5,
+        "discover-subcommand.median": 2,
+        "discover-subcommand.min": 2,
+        "discover-subcommand.max": 2,
+        "structured-output.runs": 5,
+        "structured-output.median": 2,
+        "structured-output.min": 2,
+        "structured-output.max": 2
+      }
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp",
+      "metric": "mcp-mapped-success-rate",
+      "unit": "ratio",
+      "samples": 15,
+      "median": 1,
+      "p95": 1,
+      "note": "task-runs over the mapped tasks that passed their own check",
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output"
+      }
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp ÷ burgee",
+      "unit": "ratio",
+      "samples": 15,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output"
+      },
+      "metric": "mcp-tokens-total-ratio",
+      "median": 0.358,
+      "p95": 0.358,
+      "note": "tokens per task-run on the MCP server over the same on the CLI, one build, the mapped tasks only"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp ÷ burgee",
+      "unit": "ratio",
+      "samples": 15,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output"
+      },
+      "metric": "mcp-turns-total-ratio",
+      "median": 0.556,
+      "p95": 0.556,
+      "note": "turns per task-run on the MCP server over the same on the CLI, one build, the mapped tasks only"
+    },
+    {
+      "axis": "agent",
+      "variant": "burgee-mcp ÷ burgee",
+      "unit": "ratio",
+      "samples": 9,
+      "detail": {
+        "model": "claude-sonnet-5-5",
+        "claude": "claude 2.1.283 (Claude Code)",
+        "claudePinned": true,
+        "env": "caller env minus CI, GITHUB_*, RUNNER_*, ACTIONS_*; demo first on PATH",
+        "tasks": "diagnose-provenance,discover-subcommand,structured-output",
+        "min": 0.358,
+        "max": 1.469,
+        "readings": "2026-10-27-4c336da-weekly-ci.json=1.108, 2026-10-27-72e3551-dispatch-40539828491-ci.json=1.327, 2026-10-27-7909fe2-dispatch-40518014447-ci.json=1.336, 2026-10-27-8588e0d-dispatch-40528288811-ci.json=0.992, 2026-11-03-29fc969-weekly-ci.json=1.469, 2026-11-10-1350444-weekly-ci.json=0.398, 2026-11-17-965243c-weekly-ci.json=0.436, 2026-11-24-d126156-weekly-ci.json=0.411, this reading=0.358"
+      },
+      "metric": "mcp-tokens-total-ratio-readings-median",
+      "median": 0.992,
+      "p95": 1.469,
+      "note": "the median of 9 readings of mcp-tokens-total-ratio, this one included; never one run"
+    }
+  ],
+  "bands": {
+    "agent-tokens-per-task": {
+      "value": 55173,
+      "from": {
+        "axis": "agent",
+        "variant": "burgee",
+        "metric": "tokens-per-task"
+      }
+    },
+    "agent-turns-per-task": {
+      "value": 4,
+      "from": {
+        "axis": "agent",
+        "variant": "burgee",
+        "metric": "turns-per-task"
+      }
+    }
+  },
+  "claims": {
+    "agent-tokens-40pct": {
+      "claim": "an agent spends at least 40% fewer tokens over the benchmark tasks against a CLI that meets the floor (total over every task-run)",
+      "source": ".sdlc/intents/burgee/intent.md — the roadmap headline; measured as totals since D-20261009-b1-totals-and-explain",
+      "target": "<= 0.6",
+      "measured": 0.733,
+      "unit": "ratio",
+      "met": false,
+      "from": {
+        "axis": "agent",
+        "variant": "burgee ÷ commander",
+        "metric": "tokens-total-ratio"
+      }
+    },
+    "agent-turns-30pct": {
+      "claim": "an agent takes at least 30% fewer turns over the benchmark tasks against a CLI that meets the floor (total over every task-run)",
+      "source": ".sdlc/intents/burgee/intent.md — the roadmap headline; measured as totals since D-20261009-b1-totals-and-explain",
+      "target": "<= 0.7",
+      "measured": 0.715,
+      "unit": "ratio",
+      "met": false,
+      "from": {
+        "axis": "agent",
+        "variant": "burgee ÷ commander",
+        "metric": "turns-total-ratio"
+      }
+    },
+    "cli-vs-mcp-tokens": {
+      "claim": "for the same capability, declared once, an agent spends no more tokens through burgee's CLI than through its MCP server (median of at least four readings from scheduled or owner-dispatched runs, the tasks both can state)",
+      "source": ".sdlc/intents/b1-mcp-arm/intent.md, success criterion 4; .sdlc/research/migration-drivers.md §7",
+      "target": ">= 1",
+      "measured": 0.992,
+      "unit": "ratio",
+      "met": false,
+      "from": {
+        "axis": "agent",
+        "variant": "burgee-mcp ÷ burgee",
+        "metric": "mcp-tokens-total-ratio-readings-median"
+      }
+    }
+  }
+}

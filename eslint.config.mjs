@@ -100,6 +100,8 @@ const OFF = {
       "conflicts with no-default-export; named exports win",
     "no-named-export": "conflicts with the named-export policy",
     order: "duplicate of enforce-import-order",
+    // New in import-next 4 (on by default): fights the code as written.
+    "consistent-type-specifier-style": "repo style is inline `import { type X }` (991 vs 49 top-level)",
     "no-nodejs-modules":
       "this is a Node CLI toolkit; node builtins are the point",
     "no-internal-modules":
@@ -636,6 +638,8 @@ export default [
       "conventions/no-magic-numbers": "off",
       "import-next/no-default-export": "off",
       "import-next/no-unused-modules": "off",
+      // Workloads import each upstream the way its README does (`import slice from 'slice-ansi'`).
+      "import-next/no-named-as-default": "off",
     },
   },
   {
@@ -656,6 +660,8 @@ export default [
     rules: {
       "import-next/no-unused-modules": "off",
       "import-next/unambiguous": "off",
+      // `dotenv.parse(...)`: the same call dotenv's own README shows.
+      "import-next/no-named-as-default-member": "off",
     },
   },
   {
@@ -1320,5 +1326,13 @@ export default [
     // for the very package the drop-in exists to make the only one.
     files: ["examples/*/ink/index.js"],
     rules: { "import-next/no-extraneous-dependencies": "off" },
+  },
+  {
+    // import-next 4 turns on no-anonymous-default-export. Runtime source never default-exports,
+    // so it stays on there (the disabled-rules ceiling holds at 48). Each file below hands its
+    // tool an anonymous object or function by that tool's own contract: a config, a benchmark
+    // workload in its upstream README's shape, or a plugin example.
+    files: ["**/*.config.{js,mjs,ts,mts}", "benchmarks/fixtures/**", "examples/plugins/**"],
+    rules: { "import-next/no-anonymous-default-export": "off" },
   },
 ];

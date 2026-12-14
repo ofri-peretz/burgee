@@ -1,5 +1,27 @@
 # oxmutate
 
+## 2.19.6
+
+### Patch Changes
+
+- [#2059](https://github.com/ofri-peretz/burgee/pull/2059) [`a47978f`](https://github.com/ofri-peretz/burgee/commit/a47978ff75069fe26f4e0e624cb6e203e1493b21) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `incremental` now works with `testRunner: "command"`. Before, the command runner returned before the cache was
+  written, so every run re-ran every mutant (lanai's pre-push: 202 mutants, 9 minutes, against a 5-minute hook
+  timeout). A verdict is keyed on oxmutate, node, the lockfile, the options, the command and a hash of every file
+  the sandbox copies, and is reused only while none of them changed. When every verdict is reused, the dry run is
+  skipped too.
+
+## 2.19.5
+
+### Patch Changes
+
+- [#2044](https://github.com/ofri-peretz/burgee/pull/2044) [`1dd0817`](https://github.com/ofri-peretz/burgee/commit/1dd08179916d4c5b687b496ab5b7bb569b74754b) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - The mutation sandbox no longer copies nested repositories or nested `node_modules`, and each run sweeps the sandboxes left by runs that were killed.
+
+## 2.19.4
+
+### Patch Changes
+
+- [#2031](https://github.com/ofri-peretz/burgee/pull/2031) [`34077c0`](https://github.com/ofri-peretz/burgee/commit/34077c0fb0a024cf7ec97a4810f357cf7741fef8) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - A run's volume is labelled with its repository path, and each run removes this machine's unused volumes whose repository is gone. A deleted worktree no longer leaves its install volume behind (33 of them had piled up to 31 GB on one machine).
+
 ## 2.19.3
 
 ### Patch Changes

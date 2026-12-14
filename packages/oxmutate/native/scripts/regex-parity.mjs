@@ -20,6 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../../..');
 const require = createRequire(join(repo, 'package.json'));
 const babel = require('@babel/parser');
+
 const weaponRegex = await import(join(repo, 'node_modules/weapon-regex/main.js'));
 
 const args = process.argv.slice(2);

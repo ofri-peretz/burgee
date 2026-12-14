@@ -40,14 +40,33 @@ interface Adopted {
 
 /**
  * flagstaff validates against `plugin.schema.json`, its slice of the family schema it publishes
- * as `./schema.json`, so the slice is the contract its arbitraries come from.
+ * as `./schema.json`, so the slice is the contract its arbitraries come from. paratext is the same:
+ * `capabilityProblems` reads `capability.schema.json`, the capability slice. bellpull has no slice:
+ * its `validate` reads the resolver, so its arbitraries come from the family schema it publishes.
+ * burgee publishes three schemas; the one a check of its own holds input to is
+ * `locale-pack-schema.json` (`checkLocales`). caique is like bellpull: its `validate` reads the
+ * family schema's `widgets`, so its arbitraries come from the family schema it publishes. closeout
+ * is the same: its `validate` reads the family schema's `handlers` (`$defs/handler`), and so is
+ * controlroom, whose `validate` reads `keymaps` and `panes` (`$defs/keymap`, `$defs/pane`), and
+ * roundel, whose `validate` reads the family schema's `tokens`, seniority, whose `validate`
+ * reads `sources` (`$defs/source`), and linegauge, whose `validate` reads `widths`
+ * (`$defs/widthOverride`).
  */
 const ADOPTED: Readonly<Record<string, Adopted>> = {
   flagstaff: { contract: 'packages/flagstaff/src/plugin.schema.json', module: 'packages/flagstaff/src/__fixtures__/plugin-arbitraries.ts' },
+  paratext: { contract: 'packages/paratext/src/capability.schema.json', module: 'packages/paratext/src/__fixtures__/capability-arbitraries.ts' },
+  bellpull: { contract: 'packages/bellpull/src/schema.json', module: 'packages/bellpull/src/__fixtures__/plugin-arbitraries.ts' },
+  burgee: { contract: 'packages/burgee/src/locale-pack-schema.json', module: 'packages/burgee/src/__fixtures__/locale-pack-arbitraries.ts' },
+  caique: { contract: 'packages/caique/src/schema.json', module: 'packages/caique/src/__fixtures__/plugin-arbitraries.ts' },
+  closeout: { contract: 'packages/closeout/src/schema.json', module: 'packages/closeout/src/__fixtures__/plugin-arbitraries.ts' },
+  controlroom: { contract: 'packages/controlroom/src/schema.json', module: 'packages/controlroom/src/__fixtures__/plugin-arbitraries.ts' },
+  linegauge: { contract: 'packages/linegauge/src/schema.json', module: 'packages/linegauge/src/__fixtures__/plugin-arbitraries.ts' },
+  roundel: { contract: 'packages/roundel/src/schema.json', module: 'packages/roundel/src/__fixtures__/plugin-arbitraries.ts' },
+  seniority: { contract: 'packages/seniority/src/schema.json', module: 'packages/seniority/src/__fixtures__/plugin-arbitraries.ts' },
 };
 
 /** Published with a contract, arbitraries not imported yet: one loop iteration per row. */
-const PENDING: readonly string[] = ['bellpull', 'burgee', 'caique', 'closeout', 'controlroom', 'linegauge', 'paratext', 'roundel', 'seniority'];
+const PENDING: readonly string[] = [];
 
 const emitCommand = (row: Adopted): string => `node packages/contractdiff/dist/bin.js props ${row.contract} --emit ${row.module}`;
 
@@ -94,7 +113,11 @@ describe.each(Object.entries(ADOPTED))('%s imports its generated arbitraries', (
 
   it('at least one test in the package imports it', () => {
     const name = row.module.split('/').at(-1)?.replace(/\.ts$/, '.js') ?? '';
-    const importing = testsOf(pkg).filter((file) => readFileSync(file, 'utf8').includes(`__fixtures__/${name}'`));
+    const imports = (file: string): boolean => {
+      const text = readFileSync(file, 'utf8');
+      return [`__fixtures__/${name}'`, `__fixtures__/${name}"`].some((specifier) => text.includes(specifier));
+    };
+    const importing = testsOf(pkg).filter(imports);
     expect(importing.length, `import ${name} in a test of ${pkg} (see flagstaff's plugin-arbitraries.test.ts)`).toBeGreaterThan(0);
   });
 });

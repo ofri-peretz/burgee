@@ -22,7 +22,6 @@ import { type Clock, type FrameWriter, frameWriter, type Writer } from 'flagstaf
 import { type Component } from 'flagstaff/plugin';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-// eslint-disable-next-line import-next/consistent-type-specifier-style -- a declaration file has no module to load: inline `type` specifiers leave `import './widget-contract.js'` behind under verbatimModuleSyntax, and that fails at runtime
 import type { Clock as PinnedClock, Component as PinnedComponent, FrameWriter as PinnedFrameWriter, frameWriter as pinnedFrameWriter, Writer as PinnedWriter } from './widget-contract.js';
 
 const read = (path: string): string => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');

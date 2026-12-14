@@ -31,7 +31,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { homedir, hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -125,6 +125,8 @@ const STRINGS = ['engine', 'image', 'network', 'remote', 'install', 'setup', 'vo
 const KEYS = new Set<string>([...STRINGS, 'source', 'cache', 'cleanup', 'ephemeral', 'readOnly', 'pidsLimit', 'cpus', 'env', 'installEnv', 'registryAuth', 'include', 'args', 'runArgs']);
 /** The label each sync, run and copy-back container has: the volume it works on. */
 const VOLUME_LABEL = 'dev.oxmutate.volume';
+/** The label a run's volume has: `<hostname>:<repository path>`, so a later run can drop the volumes of deleted worktrees. */
+const REPO_LABEL = 'dev.oxmutate.repo';
 /** The label each container of one run has: what an interrupt removes. */
 export const RUN_LABEL = 'dev.oxmutate.run';
 /** Each `cleanup` key and the values it takes, the default first. */
@@ -327,6 +329,8 @@ export interface PlanInput {
   key: string;
   install: string;
   volume: string;
+  /** `<hostname>:<repository path>`, the run volume's `dev.oxmutate.repo` label. */
+  repo?: string | undefined;
   /** Repository-relative files copied back to the host. */
   keep: readonly string[];
   /** `source: 'git'`: what to fetch, and from where. */
@@ -433,8 +437,8 @@ function common(c: Container): string[] {
 const cacheMount = (cache: string | false): string[] =>
   cache === false ? [] : ['-v', `${cache}:/cache`, '-e', 'npm_config_cache=/cache/npm', '-e', 'npm_config_store_dir=/cache/pnpm', '-e', 'YARN_CACHE_FOLDER=/cache/yarn'];
 
-/** Creates a named volume, labelled as oxmutate's. */
-const label = (name: string): string[] => ['volume', 'create', '--label', 'dev.oxmutate=1', name];
+/** Creates a named volume, labelled as oxmutate's; a run's volume also says which machine's repository it copies (`reapOrphans`). */
+const label = (name: string, repo?: string): string[] => ['volume', 'create', '--label', 'dev.oxmutate=1', ...(repo === undefined ? [] : ['--label', `${REPO_LABEL}=${repo}`]), name];
 
 /** The `<engine>` arguments of each step. `sync` is created, then started; `run` is run; `back` is created and copied from. */
 export function containerPlan(c: Container, p: PlanInput): { volumes: string[][]; sync: string[]; run: string[]; back: string[]; drop: string[] } {
@@ -452,7 +456,7 @@ export function containerPlan(c: Container, p: PlanInput): { volumes: string[][]
   // The volume's label is how a second run on it sees this one running (`waitForVolume`).
   const volume = ['-v', `${p.volume}:${WORK}`, '--label', `${VOLUME_LABEL}=${p.volume}`, ...(p.run === undefined ? [] : ['--label', `${RUN_LABEL}=${p.run}`])];
   return {
-    volumes: [label(p.volume), ...(c.cache === false ? [] : [label(c.cache)])],
+    volumes: [label(p.volume, p.repo), ...(c.cache === false ? [] : [label(c.cache)])],
     // The install's own environment and auth reach the sync container alone, never the run's.
     sync: ['create', '--rm', ...common(c), ...volume, ...cacheMount(c.cache), ...c.installEnv.flatMap((e) => ['-e', e]), ...(p.auth ?? []), '-w', WORK, c.image, 'sh', '-c', sync],
     run: ['run', ...(p.run === undefined ? ['--rm'] : ['--name', runName(p.run)]), '--init', `--network=${c.network}`, ...common(c), ...volume, '-w', WORK, '-e', `${INSIDE}=inside`, ...c.runArgs, c.image, 'sh', '-c', run],
@@ -730,8 +734,9 @@ export async function runInContainer(
     const volume = runnable.volume ?? `oxmutate-${createHash('sha256').update(top).digest('hex').slice(0, VOLUME_HASH_CHARS)}`;
     const fetch = runnable.source === 'git' ? await fetchOf(spawn, runnable, top) : undefined;
     guard.volume = volume;
-    const plan = (sync: Sending | undefined): ReturnType<typeof containerPlan> => containerPlan(runnable, { rel, argv: withoutContainerFlags(argv, tags), key, install, volume, keep, fetch, sync, bases, auth: auth.create, run: runId });
+    const plan = (sync: Sending | undefined): ReturnType<typeof containerPlan> => containerPlan(runnable, { rel, argv: withoutContainerFlags(argv, tags), key, install, volume, repo: `${hostname()}:${top}`, keep, fetch, sync, bases, auth: auth.create, run: runId });
     const steps = plan(undefined);
+    await reapOrphans(engine);
     await createVolumes(engine, steps.volumes, runnable.engine);
     await waitForVolume(engine, volume, wait);
     let reported = false;
@@ -777,6 +782,27 @@ async function createVolumes(engine: Engine, volumes: readonly string[][], name:
     // Podman, unlike Docker, refuses to create a volume that exists.
     if (made.code !== 0 && !made.stderr.includes('already exists')) throw new Error(DISK_FULL.test(made.stderr) ? fullDisk(`the volume ${String(v.at(-1))} could not be created`, name) : `the volume ${String(v.at(-1))} could not be created: ${made.stderr.trim()}. fix: check the engine's own error, or set container.volume`);
   }
+}
+
+/**
+ * Removes the volumes no container uses whose repository, on this machine, is gone: the default volume is
+ * named by the repository's path, so every worktree a run was ever in left one behind (33 of ~1.8 GB on
+ * one machine, 2026-12-07). Best effort: a failure here never fails the run.
+ */
+export async function reapOrphans(engine: Engine, exists: (p: string) => boolean = existsSync): Promise<string[]> {
+  const listed = await engine(['volume', 'ls', '-q', '--filter', `label=${REPO_LABEL}`, '--filter', 'dangling=true']);
+  const names = listed.code === 0 ? listed.stdout.split(/\s/u).filter(Boolean) : [];
+  if (names.length === 0) return [];
+  const labels = await engine(['volume', 'inspect', '--format', `{{.Name}}\t{{index .Labels "${REPO_LABEL}"}}`, ...names]);
+  if (labels.code !== 0) return [];
+  const me = `${hostname()}:`;
+  const gone = labels.stdout.split(/\r?\n/u).flatMap((line) => {
+    // Stryker disable next-line StringLiteral: split always gives a first element, and a missing repo never starts with `<host>:` either way
+    const [name = '', repo = ''] = line.split('\t');
+    return repo.startsWith(me) && !exists(repo.slice(me.length)) ? [name] : [];
+  });
+  if (gone.length > 0) await engine(['volume', 'rm', ...gone]);
+  return gone;
 }
 
 /** The volume after a run that was not interrupted, as `cleanup.volume` (or `ephemeral`) says. */

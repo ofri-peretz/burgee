@@ -133,5 +133,97 @@ are accepted inside a plugin; a spinner without `static` is refused with `E_NO_S
 `validate`'s contract check loosened to `> CONTRACT + 1` (counterexample `{"name":" ","contract":2}`), green after.
 `scripts/published-arbitraries-lock.test.ts` lists every published package that exports a `*schema.json` as adopted
 or pending, and fails when an adopted package's module drifts from what `--emit` writes today or no test imports it
-(freshness red with the module absent, then 5 passed). Pending: bellpull, burgee, caique, closeout, controlroom,
-linegauge, paratext, roundel, seniority.
+(freshness red with the module absent, then 5 passed).
+
+**Second package (paratext), built 2026-12-08.** `paratext/src/capability-arbitraries.test.ts` imports
+`__fixtures__/capability-arbitraries.ts`, written by `contractdiff props packages/paratext/src/capability.schema.json
+--emit`. The properties: a capability the schema allows has no `capabilityProblems` and no `check` refusals inside a
+family document (no filter: the one keyword not held to is `osc`'s `oneOf`, whose branches, an integer and `'BEL'`,
+are disjoint, and the test reads that); dropping any required field is refused for that field, `fallback` as
+`E_NO_STATIC_PROJECTION`; an undeclared key is refused as `E_PLUGIN_SCHEMA`. Seen red with the missing-`fallback`
+code loosened to `E_PLUGIN_SCHEMA` (counterexample: `fallback` dropped), green after; the lock's freshness case red with
+the module absent (1 failed, 7 passed), then 8 passed. The lock now accepts a double-quoted import too.
+
+**Third package (bellpull), built 2026-12-08.** bellpull has no slice: `validate` reads `$defs/resolver` of the family
+schema it publishes, so `bellpull/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written
+by `contractdiff props packages/bellpull/src/schema.json --emit`. The one keyword the resolver arbitrary does not hold to
+is `pattern` on `paths`; filtering would discard nearly every draw, so the first property checks the raw draws: a
+resolver is accepted exactly when every path matches the schema's own pattern (read from the schema), else refused as
+`E_PLUGIN_SCHEMA`. With paths anchored, an allowed resolver registers and is contributed as written; a dropped required
+field, an undeclared `when` key, and `extensions` that are not an array of strings are each refused as
+`E_PLUGIN_SCHEMA`. The last was red on main (counterexample `{"rank":0,"paths":["/ "]}` with `extensions: 0`: `validate`
+accepted what the schema refuses), so `validate` now checks `extensions`, with two table cases for its message.
+
+**Fourth package (burgee), built 2026-12-08.** burgee publishes three schemas; the one a check of its own holds input to is
+`locale-pack-schema.json` (`checkLocales`, run by `burgee check`). `burgee/src/locale-pack-arbitraries.test.ts` imports
+`__fixtures__/locale-pack-arbitraries.ts`, written by `contractdiff props packages/burgee/src/locale-pack-schema.json
+--emit`. The language tag is held at `ja`, which selects `other` alone, because the schema cannot say which plural forms
+a locale requires. `pattern` is not generated, so the raw draws are checked: messages are accepted exactly when every
+text matches its id's pattern (read from the schema), else refused as `E_PLUGIN_SCHEMA`; with braces taken out, every
+draw is accepted; an undeclared id and a text that is not a string are refused. The root arbitrary always draws
+`locales: {}`, which the schema refuses (`minProperties: 1`): red on main (`checkLocales` accepted it), so
+`checkLocales` now refuses a pack with no language, with a table case in `check.test.ts`. Lock red with the module
+absent, green with it.
+
+**Fifth package (caique), built 2026-12-08.** caique's `validate` reads the family schema's `widgets`, so
+`caique/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props
+packages/caique/src/schema.json --emit` (the generator holds to every keyword on `$defs/widget`). JSON Schema cannot say
+"a function", so a raw draw is always refused as `E_NO_STATIC_PROJECTION`; with `static` (and a drawn `frame`) made
+functions, every draw registers and is drawn for its kind; a dropped `static` is refused as `E_NO_STATIC_PROJECTION`
+and a `sample` the schema refuses as `E_PLUGIN_SCHEMA`. No disagreement found. Lock red with caique adopted and no test
+importing the module, green with it. Known gap: the schema's `widgets` names no `propertyNames`, so it allows the six
+built-in kinds and an empty kind that `validate` refuses.
+
+**Sixth package (closeout), built 2026-12-09.** closeout's `validate` reads the family schema's `handlers`
+(`$defs/handler`), so `closeout/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by
+`contractdiff props packages/closeout/src/schema.json --emit`. The generator skips one keyword on the handler, `phase`'s
+`pattern`, so the test reads that pattern from the schema and judges each draw with it. A raw draw (plain JSON `run`) is
+refused as `E_PLUGIN_SCHEMA`; with `run` a function, closeout accepts a handler exactly when the schema does (the draw
+also tries closeout's own phases and near misses); an allowed handler is registered and ordered in its phase; a dropped
+`name` or `run` is refused. No disagreement found. Property red with `validate` admitting every closeout phase
+(counterexample `{"name":" ","phase":"restore"}`), lock red with closeout adopted and no module.
+
+**Seventh package (controlroom), built 2026-12-09.** controlroom's `validate` reads the family schema's `keymaps` and
+`panes` (`$defs/keymap`, `$defs/pane`), so `controlroom/src/plugin-arbitraries.test.ts` imports
+`__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props packages/controlroom/src/schema.json --emit`. The
+emitted arbitraries draw named properties only, never the entries an `additionalProperties` schema allows, so a drawn
+keymap's `keys` and `labels` are always `{}` and `notGenerated` does not say so; the test draws those maps itself (key
+specs caique reads, near misses, any string). The schema cannot spell caique's key grammar, so the model holds a keymap
+to the schema and to "caique reads every key spec". Found: `validate` accepted a keymap or pane field it does not read
+(counterexamples `{"keys":{},"":"extra"}` and `{"component":" ","":"extra"}`), which the schema's
+`additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). Lock red with controlroom
+adopted and no test importing the module, green with it. Next at the source: `--emit` should draw `additionalProperties`
+entries, or list the keyword in `notGenerated`. Pending: linegauge, roundel, seniority.
+
+**Eighth package (seniority), built 2026-12-13.** seniority's `validate` reads the family schema's `sources`
+(`$defs/source`), so `seniority/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by
+`contractdiff props packages/seniority/src/schema.json --emit`. The generator holds to every keyword on the source
+(`notGenerated` lists none), and the test checks that the schema's rank bounds are `RANK.flag + 1` and
+`RANK.default - 1`. Two host rules sit outside the schema and the properties state them: `read` must be a function (the
+schema only describes it), and a source gives exactly one of `values` or `read` (the schema's description says so, no
+keyword holds it). A raw draw is accepted exactly when it has `values` and no `read`; with `read` a function, seniority
+accepts a source exactly when the schema does and it gives one answer (the draw also tries ranks 0, 40, -1, 1.5 and
+`'10'`, and `values`/`location` of the wrong kind); an accepted source is read at its rank, sorted, with its
+`location`; a dropped `rank` is refused. No disagreement found. Property red with `validate` admitting rank 40
+(counterexample `{"rank":40,"values":{}}`) and with the `location` check removed; lock red with seniority adopted and no
+module.
+
+**Ninth package (roundel), built 2026-12-13.** roundel's `validate` reads the family schema's `tokens` (and `name`,
+`contract`), so `roundel/src/plugin-arbitraries.test.ts` imports `__fixtures__/plugin-arbitraries.ts`, written by
+`contractdiff props packages/roundel/src/schema.json --emit`. `tokens` is made of the two keywords the generator skips
+(`propertyNames.enum`, the ten names; `pattern`, `#rrggbb`), so the test reads both from the schema and judges each draw
+with them, and also draws the ten names and real colours next to near misses (`Error`, `__proto__`, a trailing newline,
+a leading space, five digits). The one host rule the schema does not state is version negotiation: a contract newer
+than roundel's is refused as `E_PLUGIN_CONTRACT`. A raw draw and a near draw get the verdict the schema predicts; allowed
+tokens are registered and the last plugin to name a token wins it; a missing `name` is refused. No disagreement found.
+Property red under four sabotages of `validate` (an eleventh name, a case-sensitive colour, an unanchored start or end,
+skipping maps over four entries), lock red with roundel adopted and no module.
+
+**Tenth package (linegauge), built 2026-12-13.** linegauge's `validate` reads the family schema's `widths`
+(`$defs/widthOverride`, ranges `$defs/widthRange`), so `linegauge/src/plugin-arbitraries.test.ts` imports
+`__fixtures__/plugin-arbitraries.ts`, written by `contractdiff props packages/linegauge/src/schema.json --emit`. No
+keyword is skipped on the override. The schema cannot say that a `[low, high]` range runs forwards, so the model holds an
+override to the schema and to "every range runs forwards" (raw draws: both outcomes seen at seed 1). Found: `validate`
+accepted an override field it does not read (counterexample `{"ranges":[[0,0]],"columns":0,"why":" ","":"extra"}`),
+which the schema's `additionalProperties: false` refuses; now refused as `E_PLUGIN_SCHEMA` (patch changeset). With linegauge,
+every package that publishes a contract imports its arbitraries; nothing is pending.
