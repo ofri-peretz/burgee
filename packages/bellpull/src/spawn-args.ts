@@ -142,6 +142,7 @@ const TRAILING_DOTS_AND_SPACES = /[.\s]+$/;
 function isBatchCommand(parsed: Parsed, commandFile: string | undefined, runtime: Runtime): boolean {
   if (commandFile !== undefined) return isBatchFile(commandFile.replace(TRAILING_DOTS_AND_SPACES, ''));
   const command = parsed.command.replace(TRAILING_DOTS_AND_SPACES, '');
+  // Stryker disable next-line ConditionalExpression: an unchanged name that did not resolve as commandFile does not resolve here either
   const file = command === parsed.command ? undefined : resolveIn(parsed, runtime, command);
   return isBatchFile(file ?? command);
 }

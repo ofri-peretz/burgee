@@ -211,6 +211,14 @@ describe('parse on Windows, when the command resolves', () => {
     expect(parse(`${TOOLS}\\npm.CMD. `, ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
     // Unresolved as written, but cmd.exe strips the space and runs `npm.CMD`.
     expect(parse('npm.cmd ', ['a&b'], undefined, win({ PATHEXT: '' })).args[5]).toContain('"a&b"');
+    // The name gives no extension away, so only resolving the stripped `npm` finds `npm.CMD`.
+    expect(parse('npm ', ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
+  });
+
+  it('a path that resolves as written, trailing dot and all, is still a batch file', () => {
+    // Win32 strips the dot and space when it opens the path, so `stat` finds `cli.CMD` by it.
+    vfs.set(`${TOOLS}\\cli.CMD. `, { kind: 'file' });
+    expect(parse(`${TOOLS}\\cli.CMD. `, ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
   });
 
   it('an .exe is spawned as itself, with no shell and nothing escaped — the process tree is graded', () => {
