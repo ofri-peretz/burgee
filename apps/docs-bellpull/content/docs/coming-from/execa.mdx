@@ -42,8 +42,8 @@ oracle's last run, grades execa's own suite against `bellpull` and publishes the
 | :-- | --: | --: |
 | `bellpull` against execa 10.2.1's suite | 0 / 1360 | 0.0% |
 | execa itself (control) | 1360 / 1360 | 100.0% |
-| `bellpull/cross-spawn` against cross-spawn's suite | 68 / 68 | 100.0% |
-| cross-spawn itself (control) | 68 / 68 | 100.0% |
+| `bellpull/cross-spawn` against cross-spawn's suite | 72 / 72 | 100.0% |
+| cross-spawn itself (control) | 72 / 72 | 100.0% |
 
 The 1360 are execa's `arguments/`, `methods/` and `return/` directories — how a command is
 built, the entry points, and the result and error a caller reads — less one case,
@@ -54,7 +54,7 @@ which bellpull does not export, so every one fails before a case runs; the other
 directories are vendored too and read the same zero, and are left out of the recurring grade
 only because the whole suite takes eleven minutes to run.
 
-bellpull's README records what that 68 / 68 does not cover: on POSIX cross-spawn is a
+bellpull's README records what that 72 / 72 does not cover: on POSIX cross-spawn is a
 pass-through, so its suite never reaches the Windows escaping or the `cmd.exe` branch. That
 behaviour is covered by bellpull's own tests.
 

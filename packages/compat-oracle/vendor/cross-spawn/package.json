@@ -3,7 +3,7 @@
   "private": true,
   "type": "commonjs",
   "main": "./shim.mjs",
-  "version": "7.0.6",
+  "version": "7.1.2",
   "license": "MIT",
   "description": "Cross platform child_process#spawn and child_process#spawnSync",
   "repository": {

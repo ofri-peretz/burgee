@@ -188,19 +188,39 @@ describe('isExecutable off Windows: the mode decides, read against this caller',
 });
 
 describe('parse on Windows, when the command resolves', () => {
-  it('a .cmd found on PATH goes through cmd.exe, each argument escaped once', () => {
+  it('a .cmd found on PATH runs by its resolved path, each argument quoted rather than careted', () => {
     const parsed = parse('npm', ['run', 'a&b'], undefined, win());
     expect(parsed.file).toBe(`${TOOLS}\\npm.CMD`);
     expect(parsed.command).toBe(COMSPEC);
-    // The line names the command as the caller wrote it — `run.ts` says why, at length.
-    expect(parsed.args).toEqual(['/d', '/s', '/c', '"npm ^"run^" ^"a^&b^""']);
+    // A batch file parses its arguments twice, so carets would be spent by the first (BatBadBut).
+    expect(parsed.args).toEqual(['/d', '/e:on', '/v:off', '/s', '/c', `""${TOOLS}\\npm.CMD" "run" "a&b""`]);
     expect(parsed.options.windowsVerbatimArguments).toBe(true);
   });
 
-  it('a node_modules/.bin shim is escaped twice, because it hands its arguments to cmd.exe again', () => {
-    const parsed = parse('eslint', ['a&b'], undefined, win());
+  it('a node_modules/.bin shim is a batch file like any other', () => {
+    const parsed = parse('eslint', ['a"b'], undefined, win());
     expect(parsed.file).toBe(`${BIN}\\eslint.CMD`);
-    expect(parsed.args[3]).toBe('"eslint ^^^"a^^^&b^^^""');
+    expect(parsed.args[5]).toBe(`""${BIN}\\eslint.CMD" "a""b""`);
+  });
+
+  it('a quoted name is unquoted before it is resolved, so it is still seen as a batch file', () => {
+    expect(parse('"npm"', ['a&b'], undefined, win()).args[5]).toBe(`""${TOOLS}\\npm.CMD" "a&b""`);
+  });
+
+  it('trailing dots and spaces do not hide a batch file (CVE-2024-36138)', () => {
+    expect(parse(`${TOOLS}\\npm.CMD. `, ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
+    // Unresolved as written, but cmd.exe strips the space and runs `npm.CMD`.
+    expect(parse('npm.cmd ', ['a&b'], undefined, win({ PATHEXT: '' })).args[5]).toContain('"a&b"');
+    // The name gives no extension away, so only resolving the stripped `npm` finds `npm.CMD`.
+    expect(parse('npm ', ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
+    // Every trailing dot and space goes, not only the last: `npm . ` still runs `npm.CMD`.
+    expect(parse('npm . ', ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
+  });
+
+  it('a path that resolves as written, trailing dot and all, is still a batch file', () => {
+    // Win32 strips the dot and space when it opens the path, so `stat` finds `cli.CMD` by it.
+    vfs.set(`${TOOLS}\\cli.CMD. `, { kind: 'file' });
+    expect(parse(`${TOOLS}\\cli.CMD. `, ['a&b'], undefined, win()).args[5]).toMatch(/ "a&b""$/);
   });
 
   it('an .exe is spawned as itself, with no shell and nothing escaped — the process tree is graded', () => {
@@ -214,7 +234,7 @@ describe('parse on Windows, when the command resolves', () => {
   it('`forceShell` sends even an .exe through cmd.exe — cross-spawn’s own test hook', () => {
     const parsed = parse('git', ['log'], { forceShell: true }, win());
     expect(parsed.command).toBe(COMSPEC);
-    expect(parsed.args).toEqual(['/d', '/s', '/c', '"git ^"log^""']);
+    expect(parsed.args).toEqual(['/d', '/e:on', '/v:off', '/s', '/c', '""git" ^"log^""']);
   });
 
   it('a shebang script runs under its interpreter, which is resolved in turn', () => {
@@ -238,7 +258,7 @@ describe('parse on Windows, when the command resolves', () => {
     const parsed = parse('legacy', [], undefined, win());
     expect(parsed.file).toBeUndefined();
     expect(parsed.command).toBe(COMSPEC);
-    expect(parsed.args[3]).toBe(`"sh ^"${TOOLS}\\legacy^""`);
+    expect(parsed.args[5]).toBe(`""sh" ^"${TOOLS}\\legacy^""`);
   });
 
   it('resolves against the spawn’s own env when it has one, since that is the PATH the child gets', () => {

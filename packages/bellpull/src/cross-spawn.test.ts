@@ -7,12 +7,12 @@
 /**
  * The drop-in's own surface — the part `compat-oracle` cannot grade from a Mac.
  *
- * `cross-spawn`'s vendored suite scores this target 68 / 68 on macOS, and it is worth being
+ * `cross-spawn`'s vendored suite scores this target 72 / 72 on macOS, and it is worth being
  * precise about what that number covers: on POSIX `cross-spawn` is a pass-through, so the
  * suite exercises normalisation, cloning and the ENOENT surface, and **never reaches
  * `escape.ts` or the `cmd.exe` branch of `spawn-args.ts` at all**. Measured: replacing
  * `escapeArgument` with `arg => '"' + arg + '"'` — the injection bug in its purest form —
- * leaves the row at 68 / 68.
+ * leaves the row at 72 / 72.
  *
  * So the Windows branch is tested here, by calling `parse()` with a `win32` runtime, and by
  * `escape.test.ts` for the escaping itself. The compat row proves POSIX parity; these prove
@@ -133,7 +133,7 @@ describe('the Windows branch, driven from a Mac', () => {
   it('routes an unresolvable command through cmd.exe rather than a shell option', () => {
     const parsed = parse('npm', ['run', 'build'], undefined, win());
     expect(parsed.command).toBe('C:\\Windows\\system32\\cmd.exe');
-    expect(parsed.args.slice(0, 3)).toEqual(['/d', '/s', '/c']);
+    expect(parsed.args.slice(0, 5)).toEqual(['/d', '/e:on', '/v:off', '/s', '/c']);
     // The one flag that makes this safe: Node must not re-quote what is already escaped.
     expect(parsed.options.windowsVerbatimArguments).toBe(true);
     // And `shell` is never set — that is the whole distinction.
@@ -142,14 +142,14 @@ describe('the Windows branch, driven from a Mac', () => {
 
   it('escapes every argument on the way into that command line', () => {
     const parsed = parse('npm', ['a & calc'], undefined, win());
-    const line = parsed.args[3] as string;
+    const line = parsed.args[5] as string;
     expect(line).toContain('^&');
     // The raw separator must not appear unescaped anywhere in the line.
     expect(/(?<!\^)&/.test(line)).toBe(false);
   });
 
   it('normalises a posix path in the command, which would otherwise be an ENOENT', () => {
-    expect(parse('foo/bar', [], undefined, win()).args[3]).toContain('foo\\bar');
+    expect(parse('foo/bar', [], undefined, win()).args[5]).toContain('foo\\bar');
   });
 
   it('leaves POSIX entirely alone — the pass-through is the drop-in', () => {
@@ -175,7 +175,8 @@ describe('the Windows branch, driven from a Mac', () => {
       vi.unstubAllGlobals();
     }
     expect(parsed.command).toBe('X:\\cmd.exe');
-    expect(parsed.args).toEqual(['/d', '/s', '/c', '"npm ^"a^ ^&^ calc^""']);
+    // cross-spawn 7.1.2's own `parse` gives exactly this for the same call.
+    expect(parsed.args).toEqual(['/d', '/e:on', '/v:off', '/s', '/c', '""npm" ^"a^ ^&^ calc^""']);
     // And the same call with the real process back is this machine's answer.
     expect(crossSpawn.parse('npm', ['x'])).toEqual(parse('npm', ['x'], undefined, { platform: process.platform, env: process.env, cwd: process.cwd(), uid: process.getuid?.(), gid: process.getgid?.() }));
   });

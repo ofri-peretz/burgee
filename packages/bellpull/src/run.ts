@@ -148,7 +148,7 @@ export class SpawnError extends Error {
 
 /** Decode a chunk. Buffers are concatenated first so a multi-byte character cannot be split. */
 // Stryker disable next-line ConditionalExpression: `Buffer.concat([])` decodes to `''` as well; the check only skips the allocation
-const decode = (chunks: Buffer[]): string => (chunks.length === 0 ? '' : Buffer.concat(chunks).toString('utf8'));
+const decode = (chunks: Buffer[]): string => `${Buffer.concat(chunks)}`;
 
 /**
  * Run a program and come back with a {@link Result}.
@@ -198,11 +198,9 @@ export async function run(command: string, args: readonly unknown[] = [], option
    * `resolved` held the full `…\node_modules\.bin\echo-argv.cmd` while `cmd.exe` reported
    * `'echo-argv' is not recognized`.
    *
-   * It is left as it is, and said rather than quietly patched. Building the line from
-   * `resolved.path` would be a deliberate divergence from `cross-spawn`, whose `parseNonShell`
-   * does the same thing with the same consequence and whose suite grades this package 68 / 68
-   * — its own cmd-shim case spawns a *path*, never a `PATH` lookup, so the divergence is
-   * invisible to it. Changing it is a drop-in decision, not a bug fix.
+   * For a batch file that is now fixed: `cross-spawn` 7.1 builds the line from the resolved
+   * path (a quoted bare name sets `%~dp0` to the working directory), and so does `parse`.
+   * Any other file still goes by the name the caller wrote, as `cross-spawn`'s does.
    *
    * What a caller should take from this: on Windows `executable` reports what **bellpull**
    * resolved. That is the answer for a command given as a path, and for a bare name it is the
@@ -254,7 +252,7 @@ export async function run(command: string, args: readonly unknown[] = [], option
       duration: Date.now() - started,
       command: original.command,
       args: original.args,
-      executable: resolved === undefined ? undefined : { path: resolved.path, from: resolved.from },
+      executable: resolved && { path: resolved.path, from: resolved.from },
       timedOut: deadline.fired(),
     };
   } finally {

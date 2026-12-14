@@ -21,8 +21,8 @@
           "why": "Every argument is quoted for `CommandLineToArgvW` and every `cmd.exe` metacharacter escaped, so a `&` in caller data stays one argument instead of starting a second command.",
           "ours": {"status": "yes", "test": "packages/bellpull/src/escape.test.ts", "title": "escapeArgument survives cmd.exe and then the argv parser"},
           "incumbents": {
-            "execa": {"status": "yes", "source": "node_modules/execa/lib/arguments/command-file.js", "quote": "const escapedArguments = parsed.commandArguments.map(argument => escapeArgument(argument));", "note": "and it refuses CR and LF, which cannot be escaped for `cmd.exe`; bellpull records that as an unverified gap"},
-            "cross-spawn": {"status": "yes", "source": "node_modules/cross-spawn/lib/parse.js", "quote": "parsed.args = parsed.args.map((arg) => escape.argument(arg, needsDoubleEscapeMetaChars));"},
+            "execa": {"status": "yes", "source": "node_modules/execa/lib/arguments/command-file.js", "quote": "const escapedArguments = parsed.commandArguments.map(argument => escapeArgument(argument));", "note": "and it refuses CR and LF, which cannot be escaped for `cmd.exe`, as bellpull and cross-spawn 7.1 do"},
+            "cross-spawn": {"status": "yes", "source": "node_modules/cross-spawn/lib/parse.js", "quote": "parsed.args = parsed.args.map((arg) => escape.batchArgument(arg));", "note": "quoted for a batch file, careted for anything else, as bellpull does"},
             "which": {"status": "n/a", "source": "https://github.com/npm/node-which/blob/v7.0.0/lib/index.js", "note": "resolves a command; it spawns nothing"}
           }
         },
@@ -57,7 +57,7 @@
           "ours": {"status": "yes", "test": "packages/bellpull/src/which.test.ts", "title": "tries PATHEXT in the order PATHEXT gives"},
           "incumbents": {
             "execa": {"status": "partial", "source": "node_modules/execa/lib/arguments/command-file.js", "quote": "return whichCommandSync(path.resolve(cwd, parsed.file), {cwd, pathExt});", "missing": "honoured when resolving on Windows; the extension that matched is not reported"},
-            "cross-spawn": {"status": "partial", "source": "node_modules/cross-spawn/lib/util/resolveCommand.js", "quote": "pathExt: withoutPathExt ? path.delimiter : undefined,", "missing": "honoured through `which` 2 on Windows; the extension that matched is not reported"},
+            "cross-spawn": {"status": "partial", "source": "node_modules/cross-spawn/lib/util/resolveCommand.js", "quote": "pathExt: withoutPathExt ? path.delimiter : getPathExt(env),", "missing": "honoured through `which` 2 on Windows; the extension that matched is not reported"},
             "which": {"status": "partial", "source": "https://github.com/npm/node-which/blob/v7.0.0/lib/index.js", "missing": "honoured; the extension that matched is not reported apart from the path"}
           }
         },
@@ -158,7 +158,7 @@
       "rows": [
         {
           "capability": "Passes cross-spawn's own test suite",
-          "why": "`bellpull/cross-spawn` is graded by cross-spawn 7.0.6's own tests, each case run four ways, so changing the import keeps cross-spawn's behaviour.",
+          "why": "`bellpull/cross-spawn` is graded by cross-spawn 7.1.2's own tests, each case run four ways, so changing the import keeps cross-spawn's behaviour.",
           "ours": {"status": "yes", "grade": "packages/compat-oracle/baseline/cross-spawn.json"},
           "incumbents": {
             "execa": {"status": "n/a", "source": "packages/compat-oracle/vendor/execa/test/arguments/shell.js", "quote": "import {execa} from '../../shim.js';", "note": "a different API"},

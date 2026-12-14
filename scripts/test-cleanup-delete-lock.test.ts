@@ -156,7 +156,11 @@ const tracked = (...patterns: string[]): string[] =>
   execFileSync('git', ['ls-files', '-z', '--', ...patterns], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
 
 const FIXTURE = /(?:^|\/)(?:__)?fixtures\//u;
-const FILES = tracked('*.test.ts', '*.test.mts', '*.test.mjs', '*.test.cts', '*.test.js', '*.test.tsx').filter((file) => !FIXTURE.test(file));
+// An incumbent's vendored suite is graded as published, never edited; vendor-run owns its cleanup.
+const VENDORED = /^packages\/compat-oracle\/vendor\//u;
+const FILES = tracked('*.test.ts', '*.test.mts', '*.test.mjs', '*.test.cts', '*.test.js', '*.test.tsx').filter(
+  (file) => !FIXTURE.test(file) && !VENDORED.test(file),
+);
 
 describe('a test’s cleanup does not wait for a tree to be unlinked', () => {
   it('reads every test file outside the fixtures, so it cannot pass by reading nothing', () => {

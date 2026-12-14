@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
 
-const vitest = (args) => spawnSync('npx', ['--no', 'vitest', 'run', '--config', 'vitest.root.config.ts', '--bail=1', ...args], { stdio: 'inherit' }).status ?? 1;
+// `env.ROOT_SUITE_SKIP` (comma-separated files) is excluded by vitest.root.config.ts; CLI `--exclude` does not reach its projects.
+const vitest = (args, env = process.env) => spawnSync('npx', ['--no', 'vitest', 'run', '--config', 'vitest.root.config.ts', '--bail=1', ...args], { stdio: 'inherit', env }).status ?? 1;
 
 /** Root test files whose source names a changed non-code file. Basename match: a superset, never fewer. */
 export function readersOf(changed, tests) {
@@ -34,9 +35,11 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
       .filter((f) => String(f).endsWith('.test.ts'))
       .map((f) => [join('scripts', String(f)), readFileSync(join('scripts', String(f)), 'utf8')]),
   );
-  const first = vitest(['--changed', base]);
-  if (first !== 0) process.exit(first);
   const readers = readersOf(changed, tests);
+  // The readers are excluded here and run once below: a file both passes found ran twice (94 of 282
+  // on a root package.json change, 2026-12-13), which pushed the full suite past the 5m cap.
+  const first = vitest(['--changed', base], { ...process.env, ROOT_SUITE_SKIP: readers.join(',') });
+  if (first !== 0) process.exit(first);
   if (readers.length > 0) console.log(`root-suite: ${readers.length} lock(s) read a changed file as text`);
   process.exit(readers.length > 0 ? vitest(readers) : 0);
 }
