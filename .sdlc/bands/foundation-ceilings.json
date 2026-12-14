@@ -83,14 +83,14 @@
       }
     },
     "bellpull": {
-      "ours": 101237,
+      "ours": 100244,
       "incumbents": {
         "execa": 647091,
         "cross-spawn": 46962,
         "which": 71500
       },
       "ceiling": 765553,
-      "ratio": 0.1322,
+      "ratio": 0.1309,
       "lightestIncumbent": {
         "name": "cross-spawn",
         "bytes": 46962

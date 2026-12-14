@@ -321,7 +321,7 @@ describe('the naive fix — quote it and hand it to a shell — is broken on the
  * a newline is not special at all and the suite below proves it.
  */
 describe('CR and LF are refused on the way into cmd.exe', () => {
-  const message = 'The command and its arguments cannot contain line breaks when executed through cmd.exe';
+  const message = 'cmd.exe cannot take a line break';
   it.each(['foo\ncalc', 'foo\rcalc'])('%j', (text) => {
     expect(() => escapeArgument(text)).toThrow(new TypeError(message));
     expect(() => escapeBatchArgument(text)).toThrow(new TypeError(message));

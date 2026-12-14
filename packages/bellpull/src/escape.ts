@@ -76,18 +76,12 @@
  * Characters `cmd.exe` acts on before any quoting is considered: `cross-spawn` 7.1's set,
  * Rob van der Woude's table without `%`, which a caret does not stop (see `escapePercent`).
  */
-const META = new Set(['(', ')', ']', '[', '!', '^', '"', '`', '<', '>', '&', '|', ';', ',', ' ', '*', '?']);
-
-/** Prefix every `cmd.exe` metacharacter with `^`. */
-function caretEscape(text: string): string {
-  let out = '';
-  for (const ch of text) out += META.has(ch) ? `^${ch}` : ch;
-  return out;
-}
+const META = /[()[\]!^"`<>&|;, *?]/g;
 
 /** CR and LF end the command and cannot be escaped, so a line holding one is refused. */
-function assertNoLineBreaks(text: string): void {
-  if (/[\r\n]/.test(text)) throw new TypeError('The command and its arguments cannot contain line breaks when executed through cmd.exe');
+function checked(text: string): string {
+  if (/[\r\n]/.test(text)) throw new TypeError('cmd.exe cannot take a line break');
+  return text;
 }
 
 /** `%cd:~,%` expands to nothing, so `%%cd:~,%` leaves a `%` that starts no variable name. */
@@ -99,18 +93,18 @@ const escapePercent = (text: string): string => text.replaceAll('%', '%%cd:~,%')
  */
 function quoteArgument(text: string, escapedQuote: string): string {
   let quoted = '"';
-  let backslashes = 0;
+  let run = '';
   for (const ch of text) {
     if (ch === '\\') {
-      backslashes += 1;
+      run += ch;
       continue;
     }
-    quoted += ch === '"' ? `${'\\'.repeat(backslashes * 2)}${escapedQuote}` : `${'\\'.repeat(backslashes)}${ch}`;
-    backslashes = 0;
+    quoted += ch === '"' ? run + run + escapedQuote : run + ch;
+    run = '';
   }
   // A trailing run sits before the closing quote, so it is doubled too: otherwise `bar\`
   // closes as `"bar\"` and swallows the next argument.
-  return `${quoted}${'\\'.repeat(backslashes * 2)}"`;
+  return `${quoted}${run}${run}"`;
 }
 
 /**
@@ -118,27 +112,23 @@ function quoteArgument(text: string, escapedQuote: string): string {
  * `,`, `;` or `=` and run something else. A name cannot hold `"` (`parse` strips them), and
  * metacharacters are literal inside quotes. Batch files and everything else alike.
  */
-export function escapeCommand(command: string): string {
-  assertNoLineBreaks(command);
-  return `"${escapePercent(command)}"`;
+export const escapeCommand = (command: string): string => `"${escapePercent(checked(command))}"`;
+
+/**
+ * Escape one argument so `cmd.exe` and then the callee's argv parser give it back unchanged.
+ * A batch file parses its arguments twice, so for one (`batch`) they are quoted, no carets.
+ */
+export function escapeArgument(argument: unknown, batch = false): string {
+  const quoted = quoteArgument(checked(`${argument as string}`), batch ? '""' : '\\"');
+  return escapePercent(batch ? quoted : quoted.replace(META, '^$&'));
 }
 
-/** Escape one argument so `cmd.exe` and then the callee's argv parser give it back unchanged. */
-export function escapeArgument(argument: unknown): string {
-  const text = `${argument as string}`;
-  assertNoLineBreaks(text);
-  return escapePercent(caretEscape(quoteArgument(text, '\\"')));
-}
-
-/** Escape one argument to a batch file, which parses it twice: quoted, no carets. */
-export function escapeBatchArgument(argument: unknown): string {
-  const text = `${argument as string}`;
-  assertNoLineBreaks(text);
-  return escapePercent(quoteArgument(text, '""'));
-}
+/** Escape one argument to a batch file. */
+export const escapeBatchArgument = (argument: unknown): string => escapeArgument(argument, true);
 
 /** A `.bat` or `.cmd`, whose arguments cross `cmd.exe` twice. */
-export const isBatchFile = (file: string): boolean => /\.(?:bat|cmd)$/i.test(file);
+// Windows drops trailing dots and spaces from a file name, so `foo.bat .` is `foo.bat` too.
+export const isBatchFile = (file: string): boolean => /\.(?:bat|cmd)[.\s]*$/i.test(file);
 
 /** A file Windows can execute directly, so no `cmd.exe` and no escaping are needed. */
 export const isDirectlyExecutable = (file: string): boolean => /\.(?:com|exe)$/i.test(file);

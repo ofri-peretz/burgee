@@ -35,7 +35,7 @@
  */
 import { win32 } from 'node:path';
 
-import { escapeArgument, escapeBatchArgument, escapeCommand, isBatchFile, isDirectlyExecutable } from './escape.js';
+import { escapeArgument, escapeCommand, isBatchFile, isDirectlyExecutable } from './escape.js';
 import { isWindows, type Runtime } from './runtime.js';
 import { readShebang } from './shebang.js';
 import { resolveExecutable } from './which.js';
@@ -132,21 +132,6 @@ function detectShebang(parsed: Parsed, runtime: Runtime): string | undefined {
   return parsed.file;
 }
 
-/** Windows drops trailing dots and spaces from a file name, so `foo.bat ` runs `foo.bat`. */
-const TRAILING_DOTS_AND_SPACES = /[.\s]+$/;
-
-/**
- * Whether `cmd.exe` will run a batch file. An unresolved name still can be one: `foo ` may
- * run `foo.bat` once cmd.exe strips the space (the CVE-2024-36138 shape).
- */
-function isBatchCommand(parsed: Parsed, commandFile: string | undefined, runtime: Runtime): boolean {
-  if (commandFile !== undefined) return isBatchFile(commandFile.replace(TRAILING_DOTS_AND_SPACES, ''));
-  const command = parsed.command.replace(TRAILING_DOTS_AND_SPACES, '');
-  // Stryker disable next-line ConditionalExpression: an unchanged name that did not resolve as commandFile does not resolve here either
-  const file = command === parsed.command ? undefined : resolveIn(parsed, runtime, command);
-  return isBatchFile(file ?? command);
-}
-
 /**
  * Decide what to spawn.
  *
@@ -190,16 +175,16 @@ export function parse(
   // ambient one is posix and leaves the slashes alone, which is a Windows bug that only
   // ever reproduces on Windows — the exact class this package models its way out of.
   parsed.command = win32.normalize(parsed.command);
-  if (isBatchCommand(parsed, commandFile, runtime)) {
-    // By its resolved path when there is one: through a quoted name found on PATH, cmd.exe
-    // sets `%~dp0` to the working directory, which breaks batch files that find their own
-    // files by it (Gradle's does).
-    parsed.command = escapeCommand(commandFile === undefined ? parsed.command : win32.normalize(commandFile));
-    parsed.args = parsed.args.map((argument) => escapeBatchArgument(argument));
-  } else {
-    parsed.command = escapeCommand(parsed.command);
-    parsed.args = parsed.args.map((argument) => escapeArgument(argument));
-  }
+  // Whether `cmd.exe` will run a batch file. An unresolved name still can be one: `foo ` may
+  // run `foo.bat` once cmd.exe strips the trailing dots and spaces (the CVE-2024-36138 shape).
+  // ponytail: an unchanged name that did not resolve as commandFile resolves to nothing again; one extra lookup
+  const stripped = parsed.command.replace(/[.\s]+$/, '');
+  const batch = isBatchFile(commandFile ?? resolveIn(parsed, runtime, stripped) ?? stripped);
+  // A batch file by its resolved path when there is one: through a quoted name found on
+  // PATH, cmd.exe sets `%~dp0` to the working directory, which breaks batch files that find
+  // their own files by it (Gradle's does). `resolveExecutable` already gives a win32 path.
+  parsed.command = escapeCommand((batch && commandFile) || parsed.command);
+  parsed.args = parsed.args.map((argument) => escapeArgument(argument, batch));
 
   const line = [parsed.command, ...parsed.args].join(' ');
   // `/e:on` for the `%cd:~,%` trick, which needs command extensions; `/v:off` so `!VAR!`

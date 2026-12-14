@@ -1,6 +1,6 @@
 ---
 title: Compatibility
-description: "How bellpull's drop-ins are graded — cross-spawn 68 / 68 and node-which 5 / 5 by their own suites — and why execa's suite grades bellpull 0 / 1360 and is declared a ceiling, not a drop-in."
+description: "How bellpull's drop-ins are graded — cross-spawn 72 / 72 and node-which 5 / 5 by their own suites — and why execa's suite grades bellpull 0 / 1360 and is declared a ceiling, not a drop-in."
 ---
 
 `bellpull/cross-spawn` and `bellpull/node-which` are graded, not described as compatible. Each
@@ -26,7 +26,7 @@ generated from the oracle's last run and is the authority for the current figure
 
 ## What each grade covers
 
-- **cross-spawn — 68 of 68.** Every case runs four ways — `spawn`, `spawn` with a forced shell,
+- **cross-spawn — 72 of 72.** Every case runs four ways — `spawn`, `spawn` with a forced shell,
   `sync`, and `sync` with a forced shell. On POSIX cross-spawn is a pass-through, so the suite
   never reaches the Windows escaping or the `cmd.exe` branch: replacing the escaper with
   `` arg => `"${arg}"` `` — the injection bug in its purest form — leaves the row at 68 / 68.

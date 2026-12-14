@@ -148,7 +148,7 @@ export class SpawnError extends Error {
 
 /** Decode a chunk. Buffers are concatenated first so a multi-byte character cannot be split. */
 // Stryker disable next-line ConditionalExpression: `Buffer.concat([])` decodes to `''` as well; the check only skips the allocation
-const decode = (chunks: Buffer[]): string => (chunks.length === 0 ? '' : Buffer.concat(chunks).toString('utf8'));
+const decode = (chunks: Buffer[]): string => `${Buffer.concat(chunks)}`;
 
 /**
  * Run a program and come back with a {@link Result}.
@@ -252,7 +252,7 @@ export async function run(command: string, args: readonly unknown[] = [], option
       duration: Date.now() - started,
       command: original.command,
       args: original.args,
-      executable: resolved === undefined ? undefined : { path: resolved.path, from: resolved.from },
+      executable: resolved && { path: resolved.path, from: resolved.from },
       timedOut: deadline.fired(),
     };
   } finally {
