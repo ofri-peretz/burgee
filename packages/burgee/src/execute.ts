@@ -775,7 +775,7 @@ export async function run<S extends OptionSpecs, A extends readonly DeclaredArgu
   if (target instanceof Manifest) return await execute(target, opts);
   // A command with subcommands is a program: only `defineProgram` reads `commands`, and the
   // copy below used to drop them silently, so every subcommand answered "unknown command".
-  if (target.commands) return await execute(defineProgram({ name: target.name, ...(target.description === undefined ? {} : { description: target.description }), commands: target.commands }), opts);
+  if (target.commands) return await execute(defineProgram({ ...target, commands: target.commands }), opts);
   const manifest = new Manifest();
   manifest.rootPath = [target.name];
   // Every declared field, through the same copy `defineProgram` uses. This listed three by
