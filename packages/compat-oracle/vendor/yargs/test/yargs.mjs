@@ -216,6 +216,11 @@ describe('yargs dsl tests', () => {
       options.should.have.property('showHiddenOpt');
       options.showHiddenOpt.should.eql('custom-show-hidden');
     });
+    it('should clear the show-hidden private option when disabled', () => {
+      const options = yargs('').showHidden(false).getOptions();
+      options.key.should.not.have.property('show-hidden');
+      options.showHiddenOpt.should.eql('');
+    });
   });
 
   describe('showHelpOnFail', () => {
@@ -639,6 +644,18 @@ describe('yargs dsl tests', () => {
 
       optChoices.should.deep.equal({
         gender: ['male', 'female'],
+      });
+    });
+
+    // See: https://github.com/yargs/yargs/issues/2454
+    it('does not create duplicate choices on multiple calls', () => {
+      const optChoices = yargs([])
+        .choices('team', ['ahmed', 'shady', 'amro'])
+        .choices('team', ['ahmed', 'shady', 'amro', 'seif'])
+        .getOptions().choices;
+
+      optChoices.should.deep.equal({
+        team: ['ahmed', 'shady', 'amro', 'seif'],
       });
     });
   });
@@ -2675,14 +2692,21 @@ describe('yargs dsl tests', () => {
         '--__proto__',
         '200',
       ]);
-      Object.keys({}.__proto__).length.should.equal(0) // eslint-disable-line
+      Object.keys({}.__proto__).length.should.equal(0);
       expect({}.foo).to.equal(undefined);
       expect({}.bar).to.equal(undefined);
     });
 
     it('does not pollute, when .argv is called', () => {
-      yargs(['-f.__proto__.foo', '99', '-x.y.__proto__.bar', '100', '--__proto__', '200']).argv // eslint-disable-line
-      Object.keys({}.__proto__).length.should.equal(0) // eslint-disable-line
+      yargs([
+        '-f.__proto__.foo',
+        '99',
+        '-x.y.__proto__.bar',
+        '100',
+        '--__proto__',
+        '200',
+      ]).argv;
+      Object.keys({}.__proto__).length.should.equal(0);
       expect({}.foo).to.equal(undefined);
       expect({}.bar).to.equal(undefined);
     });
@@ -2698,7 +2722,7 @@ describe('yargs dsl tests', () => {
         })
         .default('__proto__', {hello: 'world'})
         .parse(['--foo']);
-        Object.keys({}.__proto__).length.should.equal(0) // eslint-disable-line
+      Object.keys({}.__proto__).length.should.equal(0);
     });
   });
 
