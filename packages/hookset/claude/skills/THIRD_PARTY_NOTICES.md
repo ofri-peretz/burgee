@@ -1,6 +1,6 @@
 # Third-party notices
 
-grill-me, grill-with-docs, grilling and domain-modeling are vendored from
+grill-me, grill-with-docs, grilling, domain-modeling and tdd are vendored from
 <https://github.com/mattpocock/skills> at commit 0cf239c83ccd814b53e8d526dd7bef0e9a49aca3. Changes: one
 provenance comment, and a `text` language on three code fences so markdownlint passes. License:
 
