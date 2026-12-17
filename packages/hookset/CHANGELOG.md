@@ -1,5 +1,11 @@
 # hookset
 
+## 1.13.0
+
+### Minor Changes
+
+- [#2108](https://github.com/ofri-peretz/burgee/pull/2108) [`60bee65`](https://github.com/ofri-peretz/burgee/commit/60bee6546b70c6f29fc7a616de30a07282cffc98) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `hookset init --claude` installs Matt Pocock's tdd skill (red-green loop; tautological-test and mock-drift anti-patterns), vendored at 0cf239c8.
+
 ## 1.12.1
 
 ### Patch Changes
