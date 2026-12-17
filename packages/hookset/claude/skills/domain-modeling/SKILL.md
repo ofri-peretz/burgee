@@ -3,7 +3,7 @@ name: domain-modeling
 description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing a GLOSSARY.md, or recording or editing an ADR.
 ---
 
-<!-- Vendored from github.com/mattpocock/skills@c31e1691 (MIT, (c) 2026 Matt Pocock; notice: github.com/ofri-peretz/burgee/blob/main/packages/hookset/claude/skills/THIRD_PARTY_NOTICES.md). Canonical copy: burgee packages/hookset/claude/skills/. -->
+<!-- Vendored from github.com/mattpocock/skills@0cf239c8 (MIT, (c) 2026 Matt Pocock; notice: github.com/ofri-peretz/burgee/blob/main/packages/hookset/claude/skills/THIRD_PARTY_NOTICES.md). Canonical copy: burgee packages/hookset/claude/skills/. -->
 
 # Domain Modeling
 
