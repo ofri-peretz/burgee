@@ -106,16 +106,20 @@ pre-push:
     # lint finding used to surface only as a red CI run, and CLAUDE.md had to say "run lint too".
     # These run the same eslint and markdownlint over the files this push changes, after the
     # battery has built the packages the eslint config imports.
+    # {files}, not {push_files}: on a branch's first push lefthook diffs {push_files} against the
+    # first remote's main, which here is a stale `archive` remote (1,236 files, 71s, for a 12-file branch).
     lint-changed:
       timeout: 2m
       priority: 6
       glob: '*.{ts,tsx,mts,cts,js,mjs,cjs}'
-      run: npx --no -- eslint --max-warnings 0 --no-warn-ignored {push_files}
+      files: git diff --name-only --diff-filter=d origin/main...HEAD
+      run: npx --no -- eslint --max-warnings 0 --no-warn-ignored {files}
     lint-changed-md:
       timeout: 2m
       priority: 6
       glob: '*.md'
-      run: npx --no -- markdownlint-cli2 {push_files}
+      files: git diff --name-only --diff-filter=d origin/main...HEAD
+      run: npx --no -- markdownlint-cli2 {files}
     lint-guidance:
       timeout: 2m
       priority: 6
