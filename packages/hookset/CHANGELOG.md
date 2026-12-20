@@ -1,5 +1,11 @@
 # hookset
 
+## 1.14.0
+
+### Minor Changes
+
+- [#2112](https://github.com/ofri-peretz/burgee/pull/2112) [`a6df649`](https://github.com/ofri-peretz/burgee/commit/a6df64921ae1e9cece24e94b020dacb8b26443aa) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `hookset init --claude` installs Matt Pocock's codebase-design and improve-codebase-architecture skills (deep-module vocabulary; a scan that reports where to deepen, as HTML), vendored at 6634aff3.
+
 ## 1.13.0
 
 ### Minor Changes
