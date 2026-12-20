@@ -14,6 +14,9 @@
  * `npx --no --`: without the `--`, npm reads `--max-warnings` and `--no-warn-ignored` as its own
  * config and eslint never sees them (a warning then passed, 2026-11-24).
  *
+ * `{files}` from the branch diff, not `{push_files}`: on a first push lefthook diffs `{push_files}`
+ * against the first remote's main, a stale `archive` remote here (1,236 files, 71s; 2026-12-17).
+ *
  * What fails here: pre-push dropping either step, eslint tolerating warnings, or the steps running
  * before the battery has built the packages the eslint config imports.
  */
@@ -27,7 +30,8 @@ import { describe, expect, it } from 'vitest';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
-type Command = { run: string; priority?: number; glob?: string };
+type Command = { run: string; priority?: number; glob?: string; files?: string };
+const BRANCH_DIFF = 'git diff --name-only --diff-filter=d origin/main...HEAD';
 
 describe('pre-push lints the files a push changes', () => {
   const hook = (loadYaml(read('lefthook.yml')) as { 'pre-push': { commands: Record<string, Command> } })['pre-push'];
@@ -36,13 +40,15 @@ describe('pre-push lints the files a push changes', () => {
   it('with the eslint `npm run lint` runs, at zero warnings', () => {
     expect(lint).toContain('eslint . --max-warnings 0');
     const step = hook.commands['lint-changed'];
-    expect(step?.run).toMatch(/^npx --no -- eslint --max-warnings 0 --no-warn-ignored \{push_files\}$/);
+    expect(step?.run).toMatch(/^npx --no -- eslint --max-warnings 0 --no-warn-ignored \{files\}$/);
+    expect(step?.files).toBe(BRANCH_DIFF);
     expect(step?.glob).toContain('ts');
   });
 
   it('with the markdownlint `npm run lint:md` runs', () => {
     expect(read('package.json')).toContain('"lint:md": "markdownlint-cli2');
-    expect(hook.commands['lint-changed-md']?.run).toBe('npx --no -- markdownlint-cli2 {push_files}');
+    expect(hook.commands['lint-changed-md']?.run).toBe('npx --no -- markdownlint-cli2 {files}');
+    expect(hook.commands['lint-changed-md']?.files).toBe(BRANCH_DIFF);
   });
 
   it('after the battery, which builds the packages the eslint config imports', () => {

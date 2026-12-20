@@ -187,6 +187,30 @@
         "detail": "the ADR format domain-modeling writes"
       },
       {
+        "id": "tdd",
+        "path": ".claude/skills/tdd/SKILL.md",
+        "template": "claude/skills/tdd/SKILL.md",
+        "requires": ["name: tdd"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the red-green loop, with the tautological-test and mock-drift anti-patterns"
+      },
+      {
+        "id": "tdd-tests",
+        "path": ".claude/skills/tdd/tests.md",
+        "template": "claude/skills/tdd/tests.md",
+        "requires": ["# Good and Bad Tests"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the good and bad test examples tdd points to"
+      },
+      {
+        "id": "tdd-mocking",
+        "path": ".claude/skills/tdd/mocking.md",
+        "template": "claude/skills/tdd/mocking.md",
+        "requires": ["# When to Mock"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the mocking guidelines tdd points to"
+      },
+      {
         "id": "plan",
         "path": ".claude/skills/plan/SKILL.md",
         "template": "claude/skills/plan/SKILL.md",
