@@ -211,6 +211,46 @@
         "detail": "the mocking guidelines tdd points to"
       },
       {
+        "id": "codebase-design",
+        "path": ".claude/skills/codebase-design/SKILL.md",
+        "template": "claude/skills/codebase-design/SKILL.md",
+        "requires": ["# Codebase Design"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the deep-module vocabulary: depth, seams, and the deletion test"
+      },
+      {
+        "id": "codebase-design-deepening",
+        "path": ".claude/skills/codebase-design/DEEPENING.md",
+        "template": "claude/skills/codebase-design/DEEPENING.md",
+        "requires": ["# Deepening"],
+        "placeholder": "TODO(hookset)",
+        "detail": "how to deepen a shallow module codebase-design points to"
+      },
+      {
+        "id": "codebase-design-twice",
+        "path": ".claude/skills/codebase-design/DESIGN-IT-TWICE.md",
+        "template": "claude/skills/codebase-design/DESIGN-IT-TWICE.md",
+        "requires": ["# Design It Twice"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the design-it-twice method codebase-design points to"
+      },
+      {
+        "id": "improve-codebase-architecture",
+        "path": ".claude/skills/improve-codebase-architecture/SKILL.md",
+        "template": "claude/skills/improve-codebase-architecture/SKILL.md",
+        "requires": ["# Improve Codebase Architecture"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the scan for deepening opportunities, reported as HTML, then grilled"
+      },
+      {
+        "id": "architecture-report",
+        "path": ".claude/skills/improve-codebase-architecture/HTML-REPORT.md",
+        "template": "claude/skills/improve-codebase-architecture/HTML-REPORT.md",
+        "requires": ["# HTML Report Format"],
+        "placeholder": "TODO(hookset)",
+        "detail": "the HTML report format improve-codebase-architecture writes"
+      },
+      {
         "id": "plan",
         "path": ".claude/skills/plan/SKILL.md",
         "template": "claude/skills/plan/SKILL.md",
