@@ -37,13 +37,13 @@
     "fumadocs-core": "^16.17.1",
     "fumadocs-mdx": "^15.4.10",
     "fumadocs-ui": "^16.17.1",
-    "next": "^16.5.0",
-    "posthog-js": "1.457.11",
+    "next": "^16.5.3",
+    "posthog-js": "1.466.2",
     "react": "^19.3.0"
   },
   "devDependencies": {
     "@types/mdx": "^2.0.14",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.0",
     "typescript": "^6.0.3",
     "vitest": "^5.0.1"
