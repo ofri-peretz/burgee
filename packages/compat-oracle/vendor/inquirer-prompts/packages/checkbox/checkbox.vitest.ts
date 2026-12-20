@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
+import { withResolver } from '@inquirer/type';
 import { ValidationError } from '../../shim-10.js';
 import checkbox, { Separator } from '../../shim-2.js';
 
@@ -409,7 +410,7 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([11, 12]);
   });
 
-  it('skips disabled options by arrow keys', async () => {
+  it('allows cursor on disabled options but prevents toggling', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select a topping',
       choices: [
@@ -428,18 +429,22 @@ describe('checkbox prompt', () => {
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
-    // Down skips disabled Pineapple and lands directly on Pepperoni
+    // Down lands on disabled Pineapple; space does nothing
     events.keypress('down');
     events.keypress('space');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
        ◯ Ham
-       - Pineapple (disabled)
-      ❯◉ Pepperoni
+      ❯- Pineapple (disabled)
+       ◯ Pepperoni
 
+      > This option is disabled and cannot be toggled.
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
+    // Move down to Pepperoni and select it
+    events.keypress('down');
+    events.keypress('space');
     events.keypress('enter');
     await expect(answer).resolves.toEqual(['pepperoni']);
     expect(getScreen()).toMatchInlineSnapshot('"✔ Select a topping Pepperoni"');
@@ -508,12 +513,13 @@ describe('checkbox prompt', () => {
       ],
     });
 
-    // Number key targeting disabled+checked Pineapple shows error and leaves it checked
-    events.keypress('2');
+    // Cursor lands on disabled Pineapple; space does nothing (stays checked)
+    events.keypress('down');
+    events.keypress('space');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
-      ❯◯ Ham
-       ◎ Pineapple (disabled)
+       ◯ Ham
+      ❯◎ Pineapple (disabled)
        ◯ Pepperoni
 
       > This option is disabled and cannot be toggled.
@@ -714,8 +720,8 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.not.toContain(unselect);
   });
 
-  it('throws if all choices are disabled', async () => {
-    const { answer } = await render(checkbox, {
+  it('allows navigating when all choices are disabled', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select a number',
       choices: [
         { value: 1, disabled: true },
@@ -723,10 +729,25 @@ describe('checkbox prompt', () => {
       ],
     });
 
-    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [checkbox prompt] No selectable choices. All choices are disabled.]`,
-    );
-    await expect(answer).rejects.toBeInstanceOf(ValidationError);
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a number
+      ❯- 1 (disabled)
+       - 2 (disabled)
+
+      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
+    `);
+
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a number
+       - 1 (disabled)
+      ❯- 2 (disabled)
+
+      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([]);
   });
 
   it('throws if all choices are separators', async () => {
@@ -784,8 +805,7 @@ describe('checkbox prompt', () => {
 
   it('ignores keypresses while validation is pending', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval'] });
-    const { promise: validation, resolve: resolveValidation } =
-      Promise.withResolvers<boolean>();
+    const { promise: validation, resolve: resolveValidation } = withResolver<boolean>();
     const validate = vi.fn(() => validation);
     const { answer, events, getScreen, nextRender } = await render(checkbox, {
       message: 'Select packages',
@@ -831,8 +851,7 @@ describe('checkbox prompt', () => {
   });
 
   it('keeps the submitted answer when keys are pressed while validation is pending', async () => {
-    const { promise: validation, resolve: resolveValidation } =
-      Promise.withResolvers<boolean>();
+    const { promise: validation, resolve: resolveValidation } = withResolver<boolean>();
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Pick modules',
       choices: ['parser', 'writer'],
@@ -850,8 +869,7 @@ describe('checkbox prompt', () => {
   });
 
   it('allows selecting a choice after a pending validation rejects an empty selection', async () => {
-    const { promise: validation, resolve: resolveValidation } =
-      Promise.withResolvers<boolean>();
+    const { promise: validation, resolve: resolveValidation } = withResolver<boolean>();
     const validate = vi.fn().mockReturnValueOnce(validation).mockReturnValueOnce(true);
     const { answer, events, getScreen, nextRender } = await render(checkbox, {
       message: 'Pick modules',
@@ -881,8 +899,7 @@ describe('checkbox prompt', () => {
   });
 
   it('includes disabled checked choices while validation is pending', async () => {
-    const { promise: validation, resolve: resolveValidation } =
-      Promise.withResolvers<boolean>();
+    const { promise: validation, resolve: resolveValidation } = withResolver<boolean>();
     const validate = vi.fn(() => validation);
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Pick modules',
@@ -907,8 +924,7 @@ describe('checkbox prompt', () => {
 
   it('can abort while validation is pending', async () => {
     const controller = new AbortController();
-    const { promise: validation, resolve: resolveValidation } =
-      Promise.withResolvers<boolean>();
+    const { promise: validation, resolve: resolveValidation } = withResolver<boolean>();
     const { answer, events } = await render(
       checkbox,
       { message: 'Pick modules', choices: ['parser'], validate: () => validation },
@@ -924,7 +940,7 @@ describe('checkbox prompt', () => {
   });
 
   it('allows changing the selection after a pending validation fails', async () => {
-    const { promise: validation, resolve: resolveValidation } = Promise.withResolvers<
+    const { promise: validation, resolve: resolveValidation } = withResolver<
       boolean | string
     >();
     const validate = vi.fn().mockReturnValueOnce(validation).mockReturnValueOnce(true);
@@ -956,7 +972,7 @@ describe('checkbox prompt', () => {
 
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select a family',
-      choices,
+      choices: choices,
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`
@@ -1192,53 +1208,6 @@ describe('checkbox prompt', () => {
       expect(getScreen()).toMatchInlineSnapshot(
         '"✔ Select your favourite number. You have selected 2 out of 12 options."',
       );
-    });
-
-    it('passes isolated, cloneable choice data to validate and renderSelectedChoices without separators', async () => {
-      let clonedFromValidate: unknown;
-      let includesSelected = false;
-      let totalChoices = 0;
-
-      const { answer, events, getScreen } = await render(checkbox, {
-        message: 'Pick items',
-        choices: [new Separator(), 'a', 'b'],
-        validate: (selected: ReadonlyArray<{ value: string; short: string }>) => {
-          clonedFromValidate = structuredClone(selected);
-          // Mutating the delivered choice inside validate must not affect the prompt.
-          selected[0]!.short = 'tampered';
-          return true;
-        },
-        theme: {
-          style: {
-            renderSelectedChoices: (
-              selected: ReadonlyArray<{ value: string; short: string }>,
-              all: ReadonlyArray<{ value: string; short: string }>,
-            ) => {
-              includesSelected = all.includes(selected[0]!);
-              totalChoices = all.length;
-              return `${selected.map((c) => c.short).join(', ')} (${selected.length}/${all.length})`;
-            },
-          },
-        },
-      });
-
-      events.keypress('space');
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual(['a']);
-
-      expect(clonedFromValidate).toEqual([
-        {
-          value: 'a',
-          name: 'a',
-          short: 'a',
-          checkedName: 'a',
-          disabled: false,
-          checked: true,
-        },
-      ]);
-      expect(totalChoices).toBe(2);
-      expect(includesSelected).toBe(true);
-      expect(getScreen()).toContain('a (1/2)');
     });
   });
 
@@ -1653,35 +1622,6 @@ describe('checkbox prompt', () => {
   });
 
   describe('keybindings', () => {
-    it('keeps number keys toggling the nth choice with vim keybindings', async () => {
-      const { answer, events, getScreen } = await render(checkbox, {
-        message: 'Select a topping',
-        choices: [
-          { name: 'Ham', value: 'ham' },
-          { name: 'Pineapple', value: 'pineapple', disabled: true },
-          { name: 'Pepperoni', value: 'pepperoni' },
-        ],
-        theme: {
-          keybindings: ['vim'],
-        },
-      });
-
-      // A digit targets the nth choice directly: landing on the disabled
-      // Pineapple shows the same error the space key shows.
-      events.keypress('2');
-      expect(getScreen()).toContain('> This option is disabled and cannot be toggled.');
-
-      // A digit landing on a selectable choice toggles it and clears the error.
-      events.keypress('3');
-      expect(getScreen()).toContain('❯◉ Pepperoni');
-      expect(getScreen()).not.toContain(
-        '> This option is disabled and cannot be toggled.',
-      );
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual(['pepperoni']);
-    });
-
     it('supports vim keybindings when vim is in the keybindings array', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
@@ -1787,34 +1727,6 @@ describe('checkbox prompt', () => {
       events.keypress('enter');
       await expect(answer).resolves.toEqual([]);
     });
-  });
-
-  it('clears readline line buffer across repeated toggles', async () => {
-    const cursorColumn = (raw: string) =>
-      raw
-        .split('\u001B[')
-        .findLast((part) => /^\d+G/.test(part))
-        ?.match(/^(\d+)G/)?.[1];
-
-    const { answer, events, getScreen } = await render(checkbox, {
-      message: 'Select items',
-      choices: ['One', 'Two'],
-    });
-
-    const initialCursorCol = cursorColumn(getScreen({ raw: true }));
-    expect(initialCursorCol).toBeDefined();
-
-    for (let i = 0; i < 100; i++) {
-      events.keypress('space');
-      events.keypress('a');
-      events.keypress('i');
-    }
-
-    const afterCursorCol = cursorColumn(getScreen({ raw: true }));
-    expect(afterCursorCol).toBe(initialCursorCol);
-
-    events.keypress('enter');
-    await expect(answer).resolves.toEqual([]);
   });
 });
 

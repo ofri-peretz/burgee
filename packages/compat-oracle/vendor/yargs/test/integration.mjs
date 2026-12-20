@@ -4,6 +4,7 @@
 import {spawn} from 'cross-spawn';
 import * as path from 'path';
 import which from 'which';
+import cpr from 'cpr';
 import * as fs from 'fs';
 import {should} from 'chai';
 
@@ -28,31 +29,29 @@ describe('integration tests', () => {
 
   describe('path returned by "which"', () => {
     it('should match the actual path to the script file', done => {
-      which('node')
-        .then(resolvedPath => {
-          testArgs(
-            `${resolvedPath
-              .replace('Program Files (x86)', 'Progra~2')
-              .replace('Program Files', 'Progra~1')} bin.js`,
-            [],
-            done
-          );
-        })
-        .catch(done);
+      which('node', (err, resolvedPath) => {
+        if (err) return done(err);
+        testArgs(
+          `${resolvedPath
+            .replace('Program Files (x86)', 'Progra~2')
+            .replace('Program Files', 'Progra~1')} bin.js`,
+          [],
+          done
+        );
+      });
     });
 
     it('should match the actual path to the script file, with arguments', done => {
-      which('node')
-        .then(resolvedPath => {
-          testArgs(
-            `${resolvedPath
-              .replace('Program Files (x86)', 'Progra~2')
-              .replace('Program Files', 'Progra~1')} bin.js`,
-            ['q', 'r'],
-            done
-          );
-        })
-        .catch(done);
+      which('node', (err, resolvedPath) => {
+        if (err) return done(err);
+        testArgs(
+          `${resolvedPath
+            .replace('Program Files (x86)', 'Progra~2')
+            .replace('Program Files', 'Progra~1')} bin.js`,
+          ['q', 'r'],
+          done
+        );
+      });
     });
   });
 
@@ -128,24 +127,22 @@ describe('integration tests', () => {
 
   if (process.platform !== 'win32') {
     describe('load root package.json', () => {
-      before(function () {
+      before(function (done) {
         this.timeout(10000);
         // create a symlinked, and a physical copy of yargs in
         // our fixtures directory, so that we can test that the
         // nearest package.json is appropriately loaded.
-        // (Copy top-level entries individually, as fs.cpSync refuses
-        // to copy a directory into a subdirectory of itself.)
-        const exclude = /node_modules|example|test|package\.json|\.git/;
-        for (const entry of fs.readdirSync('.')) {
-          if (exclude.test(entry)) continue;
-          // fs.cpSync is available (though experimental) in Node 20.
-          // eslint-disable-next-line n/no-unsupported-features/node-builtins
-          fs.cpSync(entry, path.join('./test/fixtures/yargs', entry), {
-            recursive: true,
-            filter: src => !exclude.test(src),
-          });
-        }
-        fs.symlinkSync(process.cwd(), './test/fixtures/yargs-symlink');
+        cpr(
+          './',
+          './test/fixtures/yargs',
+          {
+            filter: /node_modules|example|test|package\.json/,
+          },
+          () => {
+            fs.symlinkSync(process.cwd(), './test/fixtures/yargs-symlink');
+            return done();
+          }
+        );
       });
 
       describe('version #', () => {

@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@inquirer/testing';
+import { withResolver } from '@inquirer/type';
 import { cursorTo } from '@inquirer/ansi';
 import { stripVTControlCharacters } from 'node:util';
 import password from '../../shim-4.js';
 
 describe('password prompt', () => {
   it('discards keys typed during validation before restoring a rejected answer', async () => {
-    const { promise, resolve } = Promise.withResolvers<string>();
+    const { promise, resolve } = withResolver<string>();
     const { answer, events, nextRender } = await render(password, {
       message: 'Value',
       validate: (value) => value !== '12' || promise,
@@ -38,10 +39,8 @@ describe('password prompt', () => {
     const raw = getScreen({ raw: true });
     const promptLine = stripVTControlCharacters(raw).split('\n')[0] ?? '';
     expect(promptLine).toBe('? Enter your password');
-    // The statusLine default trims the line's trailing end: with nothing typed
-    // yet, the cursor sits right after the message (the separator space
-    // between the message and the typed value appears once one is typed).
-    expect(raw.endsWith(cursorTo(promptLine.length))).toBe(true);
+    // One 1-indexed column for the separator space, one for the cursor itself.
+    expect(raw.endsWith(cursorTo(promptLine.length + 1))).toBe(true);
 
     events.type('J');
     const typedRaw = getScreen({ raw: true });

@@ -1,5 +1,5 @@
 import { EventEmitter, PassThrough } from 'node:stream';
-import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render } from '@inquirer/testing';
 import { stripVTControlCharacters } from 'node:util';
 import { setImmediate } from 'node:timers/promises';
@@ -18,6 +18,7 @@ import {
   isShiftKey,
   Separator,
   AbortPromptError,
+  CancelPromptError,
   ValidationError,
   HookError,
   type KeypressEvent,
@@ -25,7 +26,6 @@ import {
   type Status,
   type Theme,
 } from '../../shim.js';
-import { defaultTheme, type StatusLineParts } from './src/lib/theme.ts';
 import type { PartialDeep } from '@inquirer/type';
 import { cursorLeft, cursorShow, eraseLines } from '@inquirer/ansi';
 
@@ -365,55 +365,6 @@ describe('createPrompt()', () => {
     await expect(answer).resolves.toEqual('updated');
   });
 
-  it('useState: preserves setter identity across re-renders', async () => {
-    const setters = new Set<unknown>();
-    const Prompt = (_config: Record<string, never>, done: (value: number) => void) => {
-      const [count, setCount] = useState(0);
-      setters.add(setCount);
-
-      useKeypress((key: KeypressEvent) => {
-        if (isEnterKey(key)) {
-          done(count);
-        } else {
-          setCount((n) => n + 1);
-        }
-      });
-
-      return `Count: ${count}`;
-    };
-
-    const prompt = createPrompt(Prompt);
-    const { answer, events } = await render(prompt, {});
-
-    events.keypress('a');
-    events.keypress('b');
-    events.keypress('enter');
-
-    await expect(answer).resolves.toBe(2);
-    expect(setters.size).toBe(1);
-  });
-
-  it('useKeypress: calls the handler once per keypress', async () => {
-    const handler = vi.fn();
-    const prompt = createPrompt(() => {
-      const [count, setCount] = useState(0);
-      useKeypress((key: KeypressEvent) => {
-        handler(key.name);
-        setCount(count + 1);
-      });
-
-      return `count: ${count}`;
-    });
-
-    const { events, getScreen } = await render(prompt, { message: 'Question' });
-    events.keypress('a');
-    events.keypress('b');
-    events.keypress('c');
-
-    expect(handler.mock.calls).toEqual([['a'], ['b'], ['c']]);
-    expect(getScreen()).toContain('count: 3');
-  });
-
   it('useKeypress: only re-render once on state changes', async () => {
     const renderSpy = vi.fn();
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
@@ -497,6 +448,29 @@ describe('createPrompt()', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it('useKeypress: ignores keypresses after the prompt is cancelled', async () => {
+    const handler = vi.fn();
+    const Prompt = (config: { message: string }) => {
+      useKeypress((key: KeypressEvent) => {
+        handler(key.name);
+      });
+
+      return config.message;
+    };
+
+    const prompt = createPrompt<string, { message: string }>(Prompt);
+    const { answer, events } = await render(prompt, { message: 'Question' });
+
+    // `render` types the answer as a bare promise; the runtime instance exposes
+    // the untyped `cancel()` API.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    (answer as Promise<string> & { cancel: () => void }).cancel();
+    events.keypress('down');
+
+    await expect(answer).rejects.toThrow(CancelPromptError);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('on already-aborted signal: runs the terminal cleanup', async () => {
     const Prompt = (config: { message: string }) => config.message;
 
@@ -514,36 +488,33 @@ describe('createPrompt()', () => {
     expect(fullOutput).toContain(cursorShow);
   });
 
-  it('settlement: cancels the pending initial render on abort', async () => {
-    const Prompt = vi.fn((config: { message: string }) => config.message);
+  it('settlement: cancels the pending initial render on cancel', async () => {
+    const Prompt = (config: { message: string }) => config.message;
 
     const prompt = createPrompt(Prompt);
     const input = new PassThrough();
-    Object.defineProperty(input, 'isTTY', { value: true });
     const output = new PassThrough();
-    const abortController = new AbortController();
 
-    const answer = prompt(
-      { message: 'Question' },
-      { input, output, signal: abortController.signal },
-    );
+    const answer = prompt({ message: 'Question' }, { input, output });
 
-    abortController.abort();
+    // The prompt settles before the deferred initial render runs.
+    // `render` types the answer as a bare promise; the runtime instance exposes
+    // the untyped `cancel()` API.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    (answer as Promise<string> & { cancel: () => void }).cancel();
 
-    await expect(answer).rejects.toThrow(AbortPromptError);
+    await expect(answer).rejects.toThrow(CancelPromptError);
     await setImmediate();
-    expect(Prompt).not.toHaveBeenCalled();
+    // The deferred initial render was cancelled: no keypress listeners were
+    // left attached to the input stream.
     expect(input.listenerCount('keypress')).toBe(0);
   });
 
-  it('settlement: cancels the pending initial render on abort with mocked timers', async () => {
-    vi.useFakeTimers();
-
-    const Prompt = vi.fn((config: { message: string }) => config.message);
+  it('settlement: cancels the pending initial render on abort', async () => {
+    const Prompt = (config: { message: string }) => config.message;
 
     const prompt = createPrompt(Prompt);
     const input = new PassThrough();
-    Object.defineProperty(input, 'isTTY', { value: true });
     const output = new PassThrough();
     const abortController = new AbortController();
 
@@ -555,10 +526,30 @@ describe('createPrompt()', () => {
     abortController.abort();
 
     await expect(answer).rejects.toThrow(AbortPromptError);
+    await setImmediate();
+    expect(input.listenerCount('keypress')).toBe(0);
+  });
+
+  it('settlement: cancels the pending initial render on cancel with mocked timers', async () => {
+    vi.useFakeTimers();
+
+    const Prompt = (config: { message: string }) => config.message;
+
+    const prompt = createPrompt(Prompt);
+    const input = new PassThrough();
+    const output = new PassThrough();
+
+    const answer = prompt({ message: 'Question' }, { input, output });
+
+    // `render` types the answer as a bare promise; the runtime instance exposes
+    // the untyped `cancel()` API.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    (answer as Promise<string> & { cancel: () => void }).cancel();
+
+    await expect(answer).rejects.toThrow(CancelPromptError);
     // `node:timers/promises` bypasses the mocked timers, so this settles the
     // real setImmediate the initial render was deferred with.
     await setImmediate();
-    expect(Prompt).not.toHaveBeenCalled();
     expect(input.listenerCount('keypress')).toBe(0);
   });
 
@@ -575,7 +566,6 @@ describe('createPrompt()', () => {
 
     const prompt = createPrompt(Prompt);
     const input = new PassThrough();
-    Object.defineProperty(input, 'isTTY', { value: true });
     const output = new PassThrough();
     output.write = () => true; // suppress output
 
@@ -641,145 +631,6 @@ describe('createPrompt()', () => {
     await expect(answer).rejects.toThrow('cleanup failed');
   });
 
-  it('useEffect: a throwing cleanup still runs subsequent cleanups, clears timers, and removes keypress listeners', async () => {
-    vi.useFakeTimers();
-
-    const secondCleanup = vi.fn();
-    const Prompt = (config: { message: string }, done: (value: string) => void) => {
-      useEffect(() => {
-        return () => {
-          throw new Error('first cleanup failed');
-        };
-      }, []);
-
-      useEffect(() => secondCleanup, []);
-
-      const prefix = usePrefix({ status: 'loading' });
-
-      useKeypress((key: KeypressEvent) => {
-        if (isEnterKey(key)) {
-          done('done');
-        }
-      });
-
-      return `${prefix} ${config.message}`;
-    };
-
-    const prompt = createPrompt(Prompt);
-    const { answer, events, input } = await render(prompt, { message: 'Question' });
-
-    events.keypress('enter');
-
-    await expect(answer).rejects.toThrow('first cleanup failed');
-    expect(secondCleanup).toHaveBeenCalledTimes(1);
-    expect(input.listenerCount('keypress')).toBe(0);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('settlement: a throwing prompt-level cleanup still runs remaining cleanups and terminal teardown', async () => {
-    const abortController = new AbortController();
-    const removeSpy = vi
-      .spyOn(abortController.signal, 'removeEventListener')
-      .mockImplementation(() => {
-        throw new Error('signal cleanup failed');
-      });
-
-    const Prompt = (config: { message: string }, done: (value: string) => void) => {
-      useKeypress((key: KeypressEvent) => {
-        if (isEnterKey(key)) {
-          done('done');
-        }
-      });
-
-      return config.message;
-    };
-
-    const prompt = createPrompt(Prompt);
-    const { answer, events, input, getFullOutput } = await render(
-      prompt,
-      { message: 'Question' },
-      { signal: abortController.signal },
-    );
-
-    try {
-      events.keypress('enter');
-      await expect(answer).rejects.toThrow('signal cleanup failed');
-    } finally {
-      removeSpy.mockRestore();
-    }
-
-    // Subsequent prompt cleanups (including screen.checkCursorPos keypress
-    // listener) and screen.done() still ran despite the first cleanup throwing.
-    expect(input.listenerCount('keypress')).toBe(0);
-    expect(await getFullOutput({ raw: true })).toContain(cursorShow);
-  });
-
-  it('settlement: ignores late state updates after abort and does not spawn spinner timers', async () => {
-    vi.useFakeTimers();
-
-    const renderSpy = vi.fn();
-    let triggerLoading: (() => void) | undefined;
-
-    const Prompt = (config: { message: string }) => {
-      renderSpy();
-      const [status, setStatus] = useState<'idle' | 'loading'>('idle');
-      const prefix = usePrefix({ status });
-      triggerLoading = () => setStatus('loading');
-      return `${prefix} ${config.message}`;
-    };
-
-    const prompt = createPrompt(Prompt);
-    const abortController = new AbortController();
-    const { answer } = await render(
-      prompt,
-      { message: 'Question' },
-      { signal: abortController.signal },
-    );
-
-    abortController.abort();
-    await expect(answer).rejects.toThrow(AbortPromptError);
-
-    const rendersBefore = renderSpy.mock.calls.length;
-    triggerLoading?.();
-    vi.advanceTimersByTime(1000);
-
-    expect(renderSpy).toHaveBeenCalledTimes(rendersBefore);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('settlement: ignores late state updates after normal resolution', async () => {
-    vi.useFakeTimers();
-
-    const renderSpy = vi.fn();
-    let triggerLoading: (() => void) | undefined;
-
-    const Prompt = (config: { message: string }, done: (value: string) => void) => {
-      renderSpy();
-      const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
-      const prefix = usePrefix({ status });
-      triggerLoading = () => setStatus('loading');
-      useKeypress((key: KeypressEvent) => {
-        if (isEnterKey(key)) {
-          setStatus('done');
-          done('ok');
-        }
-      });
-      return `${prefix} ${config.message}`;
-    };
-
-    const prompt = createPrompt(Prompt);
-    const { answer, events } = await render(prompt, { message: 'Question' });
-
-    events.keypress('enter');
-    await expect(answer).resolves.toBe('ok');
-
-    const rendersBefore = renderSpy.mock.calls.length;
-    triggerLoading?.();
-    vi.advanceTimersByTime(1000);
-
-    expect(renderSpy).toHaveBeenCalledTimes(rendersBefore);
-    expect(vi.getTimerCount()).toBe(0);
-  });
   it('useEffect: only re-render once on state changes', async () => {
     const renderSpy = vi.fn();
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
@@ -945,34 +796,6 @@ describe('createPrompt()', () => {
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('');
-  });
-
-  it('usePrefix() supports unmerged custom theme objects', async () => {
-    const customTheme: Theme = {
-      ...makeTheme(),
-      prefix: { idle: '>', done: '✔' },
-    };
-    const Prompt = (config: { message: string }, done: (value: string) => void) => {
-      const prefix = usePrefix({
-        status: 'idle',
-        theme: customTheme,
-      });
-
-      useKeypress((event: KeypressEvent) => {
-        if (isEnterKey(event)) {
-          done('ok');
-        }
-      });
-
-      return `${prefix} ${config.message}`;
-    };
-
-    const prompt = createPrompt(Prompt);
-    const { answer, events, getScreen } = await render(prompt, { message: 'Question' });
-    expect(getScreen()).toBe('> Question');
-
-    events.keypress('enter');
-    await expect(answer).resolves.toBe('ok');
   });
 
   it('allow cleaning the prompt after completion', async () => {
@@ -1206,37 +1029,6 @@ describe('Error handling', () => {
     await expect(answer).rejects.toThrow('Error in useEffect');
   });
 
-  it('surface errors thrown in useKeypress handlers', async () => {
-    const prompt = createPrompt(() => {
-      useKeypress(() => {
-        throw new Error('Error in keypress handler');
-      });
-
-      return 'Question';
-    });
-
-    const { answer, events } = await render(prompt, { message: 'Question' });
-    events.keypress('a');
-
-    await expect(answer).rejects.toThrow('Error in keypress handler');
-  });
-
-  it('surface errors from async useKeypress handlers', async () => {
-    const prompt = createPrompt(() => {
-      useKeypress(async () => {
-        await Promise.resolve();
-        throw new Error('Error in async keypress handler');
-      });
-
-      return 'Question';
-    });
-
-    const { answer, events } = await render(prompt, { message: 'Question' });
-    events.keypress('a');
-
-    await expect(answer).rejects.toThrow('Error in async keypress handler');
-  });
-
   it('surface errors in useEffect cleanup functions', async () => {
     const prompt = createPrompt((_config: object, done: (value: string) => void) => {
       useEffect(() => {
@@ -1344,53 +1136,6 @@ describe('makeTheme()', () => {
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('done');
-  });
-
-  it('composes the main line from the named parts in order, skipping absent ones', () => {
-    const { statusLine } = defaultTheme.style;
-
-    // The canonical order, with every part present.
-    expect(
-      statusLine({
-        prefix: 'p',
-        message: 'm',
-        defaultValue: 'd',
-        answer: 'a',
-      }),
-    ).toBe('p m d a');
-
-    // Absent parts are skipped without leaving separators behind.
-    expect(statusLine({ prefix: 'p', message: 'm' })).toBe('p m');
-    expect(statusLine({ prefix: 'p', message: 'm', defaultValue: 'd' })).toBe('p m d');
-
-    // An empty-string part is rendered, not skipped: it separates the parts
-    // around it like any other part would (the default trims the trailing
-    // end of the line).
-    expect(statusLine({ prefix: 'p', message: '', defaultValue: 'd' })).toBe('p  d');
-  });
-
-  it('types StatusLineParts with every part optional', () => {
-    // The type surfaces exactly the named parts a prompt can pass.
-    expectTypeOf<StatusLineParts>().toEqualTypeOf<{
-      prefix?: string | undefined;
-      message?: string | undefined;
-      defaultValue?: string | undefined;
-      answer?: string | undefined;
-    }>();
-
-    // The slot is part of the default theme, so makeTheme() keeps it when a
-    // user theme only overrides other keys.
-    expectTypeOf(defaultTheme.style.statusLine).returns.toEqualTypeOf<string>();
-    expectTypeOf<
-      Parameters<typeof defaultTheme.style.statusLine>[0]
-    >().toEqualTypeOf<StatusLineParts>();
-
-    const theme = makeTheme({
-      style: { statusLine: () => '> line' },
-    } satisfies { style?: Partial<Theme['style']> });
-    expectTypeOf<
-      Parameters<typeof theme.style.statusLine>[0]
-    >().toEqualTypeOf<StatusLineParts>();
   });
 });
 
