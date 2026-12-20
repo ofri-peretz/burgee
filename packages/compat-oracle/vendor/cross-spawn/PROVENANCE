@@ -3,7 +3,7 @@ repo:     https://github.com/moxystudio/node-cross-spawn
 version:  7.1.2
 tag:      v7.1.2
 commit:   9bfd202a902078177b7e80d5eed4514ee6efc2d0
-vendored: 2026-12-09
+vendored: 2026-12-20
 files:    1
 tool:     scripts/vendor-suite.ts
 
