@@ -1,5 +1,19 @@
 # hookset
 
+## 1.13.0
+
+### Minor Changes
+
+- [#2108](https://github.com/ofri-peretz/burgee/pull/2108) [`60bee65`](https://github.com/ofri-peretz/burgee/commit/60bee6546b70c6f29fc7a616de30a07282cffc98) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `hookset init --claude` installs Matt Pocock's tdd skill (red-green loop; tautological-test and mock-drift anti-patterns), vendored at 0cf239c8.
+
+## 1.12.1
+
+### Patch Changes
+
+- [#2104](https://github.com/ofri-peretz/burgee/pull/2104) [`f21142d`](https://github.com/ofri-peretz/burgee/commit/f21142dce54c234f2922f1dfdd2e204d511a0b77) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - guard-bash lints a `git commit` message against the repo the commit runs in (`cd X &&` or `git -C X`), not the session's cwd.
+
+- [#2107](https://github.com/ofri-peretz/burgee/pull/2107) [`b9d32ec`](https://github.com/ofri-peretz/burgee/commit/b9d32ec3e7472e41a4d6747a0cd472dd02cdc11d) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - Vendored Matt Pocock skills move to mattpocock/skills@0cf239c8. grilling now says a session is done only once every fact has been looked up.
+
 ## 1.12.0
 
 ### Minor Changes
