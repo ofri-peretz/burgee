@@ -41,10 +41,15 @@ pre-push:
     # Each suite leaves the cases it read over the 5 s budget in node_modules/.cache/case-budget,
     # and `case-budget` below judges them alone once the battery is over: inside it nothing is
     # alone (D-20261101-tests-under-5s).
+    # The apps/ docs sites are left out of the affected typecheck and test unless the branch changes
+    # apps/. Their typecheck and test depend on their Next build, and one package change reaches up
+    # to 19 of them: a one-line seniority change selected 138 tasks and the battery timed out at 4m
+    # (2026-12-20); without the sites it is 81. CI still builds and tests every site on every PR.
+    # `git diff --quiet` exits 1 on a change and 128 when it cannot tell; both keep the sites in.
     battery:
       timeout: 4m
       priority: 1
-      run: rm -rf node_modules/.cache/case-budget && npx --no turbo run build --filter='./packages/*' --output-logs=errors-only --concurrency=2 && TURBO_SCM_BASE=origin/main TRUEPASS_BUDGET_DEFER="$PWD/node_modules/.cache/case-budget" npx --no turbo run typecheck test --affected --output-logs=errors-only --concurrency=2
+      run: rm -rf node_modules/.cache/case-budget && npx --no turbo run build --filter='./packages/*' --output-logs=errors-only --concurrency=2 && set -f && APPS= && { git diff --quiet origin/main...HEAD -- apps 2>/dev/null && APPS='--filter=!./apps/*' || true; } && TURBO_SCM_BASE=origin/main TRUEPASS_BUDGET_DEFER="$PWD/node_modules/.cache/case-budget" npx --no turbo run typecheck test --affected $APPS --output-logs=errors-only --concurrency=2
     # `turbo run test` covers workspaces, and `scripts/` is not one — the root vitest config
     # is the only thing that runs `scripts/**/*.test.ts`. So the gate that is supposed to be
     # what CI runs was missing a whole directory of locks, and `plan-progress-lock.test.ts`
