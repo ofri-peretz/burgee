@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Shared vocabulary for designing deep modules. Use when the user wants to design or improve a module's interface, find deepening opportunities, decide where a seam goes, make code more testable or AI-navigable, or when another skill needs the deep-module vocabulary.
+description: Deep-module vocabulary. Use to design or improve a module's interface, find deepening opportunities, place a seam, or make code more testable or AI-navigable.
 ---
 
 <!-- Vendored from github.com/mattpocock/skills@6634aff3 (MIT, (c) 2026 Matt Pocock; notice: github.com/ofri-peretz/burgee/blob/main/packages/hookset/claude/skills/THIRD_PARTY_NOTICES.md). Canonical copy: burgee packages/hookset/claude/skills/. -->
