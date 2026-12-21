@@ -411,6 +411,9 @@ function checkClaude(repo: string, pkg: string, stations: Stations): Problem[] {
       problems.push({ id: 'claude-unwired', severity: 'error', message: `.claude/settings.json does not run ${h.file} on ${h.event} (${h.matcher})`, fix: 'run `hookset init --claude`' });
     }
   }
+  const env = readJson<Settings>(join(repo, '.claude', 'settings.json'), {}).env ?? {};
+  const missing = Object.entries(GIT_ENV).filter(([k, v]) => env[k] !== v).map(([k]) => k);
+  if (missing.length > 0) problems.push({ id: 'claude-git-env', severity: 'error', message: `.claude/settings.json env does not set ${missing.join(', ')}: an agent's git waits on an editor or prompt it cannot answer`, fix: 'run `hookset init --claude`' });
   for (const skill of stations.claude.skills) problems.push(...checkSkill(repo, skill));
   for (const mcp of stations.claude.mcp) problems.push(...checkMcp(repo, mcp));
   return problems;
@@ -542,7 +545,10 @@ function repin(yaml: string, ref: string, remote: string): string {
 }
 
 type HookGroup = { matcher?: string; hooks: { type: string; command: string; timeout?: number }[] };
-type Settings = { hooks?: Record<string, HookGroup[]>; enabledMcpjsonServers?: string[]; enabledPlugins?: Record<string, boolean>; permissions?: { allow?: string[] } & Record<string, unknown> } & Record<string, unknown>;
+/** Git never opens an editor, pager or credential prompt in an agent's shell: it would wait forever. */
+const GIT_ENV = { GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' };
+
+type Settings = { env?: Record<string, string>; hooks?: Record<string, HookGroup[]>; enabledMcpjsonServers?: string[]; enabledPlugins?: Record<string, boolean>; permissions?: { allow?: string[] } & Record<string, unknown> } & Record<string, unknown>;
 
 /**
  * What hookset 1.x installed and no longer does (CodeGraph cost +22.5% over plain grep in the
@@ -630,6 +636,7 @@ function mergeSettings(repo: string, stations: Stations): string {
     else groups.push({ matcher: h.matcher, hooks: [entry] });
   }
   settings.hooks = Object.fromEntries(events);
+  settings.env = { ...settings.env, ...GIT_ENV };
   dropRetiredSettings(settings);
   return prettyJson(settings);
 }
