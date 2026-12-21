@@ -257,7 +257,7 @@ function bailsOrBlocks(words) {
   const sub = words[s];
   const args = words.slice(s + 1);
   if (MERGING.has(sub) && args.includes("--abort")) return true;
-  if (/^(rebase|cherry-pick|am)$/.test(sub) && args.includes("--skip")) return true;
+  if (/^(rebase|cherry-pick|revert|am)$/.test(sub) && args.includes("--skip")) return true;
   if (sub === "rebase" && args.some((a) => /^(-i|--interactive)$/.test(a))) return true;
   if ((sub === "checkout" || sub === "restore") && args.some((a) => a === "--ours" || a === "--theirs") && args.some((a) => a === "." || a === ":/")) return true;
   if (MERGING.has(sub)) {
@@ -627,6 +627,7 @@ export const CASES = {
     "git rebase --skip",
     "git cherry-pick --skip",
     "git am --skip",
+    "git revert --skip",
     "git checkout --theirs .",
     "git restore --theirs .",
     "git restore --ours -- :/",
