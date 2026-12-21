@@ -245,8 +245,8 @@ function forcePushes(words) {
 const MERGING = new Set(["merge", "rebase", "cherry-pick", "revert", "am", "pull"]);
 
 /**
- * A git command that bails out of a conflict or takes one side blind: `--abort`, `rebase --skip`,
- * `checkout --ours|--theirs` on the whole tree, `-X ours|theirs` / `-s ours`. Or one that waits on a
+ * A git command that bails out of a conflict or takes one side blind: `--abort`, `--skip`,
+ * `checkout|restore --ours|--theirs` on the whole tree, `-X ours|theirs` / `-s ours`. Or one that waits on a
  * terminal the agent does not have: `mergetool`, `add -p|-i`, `rebase -i`.
  * ponytail: stateless; `reset --hard` mid-merge needs the git dir and is left to the user-level guard.
  */
@@ -257,8 +257,9 @@ function bailsOrBlocks(words) {
   const sub = words[s];
   const args = words.slice(s + 1);
   if (MERGING.has(sub) && args.includes("--abort")) return true;
-  if (sub === "rebase" && (args.includes("--skip") || args.some((a) => /^(-i|--interactive)$/.test(a)))) return true;
-  if (sub === "checkout" && args.some((a) => a === "--ours" || a === "--theirs") && args.some((a) => a === "." || a === ":/")) return true;
+  if (/^(rebase|cherry-pick|am)$/.test(sub) && args.includes("--skip")) return true;
+  if (sub === "rebase" && args.some((a) => /^(-i|--interactive)$/.test(a))) return true;
+  if ((sub === "checkout" || sub === "restore") && args.some((a) => a === "--ours" || a === "--theirs") && args.some((a) => a === "." || a === ":/")) return true;
   if (MERGING.has(sub)) {
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
@@ -624,7 +625,11 @@ export const CASES = {
     "git -C ../x rebase --abort",
     "cd a && git cherry-pick --abort",
     "git rebase --skip",
+    "git cherry-pick --skip",
+    "git am --skip",
     "git checkout --theirs .",
+    "git restore --theirs .",
+    "git restore --ours -- :/",
     "git checkout --ours -- :/",
     "git merge -X ours origin/main",
     "git pull --strategy-option=theirs",
@@ -659,6 +664,8 @@ export const CASES = {
     "LEFTHOOK=0 npm ci && git status",
     "git merge --no-edit origin/main",
     "git checkout --theirs src/a.ts",
+    "git restore --theirs src/a.ts",
+    "git restore --staged .",
     "git rebase --continue",
     'git commit -m "never --abort a merge"',
     "echo git merge --abort",
