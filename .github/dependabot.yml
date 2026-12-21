@@ -52,12 +52,6 @@ updates:
       # seniority's `yaml.test.ts` pins js-yaml's own error text, `(1:5)`.
       - dependency-name: "js-yaml"
         versions: ["5.5.0"]
-      # fast-check 5 drops the default export. 25 test and fixture files, and the `import fc from
-      # 'fast-check'` that contractdiff's props-emit writes into consumers' generated tests, use
-      # it (#2114: typecheck TS1192 in every package). The major moves in a PR that migrates the
-      # imports and the emitter together, not through a bump here.
-      - dependency-name: "fast-check"
-        update-types: ["version-update:semver-major"]
       # cli-truncate 6.2.1 changes where the mark goes around SGR sequences and the space before
       # it; linegauge's drop-in grade (`cli-truncate.test.ts`) compares against the incumbent at
       # the version the façade was written to, and 174 generated cases plus two pinned ones

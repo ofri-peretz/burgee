@@ -14,7 +14,7 @@
  * raw values instead: bellpull accepts the resolver exactly when every path matches the schema's
  * own `pattern`, read from the schema rather than copied here.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/plugin-arbitraries.js';
@@ -57,10 +57,10 @@ describe('contract-properties end state · bellpull imports its generated arbitr
     expect(RESOLVER.required).toEqual(['rank', 'paths']);
   });
 
-  it('a generated resolver is accepted exactly when the schema allows its paths', () => {
+  it('a generated resolver is accepted exactly when the schema allows its paths', async () => {
     let accepted = 0;
     let refused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(resolverValue, (resolver) => {
         if (allowed(resolver)) {
           accepted += 1;
@@ -77,8 +77,8 @@ describe('contract-properties end state · bellpull imports its generated arbitr
     expect(accepted + refused).toBe(500);
   });
 
-  it('a resolver the schema allows is registered and contributed as written', () => {
-    fc.assert(
+  it('a resolver the schema allows is registered and contributed as written', async () => {
+    await fc.assert(
       fc.property(anchored, (resolver) => {
         reset();
         register(plugin(resolver));
@@ -88,8 +88,8 @@ describe('contract-properties end state · bellpull imports its generated arbitr
     );
   });
 
-  it('a resolver missing a required field is refused as E_PLUGIN_SCHEMA', () => {
-    fc.assert(
+  it('a resolver missing a required field is refused as E_PLUGIN_SCHEMA', async () => {
+    await fc.assert(
       fc.property(anchored, fc.constantFrom(...RESOLVER.required), (resolver, field) => {
         const { [field]: _dropped, ...without } = resolver;
         expect(verdict(plugin(without))).toBe('E_PLUGIN_SCHEMA');
@@ -98,8 +98,8 @@ describe('contract-properties end state · bellpull imports its generated arbitr
     );
   });
 
-  it('a `when` with a key the schema does not declare is refused as E_PLUGIN_SCHEMA', () => {
-    fc.assert(
+  it('a `when` with a key the schema does not declare is refused as E_PLUGIN_SCHEMA', async () => {
+    await fc.assert(
       fc.property(anchored, (resolver) => {
         expect(verdict(plugin({ ...resolver, when: { ...(resolver['when'] as object), undeclared: [] } }))).toBe('E_PLUGIN_SCHEMA');
       }),
@@ -107,9 +107,9 @@ describe('contract-properties end state · bellpull imports its generated arbitr
     );
   });
 
-  it('extensions the schema refuses (not an array of strings) are refused as E_PLUGIN_SCHEMA', () => {
+  it('extensions the schema refuses (not an array of strings) are refused as E_PLUGIN_SCHEMA', async () => {
     const notStrings = fc.oneof(fc.string(), fc.integer(), fc.constant(null), fc.array(fc.oneof(fc.integer(), fc.constant(null)), { minLength: 1 }));
-    fc.assert(
+    await fc.assert(
       fc.property(anchored, notStrings, (resolver, extensions) => {
         expect(verdict(plugin({ ...resolver, extensions }))).toBe('E_PLUGIN_SCHEMA');
       }),
