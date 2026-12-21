@@ -52,6 +52,18 @@ updates:
       # seniority's `yaml.test.ts` pins js-yaml's own error text, `(1:5)`.
       - dependency-name: "js-yaml"
         versions: ["5.5.0"]
+      # fast-check 5 drops the default export. 25 test and fixture files, and the `import fc from
+      # 'fast-check'` that contractdiff's props-emit writes into consumers' generated tests, use
+      # it (#2114: typecheck TS1192 in every package). The major moves in a PR that migrates the
+      # imports and the emitter together, not through a bump here.
+      - dependency-name: "fast-check"
+        update-types: ["version-update:semver-major"]
+      # cli-truncate 6.2.1 changes where the mark goes around SGR sequences and the space before
+      # it; linegauge's drop-in grade (`cli-truncate.test.ts`) compares against the incumbent at
+      # the version the façade was written to, and 174 generated cases plus two pinned ones
+      # diverge (#2114). It moves in a PR that re-grades linegauge against 6.2.1.
+      - dependency-name: "cli-truncate"
+        versions: ["6.2.1"]
       # fumadocs 16.17.x after .1: fumadocs-mdx's peer keeps 16.17.1 at the root, the lock carries
       # two copies, and the front-door docs app fails prerendering `/` ("FrameworkProvider").
       # 16.17.5 failed in #1148/#1181; 16.17.4 was re-proposed in #1210. The cause is the peer,
