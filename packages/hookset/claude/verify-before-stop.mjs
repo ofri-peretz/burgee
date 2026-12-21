@@ -90,6 +90,7 @@ export function fingerprint(cwd, ignore = [], owned = null) {
   const hash = createHash("sha256");
   for (const p of paths) {
     const file = join(dir, p);
+    if (existsSync(file) && !statSync(file).isFile()) continue;
     hash.update(p).update("\0");
     hash
       .update(existsSync(file) ? readFileSync(file) : "<deleted>")
@@ -287,6 +288,12 @@ function selfTest() {
     edit("nested/x.txt", "x");
   } catch {
     bad.push("an untracked nested repo should not crash the hook");
+  }
+  try {
+    decideStop(session, dir, false);
+    fingerprint(dir);
+  } catch {
+    bad.push("an untracked nested repo should not crash the stop decision");
   }
   rmSync(join(dir, "nested"), { recursive: true, force: true });
   writeFileSync(join(dir, "other.ts"), "export const o = 1;\n");
