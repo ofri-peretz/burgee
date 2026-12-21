@@ -120,11 +120,13 @@ describe.skipIf(process.platform === 'win32')('the examples on this site', () =>
       writeFileSync(join(dir, name), body);
     }
 
+    // verify-before-stop's self-test spawns ~40 git processes: 0.5s of CPU, but 26s wall at load 57
+    // with an endpoint scanner on every exec (2026-12-21), so a 20s kill failed a passing example.
     it.each(page.runs.map((r) => [r.command, r] as const))('`%s` prints what the page shows', (_command, run) => {
       const { env, argv } = parse(run.command);
-      const result = spawnSync(process.execPath, argv, { cwd: dir, env: { ...plain, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000, killSignal: 'SIGKILL' });
+      const result = spawnSync(process.execPath, argv, { cwd: dir, env: { ...plain, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 150_000, killSignal: 'SIGKILL' });
       expect(result.status, result.stderr).toBe(run.exit);
       expect(anyVersion(result.stdout + result.stderr)).toBe(anyVersion(run.expected));
-    }, 30_000);
+    }, 160_000);
   });
 });
