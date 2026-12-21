@@ -1,5 +1,15 @@
 # hookset
 
+## 1.15.0
+
+### Minor Changes
+
+- [#2116](https://github.com/ofri-peretz/burgee/pull/2116) [`e1a3828`](https://github.com/ofri-peretz/burgee/commit/e1a38281708f00148432cf535f1748466099908c) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - Stop agents stalling on merge conflicts. `guard-bash` denies bailing out (`--abort`, `rebase --skip`), taking one side for the whole tree (`checkout --ours .`, `-X theirs`, `-s ours`) and tools that wait on a terminal (`mergetool`, `add -p`, `rebase -i`), and says how to resolve instead. `init --claude` sets `GIT_EDITOR=true`, `GIT_SEQUENCE_EDITOR=true`, `GIT_MERGE_AUTOEDIT=no`, `GIT_TERMINAL_PROMPT=0` and `GIT_PAGER=cat` in `.claude/settings.json`, and `check` fails (`claude-git-env`) without them.
+
+### Patch Changes
+
+- [#2118](https://github.com/ofri-peretz/burgee/pull/2118) [`c958d18`](https://github.com/ofri-peretz/burgee/commit/c958d187e0d17e52b0d01d4194e774adf7358d5e) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - The Bash guard also denies `cherry-pick --skip`, `am --skip` and whole-tree `restore --ours|--theirs`.
+
 ## 1.14.0
 
 ### Minor Changes
