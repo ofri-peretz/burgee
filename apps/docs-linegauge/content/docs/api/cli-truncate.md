@@ -40,7 +40,7 @@ cli-truncate's options.
 interface Options {
     /** Which end loses characters. Default `'end'`. */
     readonly position?: 'start' | 'middle' | 'end';
-    /** A space between the text and the mark. Default `false`. */
+    /** A space between the text and the mark. No effect when the mark is empty. Default `false`. */
     readonly space?: boolean;
     /** Cut at a space within three columns of the break, when there is one. Default `false`. */
     readonly preferTruncationOnSpace?: boolean;

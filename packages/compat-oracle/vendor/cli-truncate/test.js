@@ -164,9 +164,9 @@ test('preferTruncationOnSpace keeps trailing spaces the same for plain and style
 	const reset = '\u{1B}[39m';
 	const text = 'unicorns are awesome  ';
 
-	assert.equal(cliTruncate(text, 14, {position: 'start', preferTruncationOnSpace: true}), '…awesome  ');
+	assert.equal(cliTruncate(text, 14, {position: 'start', preferTruncationOnSpace: true}), '…are awesome  ');
 	assert.equal(cliTruncate(text, 14, {position: 'middle', preferTruncationOnSpace: true}), 'unicorn…some  ');
-	assert.equal(cliTruncate(`${red}${text}${reset}`, 14, {position: 'start', preferTruncationOnSpace: true}), `${red}…awesome  ${reset}`);
+	assert.equal(cliTruncate(`${red}${text}${reset}`, 14, {position: 'start', preferTruncationOnSpace: true}), `${red}…are awesome  ${reset}`);
 	assert.equal(cliTruncate(`${red}${text}${reset}`, 14, {position: 'middle', preferTruncationOnSpace: true}), `${red}unicorn${reset}…${red}some  ${reset}`);
 });
 
@@ -184,6 +184,89 @@ test('truncationCharacter option', () => {
 			cliTruncate('unicorns', columns, {truncationCharacter: 1});
 		}, throwsTypeError('Expected `options.truncationCharacter` to be a string, got number'));
 	}
+});
+
+test('empty truncation character keeps text at one column', () => {
+	assert.equal(cliTruncate('abc', 1, {truncationCharacter: ''}), 'a');
+	assert.equal(cliTruncate('abc', 1, {position: 'start', truncationCharacter: ''}), 'c');
+	assert.equal(cliTruncate('abc', 1, {position: 'middle', truncationCharacter: ''}), 'c');
+	assert.equal(cliTruncate('\u{1B}[31mabc\u{1B}[39m', 1, {truncationCharacter: ''}), '\u{1B}[31ma\u{1B}[39m');
+	assert.equal(cliTruncate('안녕', 1, {truncationCharacter: ''}), '', 'wide char');
+});
+
+test('space option has no effect with an empty truncation character', () => {
+	for (const [position, oneColumn, fiveColumns] of [['start', 's', 'corns'], ['middle', 's', 'unrns'], ['end', 'u', 'unico']]) {
+		const options = {position, space: true, truncationCharacter: ''};
+		assert.equal(cliTruncate('unicorns', 1, options), oneColumn);
+		assert.equal(cliTruncate('unicorns', 5, options), fiveColumns);
+	}
+});
+
+test('truncation character is cut to fit the columns', () => {
+	for (const position of ['start', 'middle', 'end']) {
+		for (const space of [false, true]) {
+			const options = {position, space, truncationCharacter: '...'};
+			assert.equal(cliTruncate('unicorns', 1, options), '.');
+			assert.equal(cliTruncate('unicorns', 2, options), '..');
+			assert.equal(cliTruncate('unicorns', 3, options), '...');
+		}
+
+		assert.equal(cliTruncate('unicorns', 1, {position, truncationCharacter: '안'}), '', 'wide char');
+	}
+});
+
+test('preferTruncationOnSpace does not truncate on a space that would leave only blank text', () => {
+	assert.equal(cliTruncate('  unicorns are', 5, {position: 'end', preferTruncationOnSpace: true}), '  un…');
+	assert.equal(cliTruncate('are unicorns  ', 5, {position: 'start', preferTruncationOnSpace: true}), '…ns  ');
+	assert.equal(cliTruncate(' unicorns are ', 6, {position: 'middle', preferTruncationOnSpace: true}), ' un…e ');
+});
+
+test('rounds down fractional columns', () => {
+	for (const position of ['start', 'middle', 'end']) {
+		for (const preferTruncationOnSpace of [false, true]) {
+			const options = {position, preferTruncationOnSpace};
+			assert.equal(cliTruncate('uni corns ok', 4.5, options), cliTruncate('uni corns ok', 4, options));
+		}
+	}
+
+	assert.equal(cliTruncate('uni corns ok', 4.5, {position: 'start', preferTruncationOnSpace: true}), '…ok');
+	assert.equal(cliTruncate('unicorns', 0.5), '');
+});
+
+test('colon-separated color codes preserve style and word boundaries', () => {
+	const color = '\u{1B}[38:2::1:2:3m';
+	const reset = '\u{1B}[39m';
+	assert.equal(cliTruncate(`${color}unicorns${reset}`, 4, {position: 'start'}), `${color}…rns${reset}`);
+	assert.equal(cliTruncate(`${color}unicorns${reset}`, 4, {position: 'end'}), `${color}uni…${reset}`);
+	assert.equal(cliTruncate(`${color}you are in the right place${reset}`, 9, {position: 'start', preferTruncationOnSpace: true}), `${color}…place${reset}`);
+	assert.equal(cliTruncate(`${color}unicorns are awesome${reset}`, 15, {preferTruncationOnSpace: true}), `${color}unicorns are…${reset}`);
+});
+
+test('space option works with preferTruncationOnSpace', () => {
+	const options = {space: true, preferTruncationOnSpace: true};
+	assert.equal(cliTruncate('unicorns rainbow dragons', 18, {position: 'end', ...options}), 'unicorns rainbow …');
+	assert.equal(cliTruncate('unicorns rainbow dragons', 18, {position: 'start', ...options}), '… rainbow dragons');
+	assert.equal(cliTruncate('unicorns rainbow dragons', 18, {position: 'middle', ...options}), 'unicorns … ragons');
+});
+
+test('space option does not replace the text when the padding does not fit', () => {
+	for (const preferTruncationOnSpace of [false, true]) {
+		const options = {space: true, preferTruncationOnSpace};
+		assert.equal(cliTruncate('unicorns', 2, {position: 'start', ...options}), '…s');
+		assert.equal(cliTruncate('unicorns', 2, {position: 'middle', ...options}), 'u…');
+		assert.equal(cliTruncate('unicorns', 2, {position: 'end', ...options}), 'u…');
+		assert.equal(cliTruncate('🦄 unicorn', 3, options), '🦄…');
+		assert.equal(cliTruncate('\u{200B}你好世界', 3, options), '\u{200B}你…');
+		assert.equal(cliTruncate('unicorn 🦄', 3, {position: 'start', ...options}), '…🦄');
+		assert.equal(cliTruncate('안녕하세요', 4, {position: 'middle', ...options}), '안…');
+		assert.equal(cliTruncate(' 🦄 unicorn', 4, options), ' 🦄…');
+	}
+});
+
+test('preferTruncationOnSpace keeps a short word that fits', () => {
+	assert.equal(cliTruncate('unicorns are awesome', 12, {position: 'start', preferTruncationOnSpace: true}), '…are awesome');
+	assert.equal(cliTruncate('unicorns rainbow and dragons', 24, {position: 'middle', preferTruncationOnSpace: true}), 'unicorns rai…and dragons');
+	assert.equal(cliTruncate('unicorns are awesome', 13, {position: 'end', preferTruncationOnSpace: true}), 'unicorns are…');
 });
 
 test('custom truncation character inherits style (end/start)', () => {

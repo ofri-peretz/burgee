@@ -10,7 +10,7 @@
  * cli-truncate's default export and its options — `position`, `space`,
  * `preferTruncationOnSpace`, `truncationCharacter` — graded by cli-truncate's own suite in
  * `compat-oracle`. Its arithmetic is cli-truncate's, step for step, because the suite asserts
- * exact strings at every edge: where a middle cut splits an odd budget, how a padded mark
+ * exact strings at every edge: where a middle cut splits an odd budget, when a padded mark
  * gives up its padding, which side of a closing SGR the mark lands on. The measuring and the
  * slicing are linegauge's own `width` and `slice`, each graded level with the incumbent
  * cli-truncate depends on (`string-width`, `slice-ansi`).
@@ -27,7 +27,7 @@ import { width } from './width.js';
 export interface Options {
   /** Which end loses characters. Default `'end'`. */
   readonly position?: 'start' | 'middle' | 'end';
-  /** A space between the text and the mark. Default `false`. */
+  /** A space between the text and the mark. No effect when the mark is empty. Default `false`. */
   readonly space?: boolean;
   /** Cut at a space within three columns of the break, when there is one. Default `false`. */
   readonly preferTruncationOnSpace?: boolean;
@@ -41,30 +41,36 @@ const LEFT_BRACKET = 91;
 const LETTER_M = 109;
 const DIGIT_ZERO = 48;
 const DIGIT_NINE = 57;
+const COLON = 58;
 const SEMICOLON = 59;
 
 /**
- * Whether each terminal column of the visible text holds a space — one entry per column, a wide
- * cluster's further columns `false` with it — so a space is found by the column `slice` cuts at.
- * A space is one column wide, so a cluster that is one is the whole of its column.
- * cli-truncate 6.1.1 searched the raw string by UTF-16 index, so an escape or a wide character
- * before the break moved the search off the column it meant; 6.2.0 searches by column, and so
- * does this.
+ * The visible text by terminal column — one entry per column, a wide cluster's further columns
+ * empty — so a space is found by the column `slice` cuts at. cli-truncate 6.1.1 searched the raw
+ * string by UTF-16 index, so an escape or a wide character before the break moved the search off
+ * the column it meant; 6.2.0 searches by column, and so does this.
  */
-function visibleColumns(text: string): boolean[] {
-  const columns: boolean[] = [];
+function visibleColumns(text: string): string[] {
+  const columns: string[] = [];
   for (const { segment } of segmenter().segment(strip(text))) {
-    const space = segment === ' ';
-    for (let cells = width(segment); cells > 0; cells -= 1) columns.push(space);
+    const cells = width(segment);
+    for (let cell = 0; cell < cells; cell += 1) columns.push(cell === 0 ? segment : '');
   }
   return columns;
 }
 
-/** A space at `wanted`, or within three columns of it in one direction, or `wanted` itself. */
-function nearestSpace(columns: readonly boolean[], wanted: number, right = false): number {
+/**
+ * A space at `wanted`, or within three columns of it in one direction, or `wanted` itself. Since
+ * 6.2.1 a space that would leave only blank text does not count, and a right-hand side that
+ * already starts at a word stays where it is.
+ */
+function nearestSpace(columns: readonly string[], wanted: number, right = false): number {
+  if (right && columns[wanted - 1] === ' ') return wanted;
   for (let offset = 0; offset <= 3; offset += 1) {
     const at = right ? wanted + offset : wanted - offset;
-    if (columns[at] === true) return at;
+    if (columns[at] !== ' ') continue;
+    const kept = right ? columns.slice(at) : columns.slice(0, at);
+    if (kept.join('').trim() !== '') return at;
   }
   return wanted;
 }
@@ -74,9 +80,9 @@ function nearestSpace(columns: readonly boolean[], wanted: number, right = false
  * not start with one. 6.1.1 `trim()`med the cut instead, which also ate the closing style
  * and the trailing spaces of styled text that plain text kept.
  */
-function afterSpaces(columns: readonly boolean[], index: number): number {
+function afterSpaces(columns: readonly string[], index: number): number {
   let at = index;
-  while (columns[at] === true) at += 1;
+  while (columns[at] === ' ') at += 1;
   return at;
 }
 
@@ -88,8 +94,8 @@ function validate(text: unknown, columns: unknown, position: unknown, mark: unkn
   if (typeof mark !== 'string') throw new TypeError(`Expected \`options.truncationCharacter\` to be a string, got ${typeof mark}`);
 }
 
-// Stryker disable next-line ConditionalExpression: the bounds are redundant for what reaches here — `codePointAt` answers `undefined` outside the string, and every SGR `slice` writes has only digits and `;` after its `[`
-const isSgrParameter = (code: number | undefined): boolean => code !== undefined && ((code >= DIGIT_ZERO && code <= DIGIT_NINE) || code === SEMICOLON);
+// Stryker disable next-line ConditionalExpression: the bounds are redundant for what reaches here — `codePointAt` answers `undefined` outside the string, and every SGR `slice` writes has only digits, `:` and `;` after its `[`
+const isSgrParameter = (code: number | undefined): boolean => code !== undefined && ((code >= DIGIT_ZERO && code <= DIGIT_NINE) || code === COLON || code === SEMICOLON);
 
 /**
  * Where the run of SGR sequences at the start of `string` ends. No bounds checks: `codePointAt`
@@ -126,63 +132,69 @@ function trailingSgrStart(string: string): number {
  */
 const markAt = (visible: string, mark: string, at: number): string => visible.slice(0, at) + mark + visible.slice(at);
 
-/** One truncation: the text, its budget and measured width, the options and the mark. */
+/** One truncation: the text, its measured width, the budget, and its columns when a space is preferred. */
 interface Cut {
-  text: string;
-  columns: number;
-  length: number;
-  options: Options;
-  mark: string;
+  readonly text: string;
+  readonly length: number;
+  readonly budget: number;
+  readonly position: 'start' | 'middle' | 'end';
+  readonly cells: readonly string[] | undefined;
 }
 
-function fromStart({ text, columns, length, options, mark }: Cut): string {
-  if (options.preferTruncationOnSpace === true) {
-    const cells = visibleColumns(text);
-    const visible = slice(text, afterSpaces(cells, nearestSpace(cells, length - columns + width(mark), true)), length);
-    return markAt(visible, mark, leadingSgrEnd(visible));
-  }
-  const spaced = options.space === true ? `${mark} ` : mark;
-  const visible = slice(text, length - columns + width(spaced), length);
-  return markAt(visible, spaced, leadingSgrEnd(visible));
+/** The first `available` columns, or fewer when a space is preferred. */
+function leftSide({ text, cells }: Cut, available: number): string {
+  return slice(text, 0, cells === undefined ? available : nearestSpace(cells, available));
 }
 
-function fromMiddle({ text, columns, length, options, mark }: Cut): string {
-  let spaced = mark;
-  if (options.space === true) {
-    spaced = ` ${mark} `;
-    // The padding goes before the mark itself does: the mark never exceeds the budget.
-    if (width(spaced) >= columns) spaced = spaced.trim();
-  }
-  const markWidth = width(spaced);
-  // Room for the mark first, then the budget split, so a small budget cannot overflow.
-  const half = Math.min(Math.floor(columns / 2), Math.max(0, columns - markWidth));
-  if (options.preferTruncationOnSpace === true) {
-    const cells = visibleColumns(text);
-    const first = nearestSpace(cells, half);
-    const second = nearestSpace(cells, length - (columns - half) + markWidth, true);
-    return slice(text, 0, first) + spaced + slice(text, afterSpaces(cells, second), length);
-  }
-  return slice(text, 0, half) + spaced + slice(text, length - (columns - half) + markWidth, length);
+/** The last `available` columns, or fewer when a space is preferred. */
+function rightSide({ text, length, cells }: Cut, available: number): string {
+  const start = length - available;
+  return slice(text, cells === undefined ? start : afterSpaces(cells, nearestSpace(cells, start, true)), length);
 }
 
-function fromEnd({ text, columns, options, mark }: Cut): string {
-  const spaced = options.space === true && options.preferTruncationOnSpace !== true ? ` ${mark}` : mark;
-  const end = options.preferTruncationOnSpace === true ? nearestSpace(visibleColumns(text), columns - width(mark)) : columns - width(spaced);
-  const visible = slice(text, 0, end);
-  return markAt(visible, spaced, trailingSgrStart(visible));
+/** What is kept on each side of the mark, in the `available` columns the mark leaves. */
+function sides(cut: Cut, available: number): [left: string, right: string] {
+  if (cut.position === 'start') return ['', rightSide(cut, available)];
+  if (cut.position === 'end') return [leftSide(cut, available), ''];
+  // Half of the whole budget, not of what the mark leaves: the left side takes the odd column.
+  const half = Math.min(Math.floor(cut.budget / 2), available);
+  return [leftSide(cut, half), rightSide(cut, available - half)];
+}
+
+/** The two sides with the mark between them, in the text's own style at a start or an end cut. */
+function join(position: Cut['position'], [left, right]: readonly [string, string], mark: string): string {
+  if (position === 'start') return markAt(right, mark, leadingSgrEnd(right));
+  if (position === 'end') return markAt(left, mark, trailingSgrStart(left));
+  return left + mark + right;
+}
+
+/** The mark with a space on each side that text is on. */
+function pad(position: Cut['position'], mark: string): string {
+  if (position === 'start') return `${mark} `;
+  if (position === 'end') return ` ${mark}`;
+  return ` ${mark} `;
 }
 
 /** Truncate `text` to `columns` terminal columns, as cli-truncate does. */
 // eslint-disable-next-line import-next/no-default-export -- the incumbent's entry is a default export, and it is the whole point of this file
 export default function cliTruncate(text: string, columns: number, options: Options = {}): string {
-  const { position = 'end', truncationCharacter = '…' } = options;
-  validate(text, columns, position, truncationCharacter);
-  if (columns < 1) return '';
+  const { position = 'end', truncationCharacter: mark = '…' } = options;
+  validate(text, columns, position, mark);
+  const budget = Math.floor(columns);
+  if (budget < 1) return '';
   const length = width(text);
-  if (length <= columns) return text;
-  if (columns === 1) return truncationCharacter;
-  const cut: Cut = { text, columns, length, options, mark: truncationCharacter };
-  if (position === 'start') return fromStart(cut);
-  if (position === 'middle') return fromMiddle(cut);
-  return fromEnd(cut);
+  if (length <= budget) return text;
+  const markWidth = width(mark);
+  if (markWidth >= budget) return slice(mark, 0, budget);
+  const cut: Cut = { text, length, budget, position, cells: options.preferTruncationOnSpace === true ? visibleColumns(text) : undefined };
+  if (options.space === true && mark !== '') {
+    const padded = pad(position, mark);
+    const available = budget - width(padded);
+    if (available >= 1) {
+      const kept = sides(cut, available);
+      // The padding goes when it would leave no visible text, as when a wide character does not fit.
+      if (width(strip(kept.join('')).trim()) > 0) return join(position, kept, padded);
+    }
+  }
+  return join(position, sides(cut, budget - markWidth), mark);
 }

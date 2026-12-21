@@ -3,16 +3,18 @@
  * and widest-line's own suites grade in `compat-oracle` (`graded-override-targets` R5, R6).
  *
  * Those suites run in another process, so these cases hold the same façades here, differentially:
- * each input goes through the incumbent the workspace installs (cli-truncate 6.2.0, widest-line
+ * each input goes through the incumbent the workspace installs (cli-truncate 6.2.1, widest-line
  * 6.0.0, the graded releases) and through ours, and the two must agree byte for byte. The table
  * reaches every branch — each position with and without `space` and `preferTruncationOnSpace`,
  * a styled text and a styled mark, a cut that ends on a bare `m` and one that opens on a
  * sequence that is not SGR, the one-column and zero-column budgets, and every refusal.
  *
- * The last five texts are 6.2.0's: `preferTruncationOnSpace` finds its space by terminal column,
+ * The five texts from `古古 古古古` on are 6.2.0's: `preferTruncationOnSpace` finds its space by terminal column,
  * not by UTF-16 index, so a style, a wide character or a zero-width one before the break no
  * longer moves the search, and the text after the mark loses its leading spaces without a
- * `trim()` that also took the trailing ones and the closing style.
+ * `trim()` that also took the trailing ones and the closing style. The rest are 6.2.1's: blank
+ * and no-break text a space search must not cut down to nothing, a colon-form opener, an empty
+ * and a wide mark, and a budget that is not a whole number.
  */
 import cliTruncateIncumbent from 'cli-truncate';
 import { describe, expect, it } from 'vitest';
@@ -25,14 +27,14 @@ const RED = '\u001B[31m';
 const RESET = '\u001B[39m';
 const BOLD = '\u001B[1m';
 
-const texts = ['unicorn', 'unicorns rainbow dragons', `${RED}unicorn${RESET}`, `${BOLD}${RED}unicorns rainbow${RESET}\u001B[22m`, '안녕하세요', 'a🈀b🈀c', `\u001B[3xunicorn`, `unicorn\u001B[3`, 'dream mm summer mm', `unicorns \u001B[2Krainbow`, `${RED}unicorns rainbow dragons${RESET}`, '古古 古古古 古古 古', 'a\u200Bb c\u200Bd e\u200Bf g\u200Bh', 'unicorns   rainbow   ', `${BOLD}unicorns${RESET}   rainbow  \u001B[22m`];
+const texts = ['unicorn', 'unicorns rainbow dragons', `${RED}unicorn${RESET}`, `${BOLD}${RED}unicorns rainbow${RESET}\u001B[22m`, '안녕하세요', 'a🈀b🈀c', `\u001B[3xunicorn`, `unicorn\u001B[3`, 'dream mm summer mm', `unicorns \u001B[2Krainbow`, `${RED}unicorns rainbow dragons${RESET}`, '古古 古古古 古古 古', 'a\u200Bb c\u200Bd e\u200Bf g\u200Bh', 'unicorns   rainbow   ', `${BOLD}unicorns${RESET}   rainbow  \u001B[22m`, '   unicorn', 'uni\u00A0corn rain\u3000bow', `\u001B[38:2::255:0:0municorns rainbow${RESET}`];
 const positions = ['start', 'middle', 'end'] as const;
-const shapes: Options[] = [{}, { space: true }, { preferTruncationOnSpace: true }, { truncationCharacter: '...' }, { truncationCharacter: `${RED}~${RESET}` }, { space: true, truncationCharacter: '+' }];
-const budgets = [-1, 0, 1, 2, 3, 4, 5, 8, 12, 20, 40];
+const shapes: Options[] = [{}, { space: true }, { preferTruncationOnSpace: true }, { truncationCharacter: '...' }, { truncationCharacter: `${RED}~${RESET}` }, { space: true, truncationCharacter: '+' }, { space: true, preferTruncationOnSpace: true }, { space: true, truncationCharacter: '' }, { truncationCharacter: '古' }];
+const budgets = [-1, 0, 0.5, 1, 2, 3, 4, 5, 5.7, 8, 12, 20, 40];
 
 const cases = texts.flatMap((text) => positions.flatMap((position) => shapes.flatMap((shape) => budgets.map((columns) => [text, columns, { ...shape, position }] as const))));
 
-describe('linegauge/cli-truncate agrees with cli-truncate 6.2.0', () => {
+describe('linegauge/cli-truncate agrees with cli-truncate 6.2.1', () => {
   it('finds cases to compare, so the agreement cannot be vacuous', () => {
     expect(cases.length).toBeGreaterThan(1000);
   });
@@ -42,14 +44,11 @@ describe('linegauge/cli-truncate agrees with cli-truncate 6.2.0', () => {
     expect(differ).toEqual([]);
   });
 
-  // The leading run of styles a start cut puts the mark inside is SGR with digit and `;`
-  // parameters only, as cli-truncate reads it. A colon-form truecolour opener (`ESC[38:2::…m`)
-  // ends that run, so the mark goes before it. Without `preferTruncationOnSpace` nothing here
-  // reads Node's `stripVTControlCharacters`, which mis-strips the colon form before v24.21, so
-  // the incumbent's answer is the same on every Node.
-  it('puts a start mark before a colon-form opener it does not read as SGR, as the incumbent does', () => {
+  // The leading run of styles a start cut puts the mark inside is SGR as cli-truncate reads it.
+  // Since 6.2.1 that includes the colon form (`ESC[38:2::…m`), so the mark takes its colour.
+  it('puts a start mark inside a colon-form opener, as the incumbent does', () => {
     const text = `\u001B[38:2::255:0:0municorns rainbow${RESET}`;
-    expect(cliTruncate(text, 8, { position: 'start' })).toBe(`…\u001B[38:2::255:0:0mrainbow${RESET}`);
+    expect(cliTruncate(text, 8, { position: 'start' })).toBe(`\u001B[38:2::255:0:0m…rainbow${RESET}`);
     expect(cliTruncate(text, 8, { position: 'start' })).toBe(cliTruncateIncumbent(text, 8, { position: 'start' }));
   });
 
@@ -82,7 +81,7 @@ describe('where the mark goes around the sequences at the cut', () => {
     ['after a reset with no parameters, cut from the start', `${RED}ab\u001B[mcdefg`, [4, { position: 'start' }], '…efg'],
     ['before a text that only ends like a sequence', 'abcdefx\u001B[1m', [4, {}], 'abc…'],
     ['after a reset with no parameters, cut from the end', 'ab\u001B[mcdef', [4, {}], 'ab\u001B[mc…'],
-    ['with no space when the cut prefers a space', 'abc def ghi', [6, { space: true, preferTruncationOnSpace: true, position: 'end' }], 'abc…'],
+    ['with its space when the cut prefers a space', 'abc def ghi', [6, { space: true, preferTruncationOnSpace: true, position: 'end' }], 'abc …'],
     // Text that only looks like part of a sequence is text: the mark goes where the text ends.
     ['before text shaped like an SGR without its escape, from the start', 'xxxxxa[1mb', [6, { position: 'start' }], '…a[1mb'],
     ['before a link opener whose URI begins like an SGR', '\u001B]8;;mailto:a\u0007abcdefghij\u001B]8;;\u0007', [6, { position: 'start' }], '…\u001B]8;;mailto:a\u0007fghij\u001B]8;;\u0007'],

@@ -119,7 +119,7 @@
     "cli-spinners": "^3.2.0",
     "cli-table": "0.3.11",
     "cli-table3": "^0.6.5",
-    "cli-truncate": "^6.2.0",
+    "cli-truncate": "^6.2.1",
     "colorette": "2.0.20",
     "commander": "^15.1.0",
     "compat-oracle": "*",

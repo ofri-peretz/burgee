@@ -194,7 +194,7 @@ against `slice-ansi`, and the `cli-truncate` and `widest-line` paths against the
 The six drop-in paths are graded by each incumbent's own suite, unedited, through
 `compat-oracle`; the grades are generated under *Benchmarks* below and published on the
 [compatibility page](https://burgee.interlace.tools/docs/compatibility). `linegauge/cli-truncate`
-passes all 17 of cli-truncate 6.2.0's cases and `linegauge/widest-line` widest-line 6.0.0's one,
+passes all 26 of cli-truncate 6.2.1's cases and `linegauge/widest-line` widest-line 6.0.0's one,
 level with each incumbent. `truncate` and `widest` stay linegauge's own API: `truncate` counts
 the ellipsis inside the budget and cuts by measured width, and `widest` takes any iterable of
 lines.
@@ -207,14 +207,14 @@ Graded by the incumbent's own test suite:
 
 | suite | passing |
 | :-- | --: |
-| `cli-truncate` | 17 / 17 |
+| `cli-truncate` | 26 / 26 |
 | `slice-ansi` | 129 / 129 |
 | `string-width` | 466 / 466 |
 | `strip-ansi` | 8 / 8 |
 | `widest-line` | 1 / 1 |
 | `wrap-ansi` | 85 / 85 |
 
-Weight, installed and tree-inclusive: **118,234 bytes** against **194,329** for the incumbents it replaces — a ratio of **0.6084** ([measured](https://burgee.interlace.tools/docs/benchmarks)).
+Weight, installed and tree-inclusive: **118,258 bytes** against **194,329** for the incumbents it replaces — a ratio of **0.6085** ([measured](https://burgee.interlace.tools/docs/benchmarks)).
 
 ## For agents
 
