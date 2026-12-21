@@ -28,6 +28,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -144,6 +145,8 @@ function contents(dir, ignore) {
   const out = {};
   for (const p of changedPaths(root).filter((path) => counts(path, ignore))) {
     const file = join(root, p);
+    // An untracked nested repo shows up as `dir/`; reading it threw EISDIR and lost the pass.
+    if (existsSync(file) && !statSync(file).isFile()) continue;
     out[p] = existsSync(file)
       ? createHash("sha256").update(readFileSync(file)).digest("hex")
       : "<deleted>";
@@ -278,6 +281,14 @@ function selfTest() {
 
   if (decideStop(session, dir, false))
     bad.push("a clean tree should end the turn");
+  mkdirSync(join(dir, "nested"), { recursive: true });
+  spawnSync("git", ["init", "-q"], { cwd: join(dir, "nested"), env });
+  try {
+    edit("nested/x.txt", "x");
+  } catch {
+    bad.push("an untracked nested repo should not crash the hook");
+  }
+  rmSync(join(dir, "nested"), { recursive: true, force: true });
   writeFileSync(join(dir, "other.ts"), "export const o = 1;\n");
   if (decideStop(session, dir, false))
     bad.push("code another writer changed should not send the turn back");
