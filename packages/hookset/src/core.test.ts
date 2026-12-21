@@ -55,6 +55,7 @@ const ALL_SCRIPTS = JSON.stringify({
 });
 
 const at = (hook: string, run: string): string | undefined => duplicateOf({ hook, command: 'x', run }, STATIONS.stations)?.id;
+const gitEnv: Problem = { id: 'claude-git-env', severity: 'error', message: '.claude/settings.json env does not set GIT_EDITOR, GIT_SEQUENCE_EDITOR, GIT_MERGE_AUTOEDIT, GIT_TERMINAL_PROMPT, GIT_PAGER: an agent\'s git waits on an editor or prompt it cannot answer', fix: 'run `hookset init --claude`' };
 const unwired = (file: string, event: string, matcher: string): Problem => ({ id: 'claude-unwired', severity: 'error', message: `.claude/settings.json does not run ${file} on ${event} (${matcher})`, fix: 'run `hookset init --claude`' });
 const cmd = (file: string): { type: string; command: string } => ({ type: 'command', command: `node .claude/hooks/${file}` });
 const TIMEOUT: Record<string, number> = { 'guard-bash.mjs': 10, 'stop-after-3.mjs': 10, 'verify-before-stop.mjs': 30, 'worktree-sweep.mjs': 30, 'format-on-edit.mjs': 10 };
@@ -397,6 +398,7 @@ describe('checkRepo', () => {
         unwired('format-on-edit.mjs', 'PostToolUseFailure', 'Edit|Write|MultiEdit'),
         unwired('verify-before-stop.mjs', 'Stop', ''),
         unwired('worktree-sweep.mjs', 'SessionStart', ''),
+        gitEnv,
         {
           id: 'verify-skill-missing',
           severity: 'error',
@@ -461,9 +463,23 @@ describe('checkRepo', () => {
       '.claude/settings.json does not run format-on-edit.mjs on PostToolUseFailure (Edit|Write|MultiEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on Stop ()',
       '.claude/settings.json does not run worktree-sweep.mjs on SessionStart ()',
+      gitEnv.message,
     ]);
     writeFileSync(join(dir, '.claude/settings.json'), '{}');
-    expect(checkRepo(dir, PKG).problems).toHaveLength(13);
+    expect(checkRepo(dir, PKG).problems).toHaveLength(14);
+  });
+
+  it('wires the non-interactive git env into settings, keeps the repo env, and fails without it', () => {
+    const dir = repo({ 'package.json': ALL_SCRIPTS, 'lefthook.yml': lefthookTemplate(STATIONS, REF), '.claude/hookset.json': '{}', '.claude/settings.json': JSON.stringify({ env: { MINE: '1', GIT_EDITOR: 'vim' } }) });
+    initRepo(dir, PKG, { claude: true });
+    fillSkill(dir);
+    const { env } = JSON.parse(read(dir, '.claude/settings.json')) as { env: Record<string, string> };
+    expect(env).toEqual({ MINE: '1', GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' });
+    expect(checkRepo(dir, PKG).problems).toEqual([]);
+    const settings = JSON.parse(read(dir, '.claude/settings.json')) as { env: Record<string, string> };
+    delete settings.env['GIT_SEQUENCE_EDITOR'];
+    writeFileSync(join(dir, '.claude/settings.json'), JSON.stringify(settings));
+    expect(checkRepo(dir, PKG).problems.map((p) => p.id)).toEqual(['claude-git-env']);
   });
 
   it('checks a pack MCP server: pinned in .mcp.json, its index gitignored, enabled in settings', () => {
@@ -681,6 +697,7 @@ describe('initRepo', () => {
             Stop: [{ matcher: '', hooks: command('verify-before-stop.mjs') }],
             SessionStart: [{ matcher: '', hooks: command('worktree-sweep.mjs') }],
           },
+          env: { GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' },
           enabledPlugins: { 'typescript-lsp@claude-plugins-official': true },
         },
       ),
@@ -829,6 +846,7 @@ describe('the checks, at their edges', () => {
       '.claude/settings.json does not run format-on-edit.mjs on PostToolUseFailure (Edit|Write|MultiEdit)',
       '.claude/settings.json does not run verify-before-stop.mjs on Stop ()',
       '.claude/settings.json does not run worktree-sweep.mjs on SessionStart ()',
+      gitEnv.message,
     ]);
   });
 
