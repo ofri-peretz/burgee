@@ -98,18 +98,18 @@ function validate(text: unknown, columns: unknown, position: unknown, mark: unkn
 const isSgrParameter = (code: number | undefined): boolean => code !== undefined && ((code >= DIGIT_ZERO && code <= DIGIT_NINE) || code === COLON || code === SEMICOLON);
 
 /**
- * Where the run of SGR sequences at the start of `string` ends. No bounds checks: `codePointAt`
- * answers `undefined` before the first code unit and past the last, and `undefined` is neither a
- * parameter nor any of the bytes compared against, so each walk stops at the edge on its own.
+ * Where the run of SGR sequences at the start of `string` ends. `string` is what `slice` wrote,
+ * and the only CSI `slice` starts with is a whole SGR, so the byte after the parameters is its
+ * `m`. No bounds checks: `codePointAt` answers `undefined` past the last code unit, which is
+ * neither a parameter nor any of the bytes compared against, so each walk stops there on its own.
  */
 function leadingSgrEnd(string: string): number {
   let index = 0;
   while (string.codePointAt(index) === ESC && string.codePointAt(index + 1) === LEFT_BRACKET) {
     // Stryker disable next-line NumericLiteral: starting one later only skips the first parameter byte, and every opener `slice` writes has one there
-    let next = index + 2;
-    while (isSgrParameter(string.codePointAt(next))) next += 1;
-    if (string.codePointAt(next) !== LETTER_M) break;
-    index = next + 1;
+    index += 2;
+    while (isSgrParameter(string.codePointAt(index))) index += 1;
+    index += 1;
   }
   return index;
 }
