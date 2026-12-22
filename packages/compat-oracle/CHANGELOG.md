@@ -1,5 +1,14 @@
 # compat-oracle
 
+## 0.3.24
+
+### Patch Changes
+
+- [#2129](https://github.com/ofri-peretz/burgee/pull/2129) [`c986f84`](https://github.com/ofri-peretz/burgee/commit/c986f84a2a738d8cb33032a9a2e2712540faaec0) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - cli-truncate re-vendored at 6.2.1 (control 26 / 26, nine cases more than 6.2.0).
+- Updated dependencies [[`c986f84`](https://github.com/ofri-peretz/burgee/commit/c986f84a2a738d8cb33032a9a2e2712540faaec0), [`c986f84`](https://github.com/ofri-peretz/burgee/commit/c986f84a2a738d8cb33032a9a2e2712540faaec0)]:
+  - burgee@2.3.1
+  - linegauge@2.3.0
+
 ## 0.3.23
 
 ### Patch Changes
