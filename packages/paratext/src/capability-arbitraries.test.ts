@@ -13,7 +13,7 @@
  * fail. Here the branches are an integer and the string `'BEL'`, which no value can be both of, so
  * every generated value is allowed and no filter is needed; the first test holds that reading.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/capability-arbitraries.js';
@@ -31,8 +31,8 @@ describe('contract-properties end state · paratext imports its generated arbitr
     expect(CAPABILITY.properties.osc.oneOf).toEqual([{ type: 'integer', minimum: 0 }, { const: 'BEL' }]);
   });
 
-  it('a capability the schema allows has no problems, alone or in a family document', () => {
-    fc.assert(
+  it('a capability the schema allows has no problems, alone or in a family document', async () => {
+    await fc.assert(
       fc.property(capabilityValue, (capability) => {
         expect(capabilityProblems(capability)).toEqual([]);
         expect(refusals(check({ name: 'generated', capabilities: { c: capability } }))).toEqual([]);
@@ -41,8 +41,8 @@ describe('contract-properties end state · paratext imports its generated arbitr
     );
   });
 
-  it('a capability missing a required field is refused for that field, fallback as E_NO_STATIC_PROJECTION', () => {
-    fc.assert(
+  it('a capability missing a required field is refused for that field, fallback as E_NO_STATIC_PROJECTION', async () => {
+    await fc.assert(
       fc.property(capabilityValue, fc.constantFrom(...CAPABILITY.required), (capability, field) => {
         const { [field]: _dropped, ...without } = capability;
         const problem = capabilityProblems(without).find(({ missing }) => missing === field);
@@ -52,8 +52,8 @@ describe('contract-properties end state · paratext imports its generated arbitr
     );
   });
 
-  it('a capability with a key the schema does not declare is refused as E_PLUGIN_SCHEMA', () => {
-    fc.assert(
+  it('a capability with a key the schema does not declare is refused as E_PLUGIN_SCHEMA', async () => {
+    await fc.assert(
       fc.property(capabilityValue, (capability) => {
         const codes = capabilityProblems({ ...capability, undeclared: true }).map(({ code }) => code);
         expect(codes).toEqual(['E_PLUGIN_SCHEMA']);

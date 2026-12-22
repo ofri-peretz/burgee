@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parse as parseYaml } from 'seniority/yaml';
 import { describe, expect, it } from 'vitest';
 
@@ -38,14 +38,12 @@ const single = (schema: unknown, document: Record<string, unknown> = {}): Contra
 const valid = async (contract: Contract): Promise<Emitted> => {
   const module = await load(contract);
   const loose = new Set(module.notGenerated.map((entry) => entry.key));
-  for (const operation of contract.operations) {
-    for (const payload of operation.payloads) {
-      const key = `${operation.id} ${payload.name}`;
-      if (payload.schema === false || loose.has(key)) continue;
-      const judge = validatorJudge(rooted(payload.schema, contract.document), draftOf(contract));
-      for (const value of fc.sample(module.arbitraries[key] as fc.Arbitrary<unknown>, { numRuns: 100, seed: 1 })) expect(judge.paths(value), `${key} ${JSON.stringify(value)}`).toEqual([]);
-    }
-  }
+  await Promise.all(contract.operations.flatMap((operation) => operation.payloads.map(async (payload) => {
+    const key = `${operation.id} ${payload.name}`;
+    if (payload.schema === false || loose.has(key)) return;
+    const judge = validatorJudge(rooted(payload.schema, contract.document), draftOf(contract));
+    for (const value of await fc.sample(module.arbitraries[key] as fc.Arbitrary<unknown>, { numRuns: 100, seed: 1 })) expect(judge.paths(value), `${key} ${JSON.stringify(value)}`).toEqual([]);
+  })));
   return module;
 };
 
@@ -89,25 +87,25 @@ describe('emitArbitraries', () => {
   it('draws entries a map-type object allows, never under a name it declares', async () => {
     const schema = { type: 'object', required: ['id'], properties: { id: { type: 'string' }, label: { type: 'boolean' } }, additionalProperties: { type: 'integer', minimum: 0 } };
     const module = await valid(single(schema));
-    const values = fc.sample(module.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 200, seed: 3 });
+    const values = await fc.sample(module.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 200, seed: 3 });
     const extras = values.flatMap((value) => Object.keys(value).filter((key) => key !== 'id' && key !== 'label'));
     expect(extras.length).toBeGreaterThan(0);
     expect(values.every((value) => value.label === undefined || typeof value.label === 'boolean')).toBe(true);
     const map = await valid(single({ type: 'object', additionalProperties: { $ref: '#/$defs/Count' } }, { $defs: { Count: { type: 'integer' } } }));
-    expect(fc.sample(map.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 100, seed: 4 }).some((value) => Object.keys(value).length > 0)).toBe(true);
+    expect((await fc.sample(map.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 100, seed: 4 })).some((value) => Object.keys(value).length > 0)).toBe(true);
   });
 
   it('escapes a declared name that could end a script or a line, and still never draws it', async () => {
     const odd = '</script>\u2028\u2029/';
     expect(line({ type: 'object', properties: { [odd]: { type: 'null' } }, additionalProperties: { const: 1 } })).toContain('!["\\u003c\\u002fscript\\u003e\\u2028\\u2029\\u002f"].includes(key)');
     const module = await valid(single({ type: 'object', properties: { [odd]: { type: 'null' } }, additionalProperties: { const: 1 } }));
-    for (const value of fc.sample(module.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 200, seed: 5 })) if (odd in value) expect(value[odd]).toBeNull();
+    for (const value of await fc.sample(module.arbitraries['op body'] as fc.Arbitrary<Record<string, unknown>>, { numRuns: 200, seed: 5 })) if (odd in value) expect(value[odd]).toBeNull();
   });
 
   it('holds to OpenAPI 3.0 bounds and nullable', async () => {
     const schema = { type: 'integer', nullable: true, minimum: 1, exclusiveMinimum: true, maximum: 3, exclusiveMaximum: true };
     const module = await valid(single(schema, { openapi: '3.0.3' }));
-    expect(new Set(fc.sample(module.arbitraries['op body'] as fc.Arbitrary<unknown>, { numRuns: 200, seed: 2 }))).toEqual(new Set([2, null]));
+    expect(new Set(await fc.sample(module.arbitraries['op body'] as fc.Arbitrary<unknown>, { numRuns: 200, seed: 2 }))).toEqual(new Set([2, null]));
   });
 
   it('ties references, including one that names itself, and a reference behind a reference', async () => {
@@ -170,7 +168,7 @@ describe('emitArbitraries', () => {
       '#/$defs/Code: pattern',
     ]);
     expect('op never' in module.arbitraries).toBe(false);
-    expect(fc.sample(module.arbitraries['op nothing'] as fc.Arbitrary<unknown>, { numRuns: 1 })).toEqual([undefined]);
+    expect(await fc.sample(module.arbitraries['op nothing'] as fc.Arbitrary<unknown>, { numRuns: 1 })).toEqual([undefined]);
   });
   it.each([
     ["fc.integer()", { type: 'integer' }],
@@ -214,7 +212,7 @@ describe('emitArbitraries', () => {
       [
         '// Generated by `contractdiff props --emit` from c.yaml. Do not edit: run it again.',
         '// One fast-check arbitrary per payload (`<operation> <payload>`) and per referenced schema.',
-        "import fc from 'fast-check';",
+        "import * as fc from 'fast-check';",
         '',
         'export const arbitraries = fc.letrec((tie) => ({',
         '  "op body": fc.constant(null),',

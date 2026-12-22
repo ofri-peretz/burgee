@@ -54,4 +54,4 @@ npx contractdiff props openapi.yaml --emit test/arbitraries.ts --runs 0
 ```
 
 The emitted file imports `fast-check`, which the project installs itself; contractdiff does not
-depend on it.
+depend on it. It works with fast-check 4 and 5. On 5, `fc.assert` returns a promise, so `await` it.

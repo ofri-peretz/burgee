@@ -17,7 +17,7 @@
  * accepts the messages exactly when every text matches its id's `pattern` and every plural names
  * only forms the schema lists, read from the schema, and `ja`'s `other` alone.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/locale-pack-arbitraries.js';
@@ -86,10 +86,10 @@ describe('contract-properties end state · burgee imports the arbitraries of its
     expect(notGenerated.filter(({ key }) => key === 'messages value').map(({ keyword }) => keyword)).toContain('pattern');
   });
 
-  it('a pack with no language is refused, as the schema’s minProperties does, and any drawn pack is judged, never thrown past', () => {
+  it('a pack with no language is refused, as the schema’s minProperties does, and any drawn pack is judged, never thrown past', async () => {
     let empty = 0;
     let withLanguages = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(packValue, (pack) => {
         expect(SCHEMA.properties.locales.minProperties).toBe(1);
         if (Object.keys(pack.locales).length === 0) {
@@ -107,10 +107,10 @@ describe('contract-properties end state · burgee imports the arbitraries of its
     expect(withLanguages).toBeGreaterThan(0);
   });
 
-  it('generated messages are accepted exactly when the schema allows every text', () => {
+  it('generated messages are accepted exactly when the schema allows every text', async () => {
     let accepted = 0;
     let refused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(messagesValue, (messages) => {
         if (allowed(messages) && japanese(messages)) {
           accepted += 1;
@@ -125,8 +125,8 @@ describe('contract-properties end state · burgee imports the arbitraries of its
     expect(accepted + refused).toBe(300);
   });
 
-  it('messages the schema allows are accepted on every run', () => {
-    fc.assert(
+  it('messages the schema allows are accepted on every run', async () => {
+    await fc.assert(
       fc.property(anchored, (messages) => {
         expect(allowed(messages)).toBe(true);
         expect(verdict(inJapanese(messages))).toBeUndefined();
@@ -135,9 +135,9 @@ describe('contract-properties end state · burgee imports the arbitraries of its
     );
   });
 
-  it('an id the schema does not declare is refused as E_PLUGIN_SCHEMA', () => {
+  it('an id the schema does not declare is refused as E_PLUGIN_SCHEMA', async () => {
     const undeclared = fc.string({ minLength: 1 }).filter((id) => !(id in IDS) && !id.startsWith('caique.'));
-    fc.assert(
+    await fc.assert(
       fc.property(anchored, undeclared, (messages, id) => {
         expect(verdict(inJapanese({ ...messages, [id]: 'x' }))).toBe('E_PLUGIN_SCHEMA');
       }),
@@ -145,9 +145,9 @@ describe('contract-properties end state · burgee imports the arbitraries of its
     );
   });
 
-  it('a text the schema refuses (not a string) is refused as E_PLUGIN_SCHEMA', () => {
+  it('a text the schema refuses (not a string) is refused as E_PLUGIN_SCHEMA', async () => {
     const notText = fc.oneof(fc.integer(), fc.boolean(), fc.constant(null), fc.array(fc.string()));
-    fc.assert(
+    await fc.assert(
       fc.property(anchored, fc.constantFrom(...Object.keys(IDS)), notText, (messages, id, value) => {
         expect(verdict(inJapanese({ ...messages, [id]: value as unknown as string }))).toBe('E_PLUGIN_SCHEMA');
       }),

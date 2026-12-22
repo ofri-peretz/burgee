@@ -83,7 +83,7 @@ describe('contractdiff props, through burgee', () => {
     const dir = makeDir('apicontract-props-');
     const data = props({ cwd: dir, contract: NEW, runs: 1, seed: 1, emit: 'test/arbitraries.mjs' });
     expect(data).toMatchObject({ emitted: 'test/arbitraries.mjs', changed: true });
-    expect(readFileSync(join(dir, 'test/arbitraries.mjs'), 'utf8')).toContain("import fc from 'fast-check';");
+    expect(readFileSync(join(dir, 'test/arbitraries.mjs'), 'utf8')).toContain("import * as fc from 'fast-check';");
     expect(text(data)).toMatch(/\n\narbitraries written to test\/arbitraries\.mjs$/);
   });
 
@@ -98,7 +98,7 @@ describe('contractdiff props, through burgee', () => {
     expect(text(again)).toMatch(/\n\narbitraries in arbitraries\.mjs already up to date$/);
     writeFileSync(file, 'stale');
     expect(props({ cwd: dir, contract: NEW, runs: 0, seed: 1, emit: 'arbitraries.mjs' })).toMatchObject({ changed: true });
-    expect(readFileSync(file, 'utf8')).toContain("import fc from 'fast-check';");
+    expect(readFileSync(file, 'utf8')).toContain("import * as fc from 'fast-check';");
   });
 });
 
@@ -120,7 +120,7 @@ describe('props, with no bug', () => {
   it('makes the folders the arbitraries go in', () => {
     const dir = makeDir('apicontract-props-');
     props({ cwd: dir, contract: ONE, runs: 0, seed: 1, emit: 'a/b/arbitraries.mjs' });
-    expect(readFileSync(join(dir, 'a/b/arbitraries.mjs'), 'utf8')).toContain("import fc from 'fast-check';");
+    expect(readFileSync(join(dir, 'a/b/arbitraries.mjs'), 'utf8')).toContain("import * as fc from 'fast-check';");
   });
 
   it('fails on a single counterexample', () => {
