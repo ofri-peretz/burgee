@@ -37,6 +37,12 @@ its event. A dispatch would not do: a `workflow_dispatch` suite is not among a P
 `labeled` for `bench:agent` only; any other label's run runs no job, in a group of its own.
 `scripts/pr-trigger-lock.test.ts` holds all of it.
 
+## A job that got no runner is re-run
+
+GitHub cancels a job it finds no machine for, most often macOS, and the required check then blocks
+the pull request. [`rerun-unstarted.yml`](./rerun-unstarted.yml) re-runs it, up to three attempts in all.
+`scripts/rerun-unstarted-lock.test.ts` holds it.
+
 ## Heavy work runs over night
 
 Heavy work does not run during CI/CD ([D-20261101-heavy-ci-runs-nightly](../../.sdlc/decisions/D-20261101-heavy-ci-runs-nightly.md)):

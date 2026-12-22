@@ -1,0 +1,41 @@
+# A required job GitHub never gave a runner is re-run (`The job was not acquired by Runner of type
+# hosted even after multiple attempts`). It happens to macOS cells when GitHub is short of machines:
+# the job is cancelled after about 16 minutes, the run ends `failure`, and auto-merge waits for
+# nobody. A run superseded by a newer push ends `cancelled`, so it never gets here.
+# `scripts/rerun-unstarted-lock.test.ts` runs the step on both shapes.
+name: Re-run unstarted jobs
+
+on:
+  workflow_run:
+    # By `name:`, which is what `workflow_run` matches on.
+    workflows: [Compatibility]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    name: Re-run jobs that got no runner
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # gh run rerun
+    steps:
+      - name: Re-run when no runner is the only trouble
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]' > jobs.json
+          unstarted=$(jq -rs 'if any(.[]; .conclusion == "failure" or .conclusion == "timed_out") then empty
+            else .[] | select(.conclusion == "cancelled" and (.runner_name // "") == "" and (.steps | length) == 0) | .name end' jobs.json)
+          if [ -z "$unstarted" ]; then echo "No job was left without a runner, or another one failed: nothing to re-run."; exit 0; fi
+          gh run rerun "$RUN_ID" --failed
+          printf 'Re-ran, no runner the first time:\n%s\n' "$unstarted" >> "$GITHUB_STEP_SUMMARY"
