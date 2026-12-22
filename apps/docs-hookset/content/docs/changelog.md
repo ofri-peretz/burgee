@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of hookset, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.15.1
+
+### Patch Changes
+
+- [#2122](https://github.com/ofri-peretz/burgee/pull/2122) [`24c0f95`](https://github.com/ofri-peretz/burgee/commit/24c0f95024019bf2b941db3bf2e34821c1944a6d) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `verify-before-stop` no longer blames a session for code it did not write. Ownership is now per checkout, so moving to another worktree does not claim what was already uncommitted there, and overlapping Bash calls each keep their own snapshot.
+
 ## 1.15.0
 
 ### Minor Changes
