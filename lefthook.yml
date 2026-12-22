@@ -57,9 +57,10 @@ pre-push:
     # This is the same line `npm test` already runs before its turbo half.
     # What --changed finds through imports, plus the locks that read a changed non-code file as
     # text (scripts/root-suite-changed.mjs). Seconds for most pushes; a change to vitest's own
-    # config still reruns all 184 files (3-4 min), so the cap stays 5m.
+    # config or the root package.json still reruns every file. That took 325 s alone (2026-12-21), and
+    # at load 45 the first of its two passes took 213 s, so 5m timed out a passing suite: cap 10m.
     root-suite:
-      timeout: 5m
+      timeout: 10m
       priority: 2
       run: node scripts/root-suite-changed.mjs origin/main
     # The changed-lines mutation lane (scripts/mutation-changed.sh), against origin/main: the
