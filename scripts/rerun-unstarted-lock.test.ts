@@ -79,7 +79,8 @@ function calls(jobs: object[]): string {
     RUN_ID: "7",
     GITHUB_STEP_SUMMARY: join(dir, "summary.md"),
   };
-  const r = spawnSync("bash", ["-c", String(rerun.steps[0]?.run)], {
+  writeFileSync(join(dir, "step.sh"), String(rerun.steps[0]?.run));
+  const r = spawnSync("bash", ["step.sh"], {
     cwd: dir,
     env,
     encoding: "utf8",
