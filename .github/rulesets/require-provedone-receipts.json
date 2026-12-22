@@ -6,7 +6,8 @@
     "subagent-gateway",
     "interlace",
     "blog",
-    "serverless"
+    "serverless",
+    "skills"
   ],
   "ruleset": {
     "name": "Require provedone receipts",
