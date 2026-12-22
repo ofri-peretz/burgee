@@ -45,8 +45,8 @@ const COLON = 58;
 const SEMICOLON = 59;
 
 /**
- * The visible text by terminal column — one entry per column, a wide cluster's further columns
- * empty — so a space is found by the column `slice` cuts at. cli-truncate 6.1.1 searched the raw
+ * The visible text by terminal column — one entry per column, a wide cluster repeated in each of
+ * its own, since only a space and blankness are ever looked for — so a space is found by the column `slice` cuts at. cli-truncate 6.1.1 searched the raw
  * string by UTF-16 index, so an escape or a wide character before the break moved the search off
  * the column it meant; 6.2.0 searches by column, and so does this.
  */
@@ -54,7 +54,7 @@ function visibleColumns(text: string): string[] {
   const columns: string[] = [];
   for (const { segment } of segmenter().segment(strip(text))) {
     const cells = width(segment);
-    for (let cell = 0; cell < cells; cell += 1) columns.push(cell === 0 ? segment : '');
+    for (let cell = 0; cell < cells; cell += 1) columns.push(segment);
   }
   return columns;
 }
@@ -189,12 +189,9 @@ export default function cliTruncate(text: string, columns: number, options: Opti
   const cut: Cut = { text, length, budget, position, cells: options.preferTruncationOnSpace === true ? visibleColumns(text) : undefined };
   if (options.space === true && mark !== '') {
     const padded = pad(position, mark);
-    const available = budget - width(padded);
-    if (available >= 1) {
-      const kept = sides(cut, available);
-      // The padding goes when it would leave no visible text, as when a wide character does not fit.
-      if (width(strip(kept.join('')).trim()) > 0) return join(position, kept, padded);
-    }
+    const kept = sides(cut, budget - width(padded));
+    // The padding goes when it would leave no visible text: no column left, or a wide character that does not fit.
+    if (width(strip(kept.join('')).trim()) > 0) return join(position, kept, padded);
   }
   return join(position, sides(cut, budget - markWidth), mark);
 }

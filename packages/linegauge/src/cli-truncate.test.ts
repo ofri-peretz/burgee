@@ -69,6 +69,19 @@ describe('linegauge/cli-truncate agrees with cli-truncate 6.2.1', () => {
   });
 });
 
+describe('the edges 6.2.1 settled', () => {
+  it.each([
+    ['a right-hand side that already starts at a word keeps it', 'aaaa bb cccc', [8, { position: 'start', preferTruncationOnSpace: true }], '…bb cccc'],
+    ['one visible column before a space is enough to cut there', 'a bcdefgh', [4, { preferTruncationOnSpace: true }], 'a…'],
+    ['a wide blank before a space is still blank', '\u3000 abcdefgh', [6, { preferTruncationOnSpace: true }], '\u3000 ab…'],
+    ['no budget leaves nothing, not even text of no width', `${RED}${RESET}`, [0, {}], ''],
+    ['a mark as wide as the budget is cut, so its style is closed', 'unicorn', [1, { truncationCharacter: `${RED}~` }], `${RED}~${RESET}`],
+  ] as [string, string, [number, Options], string][])('%s', (_name, text, [columns, options], expected) => {
+    expect(cliTruncateIncumbent(text, columns, options)).toBe(expected);
+    expect(cliTruncate(text, columns, options)).toBe(expected);
+  });
+});
+
 describe('linegauge/widest-line agrees with widest-line 6.0.0', () => {
   it.each(['', 'a', 'a\nbe', '古\n\u001B[1m@\u001B[22m', 'one\n\ntwo three\n😀😀'])('%j', (text) => {
     expect(widestLine(text)).toBe(widestLineIncumbent(text));
