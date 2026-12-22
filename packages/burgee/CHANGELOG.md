@@ -1,5 +1,13 @@
 # burgee
 
+## 2.3.1
+
+### Patch Changes
+
+- [#2129](https://github.com/ofri-peretz/burgee/pull/2129) [`c986f84`](https://github.com/ofri-peretz/burgee/commit/c986f84a2a738d8cb33032a9a2e2712540faaec0) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `burgee migrate` reads cli-truncate 6.2.1 as the graded release (`linegauge/cli-truncate`, 26 / 26, level with its control).
+- Updated dependencies [[`c986f84`](https://github.com/ofri-peretz/burgee/commit/c986f84a2a738d8cb33032a9a2e2712540faaec0)]:
+  - linegauge@2.3.0
+
 ## 2.3.0
 
 ### Minor Changes
