@@ -189,7 +189,7 @@ describe('stop-after-3', () => {
 describe('verify-before-stop', () => {
   it('passes its own cases', () => {
     const r = spawnSync(process.execPath, [join(CLAUDE, 'verify-before-stop.mjs'), '--self-test'], { encoding: 'utf8' });
-    expect(r.stdout).toBe('ok: 20 cases\n');
+    expect(r.stdout).toBe('ok: 24 cases\n');
   });
 
   it('sends a turn back once when code changed after the last passing test run, and lets it end after a pass', () => {
