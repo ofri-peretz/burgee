@@ -64,14 +64,31 @@ runs:
       shell: bash
       run: npm ci --prefer-offline --no-audit --fund=false
 
-    - name: Restore Turbo cache
-      if: inputs.turbo-cache == 'true'
+    # On Linux only quality-full.yml's four heavy jobs save. Each job used to, so on every commit
+    # eight small ones stored their own ~300 MB copy of the cache they had restored. That kept the
+    # repository over GitHub's 10 GB, which evicts, and a heavy job whose cache was gone took the
+    # newest of any job: `test` once started from `deno`'s 10 MB and rebuilt for three minutes.
+    # `test` builds every workspace, so its cache is the fallback. scripts/turbo-cache-lock.test.ts.
+    - name: Restore Turbo cache, save it after the job
+      if: inputs.turbo-cache == 'true' && (runner.os != 'Linux' || contains(fromJSON('["test","build","typecheck","coverage"]'), github.job))
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: .turbo
         key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
         restore-keys: |
           turbo-${{ runner.os }}-${{ github.job }}-
+          turbo-${{ runner.os }}-test-
+          turbo-${{ runner.os }}-
+
+    - name: Restore Turbo cache
+      if: inputs.turbo-cache == 'true' && runner.os == 'Linux' && !contains(fromJSON('["test","build","typecheck","coverage"]'), github.job)
+      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      with:
+        path: .turbo
+        key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ runner.os }}-${{ github.job }}-
+          turbo-${{ runner.os }}-test-
           turbo-${{ runner.os }}-
 
     - name: Restore Next.js build cache
