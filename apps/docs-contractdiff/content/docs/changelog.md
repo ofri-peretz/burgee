@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of contractdiff, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 1.1.8
+
+### Patch Changes
+
+- [#2125](https://github.com/ofri-peretz/burgee/pull/2125) [`c9cfb40`](https://github.com/ofri-peretz/burgee/commit/c9cfb40974b495f542fcc9a692b0a4a5d41b068d) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `props --emit` writes `import * as fc from 'fast-check'`, so the emitted arbitraries work with fast-check 5, which has no default export, as well as 4.
+
 ## 1.1.7
 
 ### Patch Changes
