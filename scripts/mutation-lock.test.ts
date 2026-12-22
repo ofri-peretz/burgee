@@ -417,6 +417,20 @@ describe('the changed lane runs in oxmutate\'s container, not on the host', () =
     expect(c['image']).toBe(`node:${process.versions.node.split('.')[0]!}-bookworm`);
   });
 
+  it('fills, in the install that has the network, each runner cache a compat-oracle suite installs', () => {
+    // The run step has no network: a suite missing here retries npm until the dry run's limit (2026-12-21).
+    const line = readFileSync(join(REPO_ROOT, 'scripts/mutation-container.sh'), 'utf8').split('\n').find((l) => l.includes('vitest run --root packages/compat-oracle')) ?? '';
+    const only = new RegExp(/ -t '([^']+)'/u.exec(line)?.[1] ?? '$^', 'u');
+    const src = join(REPO_ROOT, 'packages/compat-oracle/src');
+    const cached = readdirSync(src).filter((f) => f.endsWith('.test.ts')).flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/'compat-oracle-(\w+)-runner'/gu)].map((m) => ({ f, runner: m[1]! })));
+    expect(cached.length).toBeGreaterThan(0);
+    for (const { f, runner } of cached) {
+      expect(line, `${f} installs the ${runner} runner; add it to the install step of scripts/mutation-container.sh`).toContain(`src/${f}`);
+      expect(`the ${runner} runner`).toMatch(only);
+      expect(readFileSync(join(src, f), 'utf8'), 'the filter names a describe title').toMatch(new RegExp(`^describe.*'the ${runner} runner`, 'mu'));
+    }
+  });
+
   it('names every path in the run\'s files relative to the package, so they hold inside', () => {
     expect(oxmutateConfig(o)).toMatchObject({ vitest: { configFile: '.mutation/vitest.config.ts' }, jsonReporter: { fileName: '.mutation/report.json' } });
     const wrapper = wrapperConfig('/host/repo/packages/hookset', []);
