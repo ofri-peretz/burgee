@@ -588,6 +588,41 @@ describe('checkRepo', () => {
   });
 });
 
+describe('skills synced from ofri-peretz/skills', () => {
+  // The hash ofri-peretz/skills scripts/sync.mjs gives this same folder: the two must agree.
+  const HASH = 'e6fe055a3f9f9ae856973278bf9a34859041ff3788746b3ec4393fe1738552fd';
+  const DEMO = { '.claude/skills/demo/SKILL.md': '---\nname: demo\n---\n\n# Demo\n', '.claude/skills/demo/refs/a.md': '| a | b |\n' };
+  const lock = (skills: Record<string, string>): Record<string, string> => ({ '.claude/skills.lock': JSON.stringify({ release: 'v0.1.0', skills }) });
+  const synced = (files: Record<string, string>): string => {
+    const dir = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), 'package.json': ALL_SCRIPTS, '.claude/skills/verify/SKILL.md': FILLED_SKILL, ...files });
+    initRepo(dir, PKG, { claude: true });
+    return dir;
+  };
+
+  it('passes a skill that matches the lock, reformatted or not', () => {
+    expect(checkRepo(synced({ ...DEMO, ...lock({ demo: HASH }) }), PKG).problems).toEqual([]);
+    const reformatted = { ...DEMO, '.claude/skills/demo/refs/a.md': '<!-- Vendored from x\n@1 -->\n|  a  |  b  |\n' };
+    expect(checkRepo(synced({ ...reformatted, ...lock({ demo: HASH }) }), PKG).problems).toEqual([]);
+  });
+
+  it('warns about an edited skill and fails on a missing one', () => {
+    const dir = synced({ ...DEMO, '.claude/skills/demo/SKILL.md': '# Mine\n', ...lock({ demo: HASH, gone: HASH }) });
+    const result = checkRepo(dir, PKG);
+    expect(result.ok).toBe(false);
+    expect(result.problems).toEqual([
+      { id: 'skills-lock-edited', severity: 'warning', message: '.claude/skills/demo differs from ofri-peretz/skills v0.1.0, so a sync leaves it as it is', fix: 'open a PR with the change in ofri-peretz/skills, or keep it here on purpose' },
+      { id: 'skills-lock-missing', severity: 'error', message: '.claude/skills/gone is missing: .claude/skills.lock lists it from ofri-peretz/skills v0.1.0', fix: 'restore it with git, or run `npm run sync` in ofri-peretz/skills' },
+    ]);
+  });
+
+  it('leaves a locked skill to the lock: init adds no file to it and check asks for none', () => {
+    const dir = synced({ '.claude/skills/tdd/SKILL.md': '# Another tdd\n', ...lock({ tdd: HASH }) });
+    expect(existsSync(join(dir, '.claude/skills/tdd/tests.md'))).toBe(false);
+    expect(existsSync(join(dir, '.claude/skills/plan/SKILL.md'))).toBe(true);
+    expect(checkRepo(dir, PKG).problems.map((p) => p.id)).toEqual(['skills-lock-edited']);
+  });
+});
+
 describe('initRepo', () => {
   it('is idempotent and moves an existing pin to this version, leaving the rest byte for byte', () => {
     const before = `${lefthookTemplate(STATIONS, 'hookset@0.0.1')}pre-push:\n  commands:\n    docs:\n      run: npm run docs\n      ref: not-the-remote\n`;

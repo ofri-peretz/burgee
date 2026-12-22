@@ -6,7 +6,8 @@
  * reusable `hookset-check` workflow checks a caller repo out beside burgee at the pinned tag and
  * imports `src/core.ts` with no install and no build. `cli.ts` is the burgee program over it.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -414,12 +415,47 @@ function checkClaude(repo: string, pkg: string, stations: Stations): Problem[] {
   const env = readJson<Settings>(join(repo, '.claude', 'settings.json'), {}).env ?? {};
   const missing = Object.entries(GIT_ENV).filter(([k, v]) => env[k] !== v).map(([k]) => k);
   if (missing.length > 0) problems.push({ id: 'claude-git-env', severity: 'error', message: `.claude/settings.json env does not set ${missing.join(', ')}: an agent's git waits on an editor or prompt it cannot answer`, fix: 'run `hookset init --claude`' });
-  for (const skill of stations.claude.skills) problems.push(...checkSkill(repo, skill));
+  const lock = skillsLock(repo);
+  for (const skill of stations.claude.skills) if (!isLocked(lock, skill)) problems.push(...checkSkill(repo, skill));
+  problems.push(...checkLockedSkills(repo, lock));
   for (const mcp of stations.claude.mcp) problems.push(...checkMcp(repo, mcp));
   return problems;
 }
 
 const readJson = <T>(file: string, fallback: T): T => (existsSync(file) ? (JSON.parse(readText(file)) as T) : fallback);
+/** What `npm run sync` in ofri-peretz/skills writes: the release a repo has, and a hash per skill. */
+interface SkillsLock {
+  release: string;
+  skills: Record<string, string>;
+}
+
+const skillsLock = (repo: string): SkillsLock => readJson(join(repo, '.claude', 'skills.lock'), { release: '', skills: {} });
+
+const isLocked = (lock: SkillsLock, skill: ClaudeSkill): boolean => Object.keys(lock.skills).some((name) => skill.path.startsWith(`.claude/skills/${name}/`));
+
+/** The same hash as `textHash` in ofri-peretz/skills scripts/sync.mjs: a skill's words, without what a formatter rewrites. */
+function skillHash(dir: string): string {
+  const hash = createHash('sha256');
+  const names = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((n) => n.replaceAll('\\', '/'));
+  for (const name of names.sort()) {
+    if (!statSync(join(dir, name)).isFile()) continue;
+    const text = readText(join(dir, name)).replace(/<!-- Vendored from [\s\S]*?-->/g, '');
+    hash.update(`${name}\0${text.replace(/[\s'"`*_|\-,;()]/g, '')}\0`);
+  }
+  return hash.digest('hex');
+}
+
+/** An edited skill only warns: the sync keeps a repo's own edits, so one may be there on purpose. */
+function checkLockedSkills(repo: string, lock: SkillsLock): Problem[] {
+  return Object.entries(lock.skills).flatMap(([name, hash]): Problem[] => {
+    const rel = `.claude/skills/${name}`;
+    const from = `ofri-peretz/skills ${lock.release}`;
+    if (!existsSync(join(repo, rel))) return [{ id: 'skills-lock-missing', severity: 'error', message: `${rel} is missing: .claude/skills.lock lists it from ${from}`, fix: 'restore it with git, or run `npm run sync` in ofri-peretz/skills' }];
+    if (skillHash(join(repo, rel)) === hash) return [];
+    return [{ id: 'skills-lock-edited', severity: 'warning', message: `${rel} differs from ${from}, so a sync leaves it as it is`, fix: 'open a PR with the change in ofri-peretz/skills, or keep it here on purpose' }];
+  });
+}
+
 type McpJson = { mcpServers?: Record<string, unknown> } & Record<string, unknown>;
 
 /** A pack MCP server the repo must run: in .mcp.json as hookset pins it, its index gitignored, enabled in settings.json. */
@@ -509,7 +545,9 @@ export function initRepo(repo: string, pkg: string, options: { force?: boolean; 
     for (const file of stations.claude.files) write(`.claude/hooks/${file}`, readText(join(pkg, 'claude', file)));
     if (!existsSync(join(repo, '.claude', 'hookset.json'))) write('.claude/hookset.json', prettyJson({ ask: [], frozen: [] }));
     // A skill is the repo's to fill in: written once from the template, never overwritten.
-    for (const skill of stations.claude.skills) if (!existsSync(join(repo, skill.path))) write(skill.path, readText(join(pkg, skill.template)));
+    // One that .claude/skills.lock lists comes from ofri-peretz/skills instead.
+    const lock = skillsLock(repo);
+    for (const skill of stations.claude.skills) if (!isLocked(lock, skill) && !existsSync(join(repo, skill.path))) write(skill.path, readText(join(pkg, skill.template)));
     write('.claude/settings.json', mergeSettings(repo, stations));
     if (existsSync(join(repo, '.mcp.json'))) write('.mcp.json', mergeMcp(repo));
     // ponytail: the pack ships no MCP server, so init writes no index ignore; add mergeIgnore back with one.
