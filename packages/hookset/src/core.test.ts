@@ -588,17 +588,18 @@ describe('checkRepo', () => {
   });
 });
 
+const lock = (skills: Record<string, string>): Record<string, string> => ({ '.claude/skills.lock': JSON.stringify({ release: 'v0.1.0', skills }) });
+const synced = (files: Record<string, string>): string => {
+  const dir = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), 'package.json': ALL_SCRIPTS, '.claude/skills/verify/SKILL.md': FILLED_SKILL, ...files });
+  initRepo(dir, PKG, { claude: true });
+  return dir;
+};
+
 describe('skills synced from ofri-peretz/skills', () => {
   // The hash ofri-peretz/skills scripts/sync.mjs gives this same folder: the two must agree.
   const HASH = 'fd0dbdca94be8fad197464c64f67b4698c3a5981c2115029a6acc2e7b285ca74';
   // REFS/a.md sorts before SKILL.md but is read after it, so the hash holds only when the names are sorted.
   const DEMO = { '.claude/skills/demo/SKILL.md': '---\nname: demo\n---\n\n# Demo\n', '.claude/skills/demo/REFS/a.md': '| a | b |\n' };
-  const lock = (skills: Record<string, string>): Record<string, string> => ({ '.claude/skills.lock': JSON.stringify({ release: 'v0.1.0', skills }) });
-  const synced = (files: Record<string, string>): string => {
-    const dir = repo({ 'lefthook.yml': lefthookTemplate(STATIONS, REF), 'package.json': ALL_SCRIPTS, '.claude/skills/verify/SKILL.md': FILLED_SKILL, ...files });
-    initRepo(dir, PKG, { claude: true });
-    return dir;
-  };
 
   it('passes a skill that matches the lock, reformatted or not', () => {
     expect(checkRepo(synced({ ...DEMO, ...lock({ demo: HASH }) }), PKG).problems).toEqual([]);
