@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export type Hook = 'commit-msg' | 'pre-commit' | 'pre-push';
@@ -429,14 +429,16 @@ interface SkillsLock {
   skills: Record<string, string>;
 }
 
-const skillsLock = (repo: string): SkillsLock => readJson(join(repo, '.claude', 'skills.lock'), { release: '', skills: {} });
+// Stryker disable next-line StringLiteral: with no skills no message is built, so the empty release is never read.
+const NO_LOCK: SkillsLock = { release: '', skills: {} };
+const skillsLock = (repo: string): SkillsLock => readJson(join(repo, '.claude', 'skills.lock'), NO_LOCK);
 
 const isLocked = (lock: SkillsLock, skill: ClaudeSkill): boolean => Object.keys(lock.skills).some((name) => skill.path.startsWith(`.claude/skills/${name}/`));
 
 /** The same hash as `textHash` in ofri-peretz/skills scripts/sync.mjs: a skill's words, without what a formatter rewrites. */
 function skillHash(dir: string): string {
   const hash = createHash('sha256');
-  const names = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((n) => n.replaceAll('\\', '/'));
+  const names = readdirSync(dir, { recursive: true }).map((n) => String(n).split(sep).join('/'));
   for (const name of names.sort()) {
     if (!statSync(join(dir, name)).isFile()) continue;
     const text = readText(join(dir, name)).replace(/<!-- Vendored from [\s\S]*?-->/g, '');
