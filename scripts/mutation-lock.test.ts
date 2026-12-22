@@ -431,6 +431,27 @@ describe('the changed lane runs in oxmutate\'s container, not on the host', () =
     }
   });
 
+  it('builds, before those suites run, each workspace package their runners load', () => {
+    // A fresh volume has no dist: the suites died on `linegauge/strip`, then on bellpull behind `spawn.ts`,
+    // in every new worktree (2026-12-22). So this follows the relative imports; `spawn.ts` requires
+    // bellpull at run time, and names it in an `import type`.
+    const [before = '', suites = ''] = readFileSync(join(REPO_ROOT, 'scripts/mutation-container.sh'), 'utf8').split('npx vitest run --root packages/compat-oracle');
+    const src = join(REPO_ROOT, 'packages/compat-oracle/src');
+    const packages = new Set(readdirSync(join(REPO_ROOT, 'packages')));
+    const files = new Set([...suites.split('\n')[0]!.matchAll(/src\/(\w+\.test\.ts)/gu)].map((m) => join(src, m[1]!)));
+    const loaded = new Set<string>();
+    // A Set visits what is added while it is walked.
+    for (const file of files) {
+      for (const [, name] of readFileSync(file, 'utf8').matchAll(/^(?:import .*|\} )from '([^']+)'/gmu)) {
+        if (name!.startsWith('.')) files.add(join(dirname(file), name!.replace(/\.js$/u, '.ts')));
+        else if (packages.has(name!.split('/')[0]!)) loaded.add(name!.split('/')[0]!);
+      }
+    }
+    expect([...loaded].sort()).toEqual(expect.arrayContaining(['bellpull', 'linegauge']));
+    const built = [...before.matchAll(/--workspace (\S+)/gu)].map((m) => m[1]);
+    expect(built, 'build what the compat-oracle suites load, before them, in scripts/mutation-container.sh').toEqual(expect.arrayContaining([...loaded]));
+  });
+
   it('names every path in the run\'s files relative to the package, so they hold inside', () => {
     expect(oxmutateConfig(o)).toMatchObject({ vitest: { configFile: '.mutation/vitest.config.ts' }, jsonReporter: { fileName: '.mutation/report.json' } });
     const wrapper = wrapperConfig('/host/repo/packages/hookset', []);
