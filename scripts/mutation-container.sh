@@ -18,8 +18,8 @@ install)
   # compat-oracle's runner suites install their pinned runners from npm, once per checkout, into
   # node_modules/.cache. The run step has no network, so they are run here once to fill it; without this
   # each install retried until the dry run's limit. mutation-lock.test.ts holds this list to the suites.
-  # Nothing is built yet in a fresh volume, and those runners import linegauge.
-  npm run build --workspace linegauge
+  # Nothing is built yet in a fresh volume, and those runners load these two.
+  npm run build --workspace bellpull --workspace linegauge
   npx vitest run --root packages/compat-oracle src/run.test.ts src/twist.test.ts src/uvu.test.ts -t 'the (tsd|twist|uvu) runner'
   if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
     # ponytail: two worktrees installing the toolchain at the same moment race once per machine; rerun the push.
