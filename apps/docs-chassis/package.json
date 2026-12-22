@@ -38,7 +38,7 @@
     "fumadocs-mdx": "^15.4.10",
     "fumadocs-ui": "^16.17.1",
     "next": "^16.5.3",
-    "posthog-js": "1.467.0",
+    "posthog-js": "1.467.2",
     "react": "^19.3.0"
   },
   "devDependencies": {
