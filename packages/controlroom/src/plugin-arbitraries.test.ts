@@ -17,7 +17,7 @@
  * cannot read. The model below says so in one line rather than hiding it.
  */
 import { canonical } from 'caique/keys';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/plugin-arbitraries.js';
@@ -117,10 +117,10 @@ describe('contract-properties end state · controlroom imports its generated arb
     expect([SCHEMA.$defs.keymaps.additionalProperties.$ref, SCHEMA.$defs.panes.additionalProperties.$ref]).toEqual(['#/$defs/keymap', '#/$defs/pane']);
   });
 
-  it('a raw generated keymap and pane are accepted exactly when caique reads every drawn key spec', () => {
+  it('a raw generated keymap and pane are accepted exactly when caique reads every drawn key spec', async () => {
     let accepted = 0;
     let unread = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(mapKey, keymapValue, paneValue, (name, keymap, pane) => {
         expect(schemaAllowsKeymap(keymap) && schemaAllowsPane(pane)).toBe(true);
         const reads = Object.keys(keymap['keys'] as Dict).every(caiqueReads);
@@ -134,8 +134,8 @@ describe('contract-properties end state · controlroom imports its generated arb
     expect(unread).toBeGreaterThan(0);
   });
 
-  it('controlroom accepts a pane exactly when the schema does', () => {
-    fc.assert(
+  it('controlroom accepts a pane exactly when the schema does', async () => {
+    await fc.assert(
       fc.property(mapKey, drawnPane, (name, pane) => {
         expect(verdict(plugin({ panes: { [name]: pane } }))).toBe(schemaAllowsPane(pane) ? undefined : 'E_PLUGIN_SCHEMA');
       }),
@@ -143,8 +143,8 @@ describe('contract-properties end state · controlroom imports its generated arb
     );
   });
 
-  it('controlroom accepts a keymap exactly when the schema does and caique reads every key spec', () => {
-    fc.assert(
+  it('controlroom accepts a keymap exactly when the schema does and caique reads every key spec', async () => {
+    await fc.assert(
       fc.property(mapKey, drawnKeymap, (name, keymap) => {
         const accepted = schemaAllowsKeymap(keymap) && Object.keys(keymap['keys'] as Dict).every(caiqueReads);
         expect(verdict(plugin({ keymaps: { [name]: keymap } }))).toBe(accepted ? undefined : 'E_PLUGIN_SCHEMA');
@@ -153,10 +153,10 @@ describe('contract-properties end state · controlroom imports its generated arb
     );
   });
 
-  it('what the schema allows is registered under its name, the last of a name winning', () => {
+  it('what the schema allows is registered under its name, the last of a name winning', async () => {
     const allowedKeymap = drawnKeymap.filter((keymap) => schemaAllowsKeymap(keymap) && Object.keys(keymap['keys'] as Dict).every(caiqueReads));
     const allowedPane = drawnPane.filter(schemaAllowsPane);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.dictionary(mapKey, allowedKeymap, { maxKeys: 3 }), fc.dictionary(mapKey, allowedPane, { maxKeys: 3 }), (keymaps, panes) => {
         reset();
         register(plugin({ keymaps, panes }));

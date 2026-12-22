@@ -353,6 +353,22 @@ export default [
     files: ["**/*.test.{ts,tsx,mts,cts,mjs,js}", "**/vitest.config.{ts,mts}", "**/vitest.*.config.{ts,mts}", "**/playwright.config.ts"],
   },
   {
+    // fast-check 5 runs every property asynchronously: `fc.assert(...)` as a bare statement passes
+    // whatever the property does. TypeScript accepts it, so the lint is what catches it.
+    // It has no default export either, so a namespace import is the one form 4 and 5 both take.
+    files: ["**/*.ts", "**/*.mts"],
+    rules: {
+      "import-next/no-namespace": ["error", { ignore: ["fast-check"] }],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
+          message: "fc.assert returns a promise since fast-check 5: await it, or the test passes without checking the property.",
+        },
+      ],
+    },
+  },
+  {
     // Scripts are process entry points; their exit code is their contract (E1). They also
     // sit one level below the repo root, so the workspace-wide configs they lock — the
     // coverage policy, the codecov components — are reached with `../`. That is the

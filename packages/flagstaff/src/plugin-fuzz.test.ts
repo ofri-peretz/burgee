@@ -13,7 +13,7 @@
  * This is also what answers OpenSSF Scorecard's Fuzzing check (alert #29) — the check reads
  * `fast-check` in the tree, and this is the target worth pointing it at.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { PluginError, type PluginErrorCode, register } from './plugin.js';
@@ -43,10 +43,10 @@ const plugintish = fc.record(
 );
 
 describe('R2/U3 · every refusal is a PluginError, whatever is handed in', () => {
-  it('arbitrary input is registered or refused with a code and a fix — never an unhandled throw', () => {
+  it('arbitrary input is registered or refused with a code and a fix — never an unhandled throw', async () => {
     // A corpus that never reaches the catch would pass this forever while testing nothing.
     let refused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(anyJson, plugintish), (input) => {
         try {
           register(input);

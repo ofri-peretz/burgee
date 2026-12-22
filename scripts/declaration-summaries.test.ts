@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -179,7 +179,7 @@ describe('R2 — the rule: the first paragraph and the rendered tags stay', () =
    * The property the rule must hold on any input: the types a consumer compiles are unchanged,
    * no block keeps a second paragraph, and a second pass changes nothing.
    */
-  it('for any block: the types are unchanged, one paragraph and every example are left, and it is idempotent', () => {
+  it('for any block: the types are unchanged, one paragraph and every example are left, and it is idempotent', async () => {
     const word = fc.stringMatching(/^[a-z]{1,6}$/);
     const line = fc.array(word, { minLength: 1, maxLength: 4 }).map((w) => w.join(' '));
     const prose = fc.array(line, { minLength: 1, maxLength: 3 });
@@ -190,7 +190,7 @@ describe('R2 — the rule: the first paragraph and the rendered tags stay', () =
       const body = [...paragraphs.map((p) => p.join('\n')).join('\n\n').split('\n'), ...tags];
       return `/**\n${body.map((l) => (l === '' ? ' *' : ` * ${l}`)).join('\n')}\n */`;
     });
-    fc.assert(
+    await fc.assert(
       fc.property(block, fc.constantFrom('', '    '), (comment, indent) => {
         const text = `export interface I {\n${indent}${comment.split('\n').join(`\n${indent}`)}\n${indent}a: string;\n}\n`;
         const once = summariseDeclaration(text);

@@ -14,7 +14,7 @@
  * it is refused as E_NO_STATIC_PROJECTION, the code that names the missing function. The allowed
  * branch puts functions in those two places and keeps the rest of the draw (`sample`) as written.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/plugin-arbitraries.js';
@@ -61,8 +61,8 @@ describe('contract-properties end state · caique imports its generated arbitrar
     expect(WIDGET.properties.sample.required).toEqual(['running', 'done']);
   });
 
-  it('a raw generated widget is refused as E_NO_STATIC_PROJECTION: the schema cannot draw a function', () => {
-    fc.assert(
+  it('a raw generated widget is refused as E_NO_STATIC_PROJECTION: the schema cannot draw a function', async () => {
+    await fc.assert(
       fc.property(ownKind, widgetValue, (kind, widget) => {
         expect(verdict(plugin(kind, widget))).toBe('E_NO_STATIC_PROJECTION');
       }),
@@ -70,8 +70,8 @@ describe('contract-properties end state · caique imports its generated arbitrar
     );
   });
 
-  it('a widget the schema allows, with its functions, is registered and drawn for its kind', () => {
-    fc.assert(
+  it('a widget the schema allows, with its functions, is registered and drawn for its kind', async () => {
+    await fc.assert(
       fc.property(ownKind, drawable, (kind, widget) => {
         reset();
         register(plugin(kind, widget));
@@ -82,8 +82,8 @@ describe('contract-properties end state · caique imports its generated arbitrar
     );
   });
 
-  it('a widget without the required `static` is refused as E_NO_STATIC_PROJECTION', () => {
-    fc.assert(
+  it('a widget without the required `static` is refused as E_NO_STATIC_PROJECTION', async () => {
+    await fc.assert(
       fc.property(ownKind, drawable, (kind, widget) => {
         const { static: _dropped, ...without } = widget;
         expect(verdict(plugin(kind, without))).toBe('E_NO_STATIC_PROJECTION');
@@ -92,12 +92,12 @@ describe('contract-properties end state · caique imports its generated arbitrar
     );
   });
 
-  it('a `sample` the schema refuses (not an object, or missing running or done) is refused as E_PLUGIN_SCHEMA', () => {
+  it('a `sample` the schema refuses (not an object, or missing running or done) is refused as E_PLUGIN_SCHEMA', async () => {
     const notObject = fc.oneof(fc.string(), fc.integer(), fc.boolean(), fc.constant(null), fc.array(fc.jsonValue()));
     const missingState = fc.constantFrom(...WIDGET.properties.sample.required).chain((field) =>
       fc.dictionary(fc.string().filter((key) => key !== 'running' && key !== 'done'), fc.jsonValue()).map((rest) => ({ ...rest, [field === 'running' ? 'done' : 'running']: 0 })),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(ownKind, drawable, fc.oneof(notObject, missingState), (kind, widget, sample) => {
         expect(verdict(plugin(kind, { ...widget, sample }))).toBe('E_PLUGIN_SCHEMA');
       }),

@@ -14,7 +14,7 @@
  * The generator does not hold to `pattern` (the module's `notGenerated` says so), so `phase` is drawn
  * as any string, and the schema's own pattern, read from the schema, decides which draws it allows.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/plugin-arbitraries.js';
@@ -70,8 +70,8 @@ describe('contract-properties end state · closeout imports its generated arbitr
     expect(SCHEMA.properties.handlers.items.$ref).toBe('#/$defs/handler');
   });
 
-  it('a raw generated handler is refused as E_PLUGIN_SCHEMA: the schema cannot draw a function', () => {
-    fc.assert(
+  it('a raw generated handler is refused as E_PLUGIN_SCHEMA: the schema cannot draw a function', async () => {
+    await fc.assert(
       fc.property(handlerValue, (handler) => {
         expect(verdict(plugin([handler]))).toBe('E_PLUGIN_SCHEMA');
       }),
@@ -79,8 +79,8 @@ describe('contract-properties end state · closeout imports its generated arbitr
     );
   });
 
-  it('with run() a function, closeout accepts a handler exactly when the schema does', () => {
-    fc.assert(
+  it('with run() a function, closeout accepts a handler exactly when the schema does', async () => {
+    await fc.assert(
       fc.property(runnableNearPhase, (handler) => {
         expect(verdict(plugin([handler]))).toBe(schemaAllows(handler) ? undefined : 'E_PLUGIN_SCHEMA');
       }),
@@ -88,8 +88,8 @@ describe('contract-properties end state · closeout imports its generated arbitr
     );
   });
 
-  it('a handler the schema allows is registered and ordered in the phase it names', () => {
-    fc.assert(
+  it('a handler the schema allows is registered and ordered in the phase it names', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.tuple(runnable, allowedPhase), { maxLength: 5 }), (drawn) => {
         reset();
         const handlers = drawn.map(([handler, phase]): Handler => ({ ...handler, phase }));
@@ -105,8 +105,8 @@ describe('contract-properties end state · closeout imports its generated arbitr
     );
   });
 
-  it('a handler without a required field (name or run) is refused as E_PLUGIN_SCHEMA', () => {
-    fc.assert(
+  it('a handler without a required field (name or run) is refused as E_PLUGIN_SCHEMA', async () => {
+    await fc.assert(
       fc.property(runnable, allowedPhase, fc.constantFrom(...HANDLER.required), (handler, phase, field) => {
         const whole: Handler = { ...handler, phase };
         const { [field]: _dropped, ...without } = whole;

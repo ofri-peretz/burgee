@@ -6,7 +6,7 @@
  * last case is a property: any sequence of frames, at any width, leaves the screen holding
  * the last frame and nothing else.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { frameWriter, type Writer } from './loop.js';
@@ -253,8 +253,8 @@ describe('controlroom R3 Â· the frame-writing seam', () => {
   it.each([
     ['of any height', anyFrames],
     ['of one height with a steady last line', steadyFrames],
-  ])('any sequence of frames %s, at any width, leaves exactly the last frame on screen and the cursor at its end', (_, frames) => {
-    fc.assert(
+  ])('any sequence of frames %s, at any width, leaves exactly the last frame on screen and the cursor at its end', async (_, frames) => {
+    await fc.assert(
       fc.property(frames, fc.integer({ min: 3, max: 10 }), (sequence, columns) => {
         const { out, term } = sink(columns);
         const frame = frameWriter(out);

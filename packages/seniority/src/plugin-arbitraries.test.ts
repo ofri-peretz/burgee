@@ -14,7 +14,7 @@
  * it: a raw draw with a `read` is refused. And the schema's description says "exactly one of
  * `values` or `read`", but no keyword holds it: seniority refuses a source with both or neither.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/plugin-arbitraries.js';
@@ -111,8 +111,8 @@ describe('contract-properties end state · seniority imports its generated arbit
     expect([SOURCE.properties.rank.minimum, SOURCE.properties.rank.maximum]).toEqual([RANK.flag + 1, RANK.default - 1]);
   });
 
-  it('a raw generated source is accepted exactly when it gives one answer and draws no read: the schema cannot draw a function', () => {
-    fc.assert(
+  it('a raw generated source is accepted exactly when it gives one answer and draws no read: the schema cannot draw a function', async () => {
+    await fc.assert(
       fc.property(sourceValue, (source) => {
         const expected = source['read'] === undefined && source['values'] !== undefined ? undefined : 'E_PLUGIN_SCHEMA';
         expect(verdict(plugin({ drawn: source }))).toBe(expected);
@@ -121,8 +121,8 @@ describe('contract-properties end state · seniority imports its generated arbit
     );
   });
 
-  it('with read() a function, seniority accepts a source exactly when the schema does and it gives one answer', () => {
-    fc.assert(
+  it('with read() a function, seniority accepts a source exactly when the schema does and it gives one answer', async () => {
+    await fc.assert(
       fc.property(runnableNear, (source) => {
         expect(verdict(plugin({ drawn: source }))).toBe(schemaAllows(source) && oneAnswer(source) ? undefined : 'E_PLUGIN_SCHEMA');
       }),
@@ -130,8 +130,8 @@ describe('contract-properties end state · seniority imports its generated arbit
     );
   });
 
-  it('a source both sides allow is read at the rank it names, sorted against the others', () => {
-    fc.assert(
+  it('a source both sides allow is read at the rank it names, sorted against the others', async () => {
+    await fc.assert(
       fc.property(fc.dictionary(fc.string({ minLength: 1 }), accepted, { maxKeys: 5 }), (drawn) => {
         reset();
         register(plugin(drawn));
@@ -148,8 +148,8 @@ describe('contract-properties end state · seniority imports its generated arbit
     );
   });
 
-  it('a source without its required rank is refused as E_PLUGIN_SCHEMA', () => {
-    fc.assert(
+  it('a source without its required rank is refused as E_PLUGIN_SCHEMA', async () => {
+    await fc.assert(
       fc.property(accepted, (source) => {
         const { rank: _dropped, ...without } = source;
         expect(verdict(plugin({ drawn: without }))).toBe('E_PLUGIN_SCHEMA');

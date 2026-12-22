@@ -14,7 +14,7 @@
  * values are filtered with the schema itself (`check`, the family's walker), so nothing the
  * schema refuses is handed to `validate` as if it were allowed.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/plugin-arbitraries.js';
@@ -46,11 +46,11 @@ describe('contract-properties end state · flagstaff imports its generated arbit
     expect(notGenerated.map(({ keyword }) => keyword)).toEqual(['pattern', 'propertyNames']);
   });
 
-  it('a plugin the schema allows is accepted, or refused only for a newer contract or a static that is no function', () => {
+  it('a plugin the schema allows is accepted, or refused only for a newer contract or a static that is no function', async () => {
     let accepted = 0;
     let newer = 0;
     let notFunction = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(arbitraries['schema value'].filter(allowed), (plugin) => {
         const { contract = CONTRACT, components = {} } = plugin as { contract?: number; components?: Record<string, { static: unknown }> };
         // The schema cannot say a component's `static` is a function (`{}` allows any value): the
@@ -77,8 +77,8 @@ describe('contract-properties end state · flagstaff imports its generated arbit
     expect(notFunction).toBeGreaterThan(0);
   });
 
-  it('a spinner and a border the schema allows are accepted inside a plugin', () => {
-    fc.assert(
+  it('a spinner and a border the schema allows are accepted inside a plugin', async () => {
+    await fc.assert(
       fc.property(arbitraries['spinner value'], arbitraries['border value'], (spinner, border) => {
         const plugin = { name: 'generated', contract: CONTRACT, spinners: { s: spinner }, borders: { b: border } };
         if (allowed(plugin)) expect(verdict(plugin)).toBeUndefined();
@@ -87,8 +87,8 @@ describe('contract-properties end state · flagstaff imports its generated arbit
     );
   });
 
-  it('a spinner with its static projection removed is refused with the code an author reads', () => {
-    fc.assert(
+  it('a spinner with its static projection removed is refused with the code an author reads', async () => {
+    await fc.assert(
       fc.property(arbitraries['spinner value'], (spinner) => {
         const { static: _dropped, ...withoutStatic } = spinner as Record<string, unknown>;
         expect(verdict({ name: 'generated', spinners: { s: withoutStatic } })).toBe('E_NO_STATIC_PROJECTION');

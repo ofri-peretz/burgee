@@ -20,7 +20,7 @@
  * refuses a contract newer than the one it knows (E_PLUGIN_CONTRACT). That is version negotiation,
  * not shape, so the oracle below names it rather than calling it a disagreement.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/plugin-arbitraries.js';
@@ -92,8 +92,8 @@ describe('contract-properties end state · roundel imports its generated arbitra
     expect(NAMES).toHaveLength(10);
   });
 
-  it('a raw generated plugin gets the verdict the schema predicts', () => {
-    fc.assert(
+  it('a raw generated plugin gets the verdict the schema predicts', async () => {
+    await fc.assert(
       fc.property(pluginValue, (plugin) => {
         expect(verdict(plugin)).toBe(expected(plugin));
       }),
@@ -101,8 +101,8 @@ describe('contract-properties end state · roundel imports its generated arbitra
     );
   });
 
-  it('with tokens drawn near the ten names and real colours, roundel accepts exactly what the schema does', () => {
-    fc.assert(
+  it('with tokens drawn near the ten names and real colours, roundel accepts exactly what the schema does', async () => {
+    await fc.assert(
       fc.property(pluginValue, knownContract, tokensOf(nearName, nearColour), (plugin, contract, tokens) => {
         const drawn = { ...plugin, contract, tokens };
         expect(verdict(drawn)).toBe(expected(drawn));
@@ -111,8 +111,8 @@ describe('contract-properties end state · roundel imports its generated arbitra
     );
   });
 
-  it('tokens the schema allows are registered, and the last plugin to name a token wins it', () => {
-    fc.assert(
+  it('tokens the schema allows are registered, and the last plugin to name a token wins it', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.tuple(fc.string({ minLength: 1 }), allowedTokens), { maxLength: 4 }), (drawn) => {
         reset();
         const winner = new Map<string, { value: unknown; from: string }>();
@@ -127,8 +127,8 @@ describe('contract-properties end state · roundel imports its generated arbitra
     );
   });
 
-  it('a plugin without its required name is refused as E_PLUGIN_SCHEMA', () => {
-    fc.assert(
+  it('a plugin without its required name is refused as E_PLUGIN_SCHEMA', async () => {
+    await fc.assert(
       fc.property(allowedTokens, (tokens) => {
         expect(verdict({ contract: CONTRACT, tokens })).toBe('E_PLUGIN_SCHEMA');
       }),

@@ -15,7 +15,7 @@
  * (see `rangeProblem`). linegauge refuses more than the schema there, and only there; the model
  * below says so in one line rather than hiding it.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { arbitraries, notGenerated } from './__fixtures__/plugin-arbitraries.js';
@@ -117,10 +117,10 @@ describe('contract-properties end state · linegauge imports its generated arbit
     expect([OVERRIDE.required, OVERRIDE.additionalProperties, SCHEMA.$defs.widths.additionalProperties.$ref]).toEqual([['ranges', 'columns', 'why'], false, '#/$defs/widthOverride']);
   });
 
-  it('a raw generated override is accepted exactly when every drawn range runs forwards', () => {
+  it('a raw generated override is accepted exactly when every drawn range runs forwards', async () => {
     let accepted = 0;
     let reversed = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(mapKey, overrideValue, (name, override) => {
         expect(schemaAllowsOverride(override)).toBe(true);
         const ok = forwards(override);
@@ -134,8 +134,8 @@ describe('contract-properties end state · linegauge imports its generated arbit
     expect(reversed).toBeGreaterThan(0);
   });
 
-  it('linegauge accepts an override exactly when the schema does and every range runs forwards', () => {
-    fc.assert(
+  it('linegauge accepts an override exactly when the schema does and every range runs forwards', async () => {
+    await fc.assert(
       fc.property(mapKey, drawnOverride, (name, override) => {
         const ok = schemaAllowsOverride(override) && forwards(override);
         expect(verdict(plugin({ widths: { [name]: override } }))).toBe(ok ? undefined : 'E_PLUGIN_SCHEMA');
@@ -144,9 +144,9 @@ describe('contract-properties end state · linegauge imports its generated arbit
     );
   });
 
-  it('what the schema allows is registered under the plugin name, as written', () => {
+  it('what the schema allows is registered under the plugin name, as written', async () => {
     const allowed = drawnOverride.filter((override) => schemaAllowsOverride(override) && forwards(override));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string({ minLength: 1, maxLength: 8 }), fc.dictionary(mapKey, allowed, { minKeys: 1, maxKeys: 3 }), (name, widths) => {
         register({ name, contract: CONTRACT, widths });
         expect(overrides().get(name)).toEqual(widths);
