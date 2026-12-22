@@ -26,7 +26,7 @@ describe('the declarations in .github/rulesets', () => {
 
   it('require the provedone receipt in every code repo but burgee, whose Quality Gate already needs it', () => {
     const receipts = declarations.find((d) => d.ruleset.name === 'Require provedone receipts');
-    expect(receipts?.repos.sort()).toEqual(['blog', 'eslint', 'interlace', 'serverless', 'subagent-gateway']);
+    expect(receipts?.repos.sort()).toEqual(['blog', 'eslint', 'interlace', 'serverless', 'skills', 'subagent-gateway']);
     expect(JSON.stringify(receipts?.ruleset)).toContain('"context":"hookset / provedone receipts"');
     const quality = readFileSync(join(RULESETS_DIR, '..', 'workflows', 'quality.yml'), 'utf8');
     // The receipts step runs inside the `fast` job, and the gate fails when `fast` does. It was a job of
@@ -73,7 +73,7 @@ describe('Protect main', () => {
   // turned every rulesets.yml run on main red (2026-11-25 to 2026-11-26). Re-add it here and in
   // .github/rulesets/ when the repo is public or the plan allows rulesets.
   it('covers every code repo once, never asking for an approving review Claude cannot give itself', () => {
-    expect(protect.flatMap((d) => d.repos).sort()).toEqual(['blog', 'burgee', 'eslint', 'impact-ingest', 'interlace', 'serverless', 'subagent-gateway']);
+    expect(protect.flatMap((d) => d.repos).sort()).toEqual(['blog', 'burgee', 'eslint', 'impact-ingest', 'interlace', 'serverless', 'skills', 'subagent-gateway']);
     for (const d of protect) {
       const pr = (d.ruleset.rules as { type: string; parameters?: { required_approving_review_count?: number } }[]).find((r) => r.type === 'pull_request');
       if (pr !== undefined) expect(pr.parameters?.required_approving_review_count).toBe(0);
