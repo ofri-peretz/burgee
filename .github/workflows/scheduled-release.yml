@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Scheduled Release
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Merging to `main` deploys nothing. The docs sites go live at 7 a.m. and 7 p.m.
+# Eastern, or when someone runs this by hand — and only the sites whose content
+# changed (D-20261223-docs-release-twice-a-day). npm packages are not held:
+# release.yml publishes them on its own, so a site can trail npm by half a day.
+#
+# WHICH SITES: `scripts/stale-docs.mts` compares the commit each live site says
+# it serves with `main`, for every row in `.github/vercel-apps.json`. The table is
+# the only list of sites: adding one adds a row and leaves this file unchanged.
+# The live site is the record of the last release, so a slot GitHub drops or a
+# deploy that fails is picked up by the next run.
+#
+# Monday morning also counts the shared build inputs (the lockfile, turbo.json),
+# which would otherwise redeploy every site for each dependency bump.
+#
+# Why this is not itself the deploy: `deploy-docs.yml` owns the credential, the
+# build and the post-deploy check. This workflow only decides *whether*. It
+# passes `approval=RELEASE_APPROVAL` because it only ever ships `main`, where the
+# merged PR was the human gate; a deploy fired by hand still has to type it.
+#
+# It holds no per-app concurrency group: deploy-docs.yml has the one both paths
+# share, and a job waiting in it here would be the pending run GitHub cancels.
+#
+# By hand:
+#   gh workflow run scheduled-release.yml                  # what changed, now
+#   gh workflow run scheduled-release.yml -f dry_run=true  # only say what would go
+#   gh workflow run scheduled-release.yml -f app=<key>     # and this one regardless
+# ─────────────────────────────────────────────────────────────────────────────
+
+on:
+  schedule:
+    # Two morning lines, so that Monday's can be told apart below. Never both on one day.
+    - cron: "0 7 * * 1"
+      timezone: America/New_York
+    - cron: "0 7 * * 0,2-6"
+      timezone: America/New_York
+    - cron: "0 19 * * *"
+      timezone: America/New_York
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "Also deploy this app key from .github/vercel-apps.json, changed or not."
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Only report which sites would be deployed."
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: scheduled-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  stale:
+    name: Find the sites that changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.compute.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every commit a live site can name has to be here to diff against.
+          fetch-depth: 0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: .nvmrc
+
+      - id: compute
+        name: Compare each live site with this commit
+        env:
+          APP: ${{ inputs.app }}
+          WEEKLY: ${{ github.event.schedule == '0 7 * * 1' }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$APP" ]; then args+=(--app "$APP"); fi
+          if [ "$WEEKLY" = true ]; then args+=(--shared); fi
+          apps=$(node scripts/stale-docs.mts ${args[@]+"${args[@]}"} 2> >(tee -a "$GITHUB_STEP_SUMMARY" >&2))
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Dispatch deploy-docs.yml · ${{ matrix.app }} (production)
+    needs: stale
+    if: needs.stale.outputs.apps != '[]' && !inputs.dry_run && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      # One app's failed dispatch must not cancel another's.
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.stale.outputs.apps) }}
+    permissions:
+      actions: write # dispatch deploy-docs.yml via `gh workflow run`
+    steps:
+      - name: Fire deploy-docs.yml (production)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run deploy-docs.yml \
+            --repo "${{ github.repository }}" \
+            --ref main \
+            -f app=${{ matrix.app }} \
+            -f environment=production \
+            -f ref=${{ github.sha }} \
+            -f approval=RELEASE_APPROVAL

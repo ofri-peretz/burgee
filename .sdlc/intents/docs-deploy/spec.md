@@ -14,7 +14,8 @@ Intent: [`intent.md`](./intent.md). **Status:** review.
   preview|production`): setup action → `vercel pull` → `vercel build` → `vercel deploy
   --prebuilt`, production behind a GitHub Environment `docs-production` with a required
   reviewer.
-- **R3** `.github/workflows/auto-deploy.yml` (`push: main`): computes
+- **R3** (replaced 2026-12-23 by the twice-daily `scheduled-release.yml`,
+  D-20261223-docs-release-twice-a-day) `.github/workflows/auto-deploy.yml` (`push: main`): computes
   `npx turbo run build --filter=docs...[HEAD^1] --dry-run=json` affected set; if `docs`
   is affected, calls the production deploy path; else no-op with a summary line.
 - **R4** Post-deploy verification: fetch the production URL, assert 200 and that the

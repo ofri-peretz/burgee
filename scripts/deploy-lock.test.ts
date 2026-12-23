@@ -37,7 +37,8 @@ import { fileURLToPath } from 'node:url';
  * | :-- | :-- |
  * | `push:` trigger on `deploy-docs.yml` | is reachable only by hand |
  * | `deploymentEnabled: true` | never lets Vercel Git integration deploy on its own |
- * | `if: always()` on the dispatch job | is gated on the turbo-affected verdict |
+ * | `if: always()` on the dispatch job | deploys only changed sites, from main, and not on a dry run |
+ * | `push:` trigger back on `scheduled-release.yml` | fires twice a day and by hand, never on a merge |
  * | production `exit 1` → `::warning::`, `ready=true` falls through | refuses a hand-fired production deploy that nobody confirmed |
  * | delete the `Verify the deployed URL serves this build` step | the four post-deploy cases (no such step) |
  * | delete `NEXT_PUBLIC_BUILD_SHA` from the build step | stamps the very commit it later reads back |
@@ -126,7 +127,7 @@ const load = (file: string): Workflow => loadYaml(text(file)) as Workflow;
 const triggers = (wf: Workflow): string[] => Object.keys((wf.on ?? (wf as Record<string, unknown>)[true as unknown as string] ?? {}) as object);
 
 const deployDocs = load('deploy-docs.yml');
-const autoDeploy = load('auto-deploy.yml');
+const release = load('scheduled-release.yml');
 
 interface Row {
   package: string;
@@ -346,16 +347,16 @@ describe('deploy-docs.yml', () => {
   });
 
   it('serialises every deploy of one host, whoever fired it', () => {
-    // Run 35816373791: a hand-fired production deploy and the one auto-deploy.yml dispatched
+    // Run 35816373791: a hand-fired production deploy and the one scheduled-release.yml dispatched
     // for the same commit sat in different groups — this one was keyed on the ref, and the two
     // pass different refs for one commit — so both ran, the second moved the alias, and the
     // first read back a build that was not its own. One group per app, never per ref or per
     // environment, and never cancelling a deploy mid-upload.
     expect(deployDocs.concurrency?.group, 'deploy-docs.yml has no per-app concurrency group — two deploys of one host race for its alias').toBe('docs-deploy-${{ inputs.app }}');
     expect(deployDocs.concurrency?.['cancel-in-progress']).toBe(false);
-    // auto-deploy.yml only dispatches this workflow. A job there holding the same group would
+    // scheduled-release.yml only dispatches this workflow. A job there holding the same group would
     // be the *pending* run GitHub cancels when a third arrives — dropping a merge's deploy.
-    const autoGroups = [autoDeploy.concurrency?.group ?? '', ...Object.values(autoDeploy.jobs ?? {}).map((job) => JSON.stringify(job.concurrency ?? ''))];
+    const autoGroups = [release.concurrency?.group ?? '', ...Object.values(release.jobs ?? {}).map((job) => JSON.stringify(job.concurrency ?? ''))];
     expect(autoGroups.filter((group) => group.includes('docs-deploy-'))).toEqual([]);
   });
 
@@ -416,7 +417,7 @@ describe('deploy-docs.yml', () => {
     expect(build, 'no step in the deploy job sets NEXT_PUBLIC_BUILD_SHA — nothing stamps the build, so the post-deploy check can only ever fail').toBeDefined();
     expect(build?.env?.NEXT_PUBLIC_BUILD_SHA).toBe(verifyStep.env?.EXPECTED_SHA);
     // And it is the commit that was checked out, not the one the workflow file came
-    // from: `auto-deploy.yml` dispatches `--ref main -f ref=<merge sha>`, so a second
+    // from: `scheduled-release.yml` dispatches `--ref main -f ref=<merge sha>`, so a second
     // merge in the gap makes `github.sha` name a commit this run never built.
     expect(build?.env?.NEXT_PUBLIC_BUILD_SHA).not.toContain('github.sha');
   });
@@ -435,8 +436,8 @@ describe('deploy-docs.yml', () => {
     // deployed one app, they are one owner-only value for ten projects: every app but one
     // deploys into the wrong project, and no reviewer can see it in a diff.
     expect(secretsIn('deploy-docs.yml'), 'deploy-docs.yml reads a secret other than VERCEL_TOKEN').toEqual(['VERCEL_TOKEN']);
-    // auto-deploy.yml only dispatches deploy-docs.yml, with the run's own token.
-    expect(secretsIn('auto-deploy.yml'), 'auto-deploy.yml reads a secret other than the run’s own GITHUB_TOKEN').toEqual(['GITHUB_TOKEN']);
+    // scheduled-release.yml only dispatches deploy-docs.yml, with the run's own token.
+    expect(secretsIn('scheduled-release.yml'), 'scheduled-release.yml reads a secret other than the run’s own GITHUB_TOKEN').toEqual(['GITHUB_TOKEN']);
     expect(deployDocs.jobs?.deploy?.env?.VERCEL_ORG_ID).toBe('${{ needs.preflight.outputs.org_id }}');
     expect(deployDocs.jobs?.deploy?.env?.VERCEL_PROJECT_ID).toBe('${{ needs.preflight.outputs.project_id }}');
   });
@@ -678,31 +679,34 @@ describe('the scoreboard band, which gates the stack’s release', () => {
   });
 });
 
-describe('auto-deploy.yml', () => {
-  it('fires on main and on nothing else', () => {
-    expect(triggers(autoDeploy)).toEqual(['push']);
-    expect((autoDeploy.on as { push: { branches: string[] } }).push.branches).toEqual(['main']);
+describe('scheduled-release.yml', () => {
+  it('fires twice a day and by hand, never on a merge', () => {
+    // D-20261223-docs-release-twice-a-day: a `push:` here is a paid deploy per merge again.
+    expect(triggers(release).toSorted()).toEqual(['schedule', 'workflow_dispatch']);
+    const { schedule } = release.on as { schedule: { cron: string; timezone?: string }[] };
+    expect(schedule.map((s) => s.cron)).toEqual(['0 7 * * 1', '0 7 * * 0,2-6', '0 19 * * *']);
+    // Without the zone the cron is UTC, and the morning release goes out at 2 or 3 a.m.
+    expect(schedule.map((s) => s.timezone)).toEqual(schedule.map(() => 'America/New_York'));
   });
 
-  it('is gated on the turbo-affected verdict, never on always()', () => {
-    // What this does guarantee: the dispatch job cannot be reached unless the `affected`
-    // job computed a non-empty set of apps from turbo's own graph, and no other ref can
-    // reach it at all. What it does NOT guarantee — measured, see the intent — is that a
-    // merge touching only `packages/**` is skipped: the root workspace devDepends on several
-    // packages, so turbo reports every workspace changed, every docs app included. Loosening
-    // this `if:` would remove even the ref gate.
-    expect(autoDeploy.jobs?.deploy?.if).toBe("needs.affected.outputs.apps != '[]'");
-    expect(autoDeploy.jobs?.deploy?.strategy?.matrix?.app).toBe('${{ fromJSON(needs.affected.outputs.apps) }}');
-    const compute = (autoDeploy.jobs?.affected?.steps ?? []).map((s) => s.run ?? '').join('\n');
-    expect(compute).toContain('--filter="...[$BEFORE_SHA]"');
+  it('counts the shared build inputs on the Monday line, which is one of the schedule’s own', () => {
+    const compute = (release.jobs?.stale?.steps ?? []).find((s) => s.id === 'compute');
+    expect(compute?.env?.WEEKLY).toBe("${{ github.event.schedule == '0 7 * * 1' }}");
+    expect(compute?.run).toContain('node scripts/stale-docs.mts');
+  });
+
+  it('deploys only changed sites, from main, and not on a dry run', () => {
+    // Without the ref, a dispatch from a branch would ship that branch's commit to production.
+    expect(release.jobs?.deploy?.if).toBe("needs.stale.outputs.apps != '[]' && !inputs.dry_run && github.ref == 'refs/heads/main'");
+    expect(release.jobs?.deploy?.strategy?.matrix?.app).toBe('${{ fromJSON(needs.stale.outputs.apps) }}');
   });
 
   it('carries the approval a merge has already earned', () => {
     // Constraint 2, the automatic half: the merged PR was the human gate, so the
     // dispatch supplies what a person would have typed.
-    expect(text('auto-deploy.yml')).toContain('-f approval=RELEASE_APPROVAL');
-    expect(text('auto-deploy.yml')).toContain('-f environment=production');
-    expect(text('auto-deploy.yml')).toContain('-f app=${{ matrix.app }}');
+    expect(text('scheduled-release.yml')).toContain('-f approval=RELEASE_APPROVAL');
+    expect(text('scheduled-release.yml')).toContain('-f environment=production');
+    expect(text('scheduled-release.yml')).toContain('-f app=${{ matrix.app }}');
   });
 });
 

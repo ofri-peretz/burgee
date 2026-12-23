@@ -15,9 +15,9 @@
  * copied into a second app — each looks like a convenience, and each makes the tenth
  * package a clone instead of a row. So each is a test here.
  *
- * The claims about *behaviour* — the workflow refusing an unknown app, the affected set
- * mapping onto exactly the right rows — execute the real `run:` block under `bash`, as
- * `deploy-lock.test.ts` does, because a comment satisfies a grep.
+ * The claims about *behaviour* — the workflow refusing an unknown app — execute the real
+ * `run:` block under `bash`, as `deploy-lock.test.ts` does, because a comment satisfies a grep.
+ * Which sites a change reaches is `stale-docs.test.ts`.
  *
  * Proven red, one mutation at a time (2026-09-23):
  *
@@ -28,10 +28,8 @@
  * | 3 | `cp apps/docs/content/docs/gallery.mdx apps/docs-roundel/content/docs/` | no family-wide page exists outside the front door |
  * | 3 | gallery-page.ts's OUT pointed at `apps/docs-roundel` | both generators write into the front door |
  * | 4 | roundel's `src/site.ts` resolves burgee's row | each app resolves its own row's host |
- * | 5 | a `deploy-roundel:` job re-added to auto-deploy.yml | no workflow names an app |
- * | 5 | `case "$ws" in docs) …` restored in the affected step | no workflow names an app |
+ * | 5 | a `deploy-roundel:` job re-added to scheduled-release.yml | no workflow names an app |
  * | — | `jq -e` → `jq` in the resolve step | refuses an app the table does not have |
- * | — | `index([$w])` → a `test($w)` substring match | maps the affected workspaces onto exactly their rows |
  *
  * Criterion 6 is not a test but a diff: the commit that added `apps/docs-roundel` and its row
  * touched nothing under `.github/workflows/`. What makes that stay true is criterion 5's
@@ -387,23 +385,13 @@ describe('criterion 4: each app resolves its own row’s host', () => {
 
 // ─── Criterion 5 ──────────────────────────────────────────────────────────────────────
 
-// One step run per case: four bash runs in one case took 7.4 s alone and passed 30 s in the
-// pre-push root suite, under the 5 s case budget's intent. Each assertion is unchanged.
-const affected = (workspaces: string[]): string[] => {
-  const json = JSON.stringify({ tasks: workspaces.map((p) => ({ package: p, task: 'build' })) });
-  // The dry run's JSON comes in through the environment, so every call shares one stub.
-  const r = runStep(runBlock('affected', 'auto-deploy.yml', 'compute'), { BEFORE_SHA: 'a'.repeat(40), TURBO_DRY_RUN: json }, { npx: `printf '%s' "$TURBO_DRY_RUN"`, git: 'exit 0' });
-  expect(r.status, r.output).toBe(0);
-  return JSON.parse(/^apps=(.*)$/mu.exec(r.githubOutput)?.[1] ?? 'null') as string[];
-};
-
 describe('criterion 5: no workflow names an app', () => {
   const GITHUB = join(REPO_ROOT, '.github');
   const files = walk(GITHUB).filter((f) => f !== TABLE_PATH && /\.(?:ya?ml|md|json)$/u.test(f));
 
   it('finds the workflows it is guarding', () => {
     expect(files.some((f) => f.endsWith('deploy-docs.yml'))).toBe(true);
-    expect(files.some((f) => f.endsWith('auto-deploy.yml'))).toBe(true);
+    expect(files.some((f) => f.endsWith('scheduled-release.yml'))).toBe(true);
   });
 
   it.each(SITES)('%s: its host, project, directory and workspace appear in .github/ only in the table', (_key, row) => {
@@ -438,24 +426,6 @@ describe('criterion 5: no workflow names an app', () => {
       expect(r.githubOutput).toContain(`org_id=${TABLE.orgId}\n`);
     }
   });
-
-  const family = ROWS.find(([, row]) => row.familyPages)!;
-  const sibling = ROWS.find(([, row]) => !row.familyPages)!;
-
-  // The front door's workspace is a prefix of every other app's; a substring match would
-  // deploy all of them for a change to one.
-  executes('maps the affected workspaces onto exactly their rows: the front door alone', () => {
-    expect(affected([family[1].workspace])).toEqual([family[0]]);
-  });
-  executes('maps the affected workspaces onto exactly their rows: one sibling and its package', () => {
-    expect(affected([sibling[1].workspace, sibling[1].package, 'compat-oracle'])).toEqual([sibling[0]]);
-  });
-  executes('maps the affected workspaces onto exactly their rows: no app', () => {
-    expect(affected(['compat-oracle'])).toEqual([]);
-  });
-  executes('maps the affected workspaces onto exactly their rows: every app', () => {
-    expect(affected(ROWS.map(([, row]) => row.workspace)).toSorted()).toEqual(ROWS.map(([key]) => key).toSorted());
-  });
 });
 
 // ─── A pending app is built, and never deployed ───────────────────────────────────────
@@ -478,14 +448,6 @@ describe('a pending app is built, and never deployed', () => {
     const r = runStep(runBlock('preflight', 'deploy-docs.yml', 'app'), { APP: key });
     expect(r.status, `a pending app resolved for deploy: ${r.output}`).not.toBe(0);
     expect(r.githubOutput).not.toContain('project_id=');
-  });
-
-  executes.each(PENDING)('%s: auto-deploy.yml maps its workspace onto no row', (_key, row) => {
-    const json = JSON.stringify({ tasks: [{ package: row.workspace, task: 'build' }, { package: row.package, task: 'build' }] });
-    const r = runStep(runBlock('affected', 'auto-deploy.yml', 'compute'), { BEFORE_SHA: 'a'.repeat(40) }, { npx: `printf '%s' '${json}'`, git: 'exit 0' });
-    expect(r.status, r.output).toBe(0);
-    const apps = JSON.parse(/^apps=(.*)$/mu.exec(r.githubOutput)?.[1] ?? 'null') as string[];
-    expect(apps.filter((app) => PENDING.some(([key]) => key === app))).toEqual([]);
   });
 
   it('no deployed app links to a pending host, which serves nothing yet', () => {
