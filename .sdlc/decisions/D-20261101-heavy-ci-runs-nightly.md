@@ -12,6 +12,10 @@ superseded_by: —
 > machine (Saturday 02:30 local, launchd), and the changed lines are mutated in pre-push. Every row
 > and schedule line below that names `mutation.yml` or the changed-lines job is read through that
 > decision; the rest of this one stands.
+>
+> **Amended 2026-12-23 by [D-20261223-os-cells-and-controls-nightly](./D-20261223-os-cells-and-controls-nightly.md).**
+> The three Node 24 cells report on a pull request without running their suite, and the ratchet
+> grades the real packages there only when the pull request can move that grade.
 
 **The owner, 2026-11-01:** "ensure we're not running heavy tasks during CI-CD, benchmarks, etc
 should be running through a scheduler over night".

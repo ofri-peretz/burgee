@@ -11,7 +11,9 @@
 #
 # Heavy work does not run during CI/CD (D-20261101-heavy-ci-runs-nightly). A pull request and a
 # merge-queue entry get the ratchet and the three Node 24 `matrix` cells — all four are REQUIRED
-# checks on `main` (2026-11-01), so they must report on every PR. The off-Linux controls
+# checks on `main` (2026-11-01), so they must report on every PR. Since
+# D-20261223-os-cells-and-controls-nightly a PR's `matrix` cells report without running a suite, and
+# its ratchet grades the real packages only when the PR can move them. The off-Linux controls
 # (informational) and the `floor` cells (the published suites on Node 22.13 and 26) run
 # nightly at 03:30 UTC, on a dispatch, and on a PR labelled `run-full-ci`. Measured over the last
 # runs before the change: a PR started 13 jobs, about 92 job-minutes; a push to `main` 13 jobs,
@@ -21,12 +23,11 @@
 # `scripts/heavy-ci-nightly-lock.test.ts` holds both halves: the required names report on a PR,
 # and the heavy cells do not start there.
 #
-# On a pull request the `matrix` cells run only the affected packages: each one the PR changed
-# and each one that depends on one, from `scripts/affected.mts` (D-20261012-ci-affected-pr-lanes).
-# A PR that changes no package still starts every cell, and each says so in one step and passes.
-# The schedule, the merge queue, a dispatch and the `run-full-ci` label run everything, as do
-# root changes (workflows, the lockfile, root configs, `scripts/`). The ratchet is never
-# filtered: it grades every host, and the scoreboard is the product.
+# On a pull request the `matrix` cells say where their suite runs and pass: Linux is what `Unit
+# Tests (Turbo)` already runs there, and macOS and Windows run every night. The release PR runs them
+# on the affected packages (`scripts/affected.mts`, D-20261012-ci-affected-pr-lanes); the schedule,
+# the merge queue, a dispatch and the `run-full-ci` label run everything. The ratchet always grades
+# burgee against every host: the scoreboard is the product.
 name: Compatibility
 
 on:
@@ -88,8 +89,33 @@ jobs:
     permissions:
       contents: read
       issues: write # the broken-main reporter below
+      pull-requests: read # the `run-full-ci` label, read back live
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # a pull request's merge commit and its first parent, the base
+      # The real packages' grade moves with the oracle, its vendored suites, the installed versions
+      # and this job, not with our packages' source. Paths that cannot move it are listed, so a new
+      # kind of file grades them. A failed diff fails the step, never skips the grade.
+      - name: Can this change move the real packages' grade?
+        id: controls
+        env:
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ contains(github.event.pull_request.labels.*.name, 'run-full-ci') }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PR_NUMBER" ] && live=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq 'any(.labels[]; .name == "run-full-ci")'); then FULL=$live; fi
+          run=true
+          if [ "$EVENT" = pull_request ] && [ "$FULL" != true ]; then
+            changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            moves=$(grep -vE '^(packages/|apps/|scripts/|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
+            oracle=$(grep -E '^packages/compat-oracle/' <<<"$changed" || true)
+            if [ -z "$moves$oracle" ]; then run=false; fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ "$run" = false ]; then echo "The real packages are not graded here: nothing in this pull request can move them. The nightly run grades them." | tee -a "$GITHUB_STEP_SUMMARY"; fi
       - uses: ./.github/actions/setup
       - name: Build
         id: build
@@ -100,8 +126,10 @@ jobs:
       # Both halves, in the one job that can hold them: `results.json` from the grade
       # above and `results.control.json` from here. The control's numbers are the Linux
       # ones — yargs scores 814 / 816 here and 816 / 816 on the other runners — so this is
-      # the only place the committed page can be compared against a measurement.
+      # the only place the committed page can be compared against a measurement. `compat:page
+      # --check` compares no control column, so it holds with or without this file.
       - name: Grade the real packages, so the page has its control column
+        if: steps.controls.outputs.run == 'true'
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --control 2>&1 | tee -a compat.log
       # C1 — each drop-in against its incumbent's OLDER major, graded by that major's own
@@ -113,6 +141,7 @@ jobs:
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --majors 2>&1 | tee -a compat.log
       - name: Grade the previous majors' real packages
+        if: steps.controls.outputs.run == 'true'
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --majors --control 2>&1 | tee -a compat.log
       # The page went stale in silence once: `flagstaff/cli-table3` was graded 29 / 29 and
@@ -183,6 +212,7 @@ jobs:
     outputs:
       full: ${{ steps.set.outputs.full }}
       packages: ${{ steps.set.outputs.packages }}
+      cells: ${{ steps.set.outputs.cells }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -196,6 +226,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
           FULL: ${{ contains(github.event.pull_request.labels.*.name, 'run-full-ci') }}
+          HEAD_REF: ${{ github.head_ref }}
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
@@ -209,20 +240,26 @@ jobs:
           echo "$set_json"
           echo "full=$(jq -c .full <<<"$set_json")" >> "$GITHUB_OUTPUT"
           echo "packages=$(jq -c .packages <<<"$set_json")" >> "$GITHUB_OUTPUT"
+          # Whether the `matrix` cells run their suite: everywhere but a pull request, and on the
+          # release PR (what it merges is published) or one labelled `run-full-ci`.
+          cells=true
+          if [ "$EVENT" = pull_request ] && [ "$FULL" != true ] && [ "$HEAD_REF" != changeset-release/main ]; then cells=false; fi
+          echo "cells=$cells" >> "$GITHUB_OUTPUT"
 
-  # Every OS on every pull request: `Node 24 · ubuntu-latest`, `· macos-latest` and
+  # Every cell reports on every pull request: `Node 24 · ubuntu-latest`, `· macos-latest` and
   # `· windows-latest` are required checks, and a required check that never reports blocks every
-  # merge. Their informational controls (below) are what moved to the night.
+  # merge. Their suites run there only when `cells` is true (D-20261223-os-cells-and-controls-nightly);
+  # otherwise the cell says so on a Linux runner, so no pull request waits for a macOS machine.
   matrix:
     name: Node ${{ matrix.node }} · ${{ matrix.os }}
     needs: affected
     # Skipped only by a dispatch that picked a `floor` Node; never on a pull request.
     if: ${{ !inputs.node || inputs.node == 'all' || inputs.node == '24' }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.affected.outputs.cells == 'true' && matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
-      FULL: ${{ needs.affected.outputs.full }}
-      PACKAGES: ${{ needs.affected.outputs.packages }}
+      FULL: ${{ needs.affected.outputs.cells == 'true' && needs.affected.outputs.full || 'false' }}
+      PACKAGES: ${{ needs.affected.outputs.cells == 'true' && needs.affected.outputs.packages || '[]' }}
       # Every suite that spreads `timeouts` writes each case's duration and timeout here
       # (windows-lane-holds R1); the last two steps upload it and name the cases past half.
       VITEST_DURATIONS_DIR: ${{ github.workspace }}/vitest-durations
@@ -238,9 +275,12 @@ jobs:
         # (D-20261106-node-22-24-26).
         node: [24]
     steps:
+      - name: Not run on this pull request — this suite runs nightly
+        if: needs.affected.outputs.cells != 'true'
+        run: echo "Nothing was tested on ${{ matrix.os }}. The nightly run tests it and opens an issue when it fails; the run-full-ci label runs it here." | tee -a "$GITHUB_STEP_SUMMARY"
       # Every cell starts and reports, so a PR that changes no package is green here, not absent.
       - name: No package affected — nothing to run on this cell
-        if: env.PACKAGES == '[]'
+        if: needs.affected.outputs.cells == 'true' && env.PACKAGES == '[]'
         run: echo "This pull request changes no package and no file every package consumes; the ratchet and the locks still run."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.PACKAGES != '[]'

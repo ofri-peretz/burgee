@@ -18,7 +18,9 @@
  * Moving them out must not drop them, so both halves are held here.
  *
  * On a pull request the `matrix` cell skips them, because the required `ratchet` job runs the same
- * command on the same runner image. That holds only while `ratchet` does, so it is held here too.
+ * command on the same runner image whenever the change can move the grade
+ * (D-20261223-os-cells-and-controls-nightly; heavy-ci-nightly-lock runs that decision). That holds
+ * only while `ratchet` does, so it is held here too.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,7 +54,7 @@ describe('compat.yml: the off-Linux Controls run outside the graded cell', () =>
     expect(controlsStep(jobs['matrix'])?.if).toMatch(/^github\.event_name != 'pull_request' && /u);
     const ratchet = controlsStep(jobs['ratchet']);
     expect(ratchet, 'ratchet has no Controls step: a pull request is graded without them').toBeDefined();
-    expect(ratchet?.if, 'ratchet must run them on every pull request').toBeUndefined();
+    expect(ratchet?.if, 'only the step that reads the changed paths may skip them').toBe("steps.controls.outputs.run == 'true'");
     expect(ratchet?.['continue-on-error'], 'ratchet must gate on them').toBeUndefined();
   });
 

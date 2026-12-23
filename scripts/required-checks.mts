@@ -146,6 +146,9 @@ function term(t: string, ev: Event): unknown {
       return ev.event_name === 'schedule' ? (ev.schedule ?? null) : null;
     case 'needs.affected.outputs.full':
       return 'true';
+    // The worst case for a runner: a pull request whose cells do not run their suite.
+    case 'needs.affected.outputs.cells':
+      return String(ev.event_name !== 'pull_request' || (ev.labels ?? []).includes('run-full-ci'));
     case 'needs.affected.outputs.packages':
       return '["compat-oracle","burgee"]';
     case 'needs.gate.outputs.run':
