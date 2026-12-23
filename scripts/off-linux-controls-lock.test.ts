@@ -16,6 +16,9 @@
  * So the off-Linux Controls run in a job of their own, `controls`, on the same OSes and Node,
  * informational as before. The `matrix` cell runs them on Linux only, where they are a gate.
  * Moving them out must not drop them, so both halves are held here.
+ *
+ * On a pull request the `matrix` cell skips them, because the required `ratchet` job runs the same
+ * command on the same runner image. That holds only while `ratchet` does, so it is held here too.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,6 +46,14 @@ describe('compat.yml: the off-Linux Controls run outside the graded cell', () =>
     expect(step, 'matrix has no Controls step: Linux lost its gate').toBeDefined();
     expect(step?.if).toContain("matrix.os == 'ubuntu-latest'");
     expect(step?.['continue-on-error'], 'on Linux the Controls are a gate').toBeUndefined();
+  });
+
+  it('the matrix cell skips them on a pull request only, where `ratchet` gates on the same command', () => {
+    expect(controlsStep(jobs['matrix'])?.if).toMatch(/^github\.event_name != 'pull_request' && /u);
+    const ratchet = controlsStep(jobs['ratchet']);
+    expect(ratchet, 'ratchet has no Controls step: a pull request is graded without them').toBeDefined();
+    expect(ratchet?.if, 'ratchet must run them on every pull request').toBeUndefined();
+    expect(ratchet?.['continue-on-error'], 'ratchet must gate on them').toBeUndefined();
   });
 
   it('a `controls` job runs them on macOS and Windows, on the matrix Node, informational', () => {
