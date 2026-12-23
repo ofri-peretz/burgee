@@ -366,3 +366,73 @@ describe("every check main's branch protection requires still reports on a pull 
     expect(names).toEqual(['Node 24 · ubuntu-latest']);
   });
 });
+
+/** Runs one step of compat.yml with `gh`, `git` and `node` stubbed, and returns what it wrote to GITHUB_OUTPUT. */
+function outputOf(job: string, id: string, env: Record<string, string>, stubs: Record<string, string>): string {
+  const steps = (read('compat.yml').jobs[job]?.steps ?? []) as { id?: string; run?: string }[];
+  const dir = scratchDir('compat-step-');
+  for (const [name, out] of Object.entries(stubs)) {
+    writeFileSync(join(dir, `${name}.out`), out);
+    writeFileSync(join(dir, name), `#!/usr/bin/env bash\ncat "${dir}/${name}.out"\n`);
+    chmodSync(join(dir, name), 0o755);
+  }
+  writeFileSync(join(dir, 'step.sh'), String(steps.find((s) => s.id === id)?.run));
+  const r = spawnSync('bash', ['step.sh'], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${dir}${delimiter}${process.env['PATH']}`, PR_NUMBER: '', GITHUB_REPOSITORY: 'o/r', GITHUB_OUTPUT: join(dir, 'output'), GITHUB_STEP_SUMMARY: join(dir, 'summary'), ...env },
+  });
+  expect(r.status, r.stderr).toBe(0);
+  return readFileSync(join(dir, 'output'), 'utf8');
+}
+
+/** The ratchet's decision for a pull request that changes these paths. */
+const controls = (changed: string[], env: Record<string, string> = {}, stubs = {}): string =>
+  outputOf('ratchet', 'controls', { EVENT: 'pull_request', FULL: 'false', ...env }, { git: `${changed.join('\n')}\n`, ...stubs });
+
+describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves off a pull request (D-20261223-os-cells-and-controls-nightly)', () => {
+  const set = { node: '{"full":true,"packages":["burgee"]}' };
+  const cells = (env: Record<string, string>, stubs = {}): string => outputOf('affected', 'set', { FULL: 'false', HEAD_REF: 'fix/x', BASE: 'origin/main', ...env }, { ...set, ...stubs });
+
+  it('a pull request does not run the OS cells, root changes included', () => {
+    expect(cells({ EVENT: 'pull_request' })).toContain('cells=false');
+  });
+
+  it.each([
+    ['the nightly run', { EVENT: 'schedule', HEAD_REF: '' }, {}],
+    ['a queue entry', { EVENT: 'merge_group', HEAD_REF: '' }, {}],
+    ['the release pull request', { EVENT: 'pull_request', HEAD_REF: 'changeset-release/main' }, {}],
+    ['a pull request labelled run-full-ci', { EVENT: 'pull_request', FULL: 'true' }, {}],
+    ['one labelled after it was opened', { EVENT: 'pull_request', PR_NUMBER: '7' }, { gh: 'true' }],
+  ])('%s runs them', (_, env, stubs) => {
+    expect(cells(env, stubs)).toContain('cells=true');
+  });
+
+  it('a cell that runs no suite takes a Linux runner; every other run takes its own OS', () => {
+    const matrix = read('compat.yml').jobs['matrix'] as unknown as { 'runs-on': string; env: Record<string, string>; steps: { if?: string; run?: string }[] };
+    expect(matrix['runs-on']).toBe("${{ needs.affected.outputs.cells == 'true' && matrix.os || 'ubuntu-latest' }}");
+    const pr: Event = { event_name: 'pull_request', labels: [] };
+    expect([evaluate(matrix.env['FULL']!, pr), evaluate(matrix.env['PACKAGES']!, pr)]).toEqual(['false', '[]']);
+    const night: Event = { event_name: 'schedule' };
+    expect([evaluate(matrix.env['FULL']!, night), evaluate(matrix.env['PACKAGES']!, night)]).toEqual(['true', '["compat-oracle","burgee"]']);
+    expect(matrix.steps[0]).toMatchObject({ if: "needs.affected.outputs.cells != 'true'", run: expect.stringContaining('Nothing was tested on') });
+  });
+
+  it('the ratchet skips the real packages when nothing in the pull request can move them', () => {
+    expect(controls(['packages/burgee/src/run.ts', 'apps/docs/x.mdx', '.changeset/a.md', 'README.md'])).toContain('run=false');
+  });
+
+  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
+    expect(controls(['packages/burgee/src/run.ts', path])).toContain('run=true');
+  });
+
+  it('it grades them at night and on a run-full-ci pull request', () => {
+    expect(controls(['README.md'], { EVENT: 'schedule' })).toContain('run=true');
+    expect(controls(['README.md'], { PR_NUMBER: '7' }, { gh: 'true' })).toContain('run=true');
+  });
+
+  it('it always grades burgee, both halves', () => {
+    const steps = (read('compat.yml').jobs['ratchet']?.steps ?? []).filter((s) => /bin\.js(?! .*--control)/u.test(s.run ?? ''));
+    expect(steps.map((s) => s.if)).toEqual([undefined, undefined]);
+  });
+});
