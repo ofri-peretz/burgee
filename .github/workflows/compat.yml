@@ -294,10 +294,13 @@ jobs:
           while IFS= read -r f; do filters+=("$f"); done < <(node -p "JSON.parse(process.env.PACKAGES).map((n) => '--filter=' + n).join('\\n')")
           npx turbo run test "${filters[@]}" --concurrency=${{ matrix.os == 'ubuntu-latest' && '4' || '2' }}
       # The controls grade the real packages through compat-oracle, so only it can move them.
-      # On Linux they are a gate and run here; off Linux they are informational and run in the
-      # `controls` job below, so they do not spend this cell's 30 minutes.
+      # On Linux they are a gate. On a pull request the required `ratchet` job already runs this
+      # command, and the two printed the same 47 grade lines in 15 of 15 runs, so this copy (465 s
+      # median) runs everywhere but there: nightly it grades the newest Node 24, `ratchet` .nvmrc's.
+      # Off Linux they are informational and run in the `controls` job below, so they do not spend
+      # this cell's 30 minutes.
       - name: Controls (gate on Linux)
-        if: matrix.os == 'ubuntu-latest' && (env.FULL == 'true' || contains(fromJSON(env.PACKAGES), 'compat-oracle'))
+        if: github.event_name != 'pull_request' && matrix.os == 'ubuntu-latest' && (env.FULL == 'true' || contains(fromJSON(env.PACKAGES), 'compat-oracle'))
         run: node packages/compat-oracle/dist/bin.js --control --progress
       # cli-foundation-stack Y4: has this Node absorbed a foundation layer? Each layer's vectors
       # against the builtin it composes, alone (`scripts/absorption-probe.ts`). Reported, never
