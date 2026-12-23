@@ -18,7 +18,7 @@ inputs:
     required: false
     default: "true"
   next-cache:
-    description: Restore + save every docs app's .next/cache. "true" for jobs that build the docs.
+    description: Restore every docs app's .next/cache, and save it on main. "true" for jobs that build the docs.
     required: false
     default: "false"
   node-modules-cache:
@@ -91,13 +91,26 @@ runs:
           turbo-${{ runner.os }}-test-
           turbo-${{ runner.os }}-
 
-    - name: Restore Next.js build cache
-      if: inputs.next-cache == 'true'
+    # Only main saves. A pull request's copy (about 300 MB) can be restored by that pull request
+    # alone, and those copies helped keep the repository over GitHub's 10 GB, which evicts the
+    # caches every run starts from. scripts/turbo-cache-lock.test.ts.
+    - name: Restore Next.js build cache, save it after the job
+      if: inputs.next-cache == 'true' && github.ref == 'refs/heads/main'
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         # Every app, one glob: a path per app would be an edit here per app, which
         # is exactly what `.github/vercel-apps.json` exists to prevent. It costs a
         # little cache precision — any app's change busts every app's cache.
+        path: apps/*/.next/cache
+        key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/**/*.[jt]s', 'apps/**/*.[jt]sx', 'apps/**/*.mdx', 'apps/**/*.md') }}
+        restore-keys: |
+          nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+          nextjs-${{ runner.os }}-
+
+    - name: Restore Next.js build cache
+      if: inputs.next-cache == 'true' && github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      with:
         path: apps/*/.next/cache
         key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/**/*.[jt]s', 'apps/**/*.[jt]sx', 'apps/**/*.mdx', 'apps/**/*.md') }}
         restore-keys: |
