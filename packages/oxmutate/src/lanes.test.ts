@@ -70,6 +70,7 @@ describe('changedLines runs git diff against a ref', () => {
     writeFileSync(path.join(repo, 'a.ts'), 'one\nTWO\nthree\nfour\n');
     expect(await changedLines(repo, 'HEAD')).toEqual(new Map([['a.ts', [[2, 2], [4, 4]]]]));
   });
+
   it('selects the changed lines when the project is a subdirectory of the repository', async () => {
     const project = path.join(repo, 'packages/ui');
     mkdirSync(path.join(project, 'src'), { recursive: true });
