@@ -59,3 +59,20 @@ describe('the Turbo cache in the setup action', () => {
     expect(Object.keys(jobs)).toEqual(expect.arrayContaining(['test', 'build', 'typecheck', 'coverage']));
   });
 });
+
+/** A pull request's copy serves that pull request alone; those copies were 883 MB on 2026-12-23. */
+describe('the Next.js cache in the setup action', () => {
+  const next = steps.filter((step) => step.with?.['path'] === 'apps/*/.next/cache');
+
+  it('is saved on main only, and restored everywhere else', () => {
+    expect(next.map((step) => [step.uses?.split('@')[0], step.if])).toEqual([
+      ['actions/cache', `inputs.next-cache == 'true' && github.ref == 'refs/heads/main'`],
+      ['actions/cache/restore', `inputs.next-cache == 'true' && github.ref != 'refs/heads/main'`],
+    ]);
+  });
+
+  it('is restored under the keys main saves it with', () => {
+    const [saver, reader] = next;
+    expect(reader?.with).toEqual(saver?.with);
+  });
+});
