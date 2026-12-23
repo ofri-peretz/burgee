@@ -1,5 +1,11 @@
 # oxmutate
 
+## 2.19.7
+
+### Patch Changes
+
+- [#2155](https://github.com/ofri-peretz/burgee/pull/2155) [`d14223d`](https://github.com/ofri-peretz/burgee/commit/d14223d118a2d143d4257f69e6bbf9aa8e4b5c40) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `--since` selects the changed lines when the project is a subdirectory of the repository; it selected no mutant and passed. The git settings `diff.relative`, `diff.noprefix` and `diff.mnemonicPrefix` no longer change what `--since` selects, and `diff.relative` no longer hides changed tests from `--frozen-oracle`. A `--since` run that selects no mutant although the project has changed lines now says so on stderr.
+
 ## 2.19.6
 
 ### Patch Changes
