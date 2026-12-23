@@ -244,6 +244,14 @@ jobs:
         run: echo "This pull request changes no package and no file every package consumes; the ratchet and the locks still run."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.PACKAGES != '[]'
+      # The checkout is on D: and Windows' default temp directory is on C:, the runner's slow disk.
+      # Four root locks install the packed family into it, and they took 144 to 236 s each here
+      # against under 45 s on Linux (run 51203732889). The nightly `floor` and `controls` cells keep
+      # the default, so a suite whose temp directory is on another drive still runs every night.
+      - name: Temp directory on the checkout's drive (Windows)
+        if: runner.os == 'Windows' && env.PACKAGES != '[]'
+        shell: bash
+        run: printf 'TEMP=%s\nTMP=%s\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
       # The shared setup action pins Node from .nvmrc; a matrix needs the version varied,
       # so this job installs Node directly.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
