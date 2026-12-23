@@ -35,7 +35,7 @@ type Job = { name?: string; needs?: string | string[]; if?: string };
 const jobs = (loadYaml(readFileSync(WORKFLOW, 'utf8')) as { jobs: Record<string, Job> }).jobs;
 
 // `mutation` left with D-20261101-no-mutation-in-gha: the changed lines are mutated in pre-push.
-const HEAVY = ['test', 'build', 'typecheck', 'coverage'] as const;
+const HEAVY = ['test', 'locks', 'build', 'typecheck', 'coverage'] as const;
 const AGGREGATE = 'quality-full-gate';
 
 interface Event {

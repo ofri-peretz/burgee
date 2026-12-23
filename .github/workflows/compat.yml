@@ -76,10 +76,19 @@ permissions:
   contents: read
 
 jobs:
-  ratchet:
-    name: Ratchet · each host's suite against burgee
+  # The ratchet's four grades on three runners at once (D-20261223-ratchet-in-parallel): one after
+  # another they took 898 s (median) and finished last on every pull request. Runners, not
+  # processes on one runner: some vendored suites kill a case at a fixed 1000 ms. burgee's two
+  # grades stay together because the page check reads both from one `results.json`. `ratchet`
+  # below reads the result and reports the required context.
+  grade:
+    name: Grade · ${{ matrix.part }}
     # A dispatch that picks a cell is a measurement of that cell, not a grade.
     if: ${{ (!inputs.os || inputs.os == 'all') && (!inputs.node || inputs.node == 'all') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [burgee, real packages, real previous majors]
     runs-on: ubuntu-latest
     # 30, not 20: ink 8's suite is 1,309 cases run one file at a time with 78 of them in a
     # PTY, measured at 268 s for the control and 115 s for the drop-in on darwin, and ink 6.8
@@ -88,7 +97,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      issues: write # the broken-main reporter below
       pull-requests: read # the `run-full-ci` label, read back live
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +107,7 @@ jobs:
       # kind of file grades them. A failed diff fails the step, never skips the grade.
       - name: Can this change move the real packages' grade?
         id: controls
+        if: matrix.part != 'burgee'
         env:
           EVENT: ${{ github.event_name }}
           FULL: ${{ contains(github.event.pull_request.labels.*.name, 'run-full-ci') }}
@@ -117,31 +126,32 @@ jobs:
           echo "run=$run" >> "$GITHUB_OUTPUT"
           if [ "$run" = false ]; then echo "The real packages are not graded here: nothing in this pull request can move them. The nightly run grades them." | tee -a "$GITHUB_STEP_SUMMARY"; fi
       - uses: ./.github/actions/setup
+        if: matrix.part != 'real packages' || steps.controls.outputs.run == 'true'
       - name: Build
         id: build
+        if: matrix.part != 'real packages' || steps.controls.outputs.run == 'true'
         run: npx turbo run build --filter='./packages/*'
       - name: Grade burgee (fails below baseline)
+        if: matrix.part == 'burgee'
         shell: bash
         run: node packages/compat-oracle/dist/bin.js 2>&1 | tee compat.log
-      # Both halves, in the one job that can hold them: `results.json` from the grade
-      # above and `results.control.json` from here. The control's numbers are the Linux
-      # ones — yargs scores 814 / 816 here and 816 / 816 on the other runners — so this is
-      # the only place the committed page can be compared against a measurement. `compat:page
-      # --check` compares no control column, so it holds with or without this file.
-      - name: Grade the real packages, so the page has its control column
-        if: steps.controls.outputs.run == 'true'
+      # The proof that the gate works: each host's suite against its own package. `compat:page
+      # --check` compares no control column, so the burgee part holds without this result.
+      - name: Grade the real packages
+        if: matrix.part == 'real packages' && steps.controls.outputs.run == 'true'
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --control 2>&1 | tee -a compat.log
       # C1 — each drop-in against its incumbent's OLDER major, graded by that major's own
       # suite (`PREVIOUS_MAJORS` in hosts.ts: commander 14, yargs 17). Same ratchet, same
-      # control, same Linux runner as the two steps above, and before the page check because
-      # the page carries these rows. `SUPPORTED_MAJORS` in burgee's compat.ts claims an older
-      # major only when this grades it level; `scripts/supported-majors-lock.test.ts` holds that.
+      # runner as the grade above, and before the page check because the page carries these rows.
+      # `SUPPORTED_MAJORS` in burgee's compat.ts claims an older major only when this grades it
+      # level; `scripts/supported-majors-lock.test.ts` holds that.
       - name: Grade burgee against the previous majors (C1, fails below baseline)
+        if: matrix.part == 'burgee'
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --majors 2>&1 | tee -a compat.log
       - name: Grade the previous majors' real packages
-        if: steps.controls.outputs.run == 'true'
+        if: matrix.part == 'real previous majors' && steps.controls.outputs.run == 'true'
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --majors --control 2>&1 | tee -a compat.log
       # The page went stale in silence once: `flagstaff/cli-table3` was graded 29 / 29 and
@@ -149,26 +159,45 @@ jobs:
       # measured, merged, and never regenerated. `bench:page` has had this check since it
       # was written; this is the same check on the other generated page.
       - name: The published page is the one these results generate
+        if: matrix.part == 'burgee'
         run: npm run compat:page -- --check
       # The same check on /docs/weight, which is measured from this build's `dist/`. Its own
       # lock only asked that every subpath have a row, so #1139 added 5 B to every commander
       # entry and the page, and the `OVER_INCUMBENT` ratchet read from it, kept the old number.
-      # It compares every line but the generation stamp. About 40 s of esbuild.
+      # It compares every line but the generation stamp. About 40 s of esbuild, on the part with
+      # the least to grade.
       - name: The published weight page is the one this build generates
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'real previous majors' && steps.build.outcome == 'success' }}
         run: npm run weight:page -- --check
       - name: Summary
         if: always()
         run: |
-          { echo '## Compatibility'; echo; echo '```'; cat compat.log || echo '(no output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## Compatibility · ${{ matrix.part }}'; echo; echo '```'; cat compat.log || echo '(no output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        if: always() && matrix.part == 'burgee'
         with:
           name: compat-results
           path: packages/compat-oracle/results.json
           if-no-files-found: ignore
           retention-days: 30
 
+  ratchet:
+    name: Ratchet · each host's suite against burgee
+    needs: grade
+    # `always()`: a failed part would otherwise skip this job, and a skipped required check passes.
+    if: ${{ always() && (!inputs.os || inputs.os == 'all') && (!inputs.node || inputs.node == 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # the broken-main reporter below
+    steps:
+      - name: Every part graded, and none fell
+        env:
+          GRADE: ${{ needs.grade.result }}
+        run: |
+          echo "grade: $GRADE"
+          [ "$GRADE" = success ]
       # This job going red on main used to notify nobody. On 2026-09-10 it failed on the
       # #197 merge at 14:44 and main stayed red until #199 — noticed only because #191,
       # #195 and #198 all went red on a job none of them had touched, which reads as
@@ -184,6 +213,7 @@ jobs:
         if: failure() && github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
         run: |

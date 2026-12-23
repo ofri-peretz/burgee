@@ -11,7 +11,7 @@
  * So: adding an entry point means the page grows with it. A subpath published and unmeasured is
  * a surface nobody has priced, and it is exactly how `flagstaff` came to publish thirteen.
  *
- * The `--check` half is `subpath-weight.ts`'s own, run by compat.yml's required `ratchet` job
+ * The `--check` half is `subpath-weight.ts`'s own, run by compat.yml's `grade` job, which the required `ratchet` reads,
  * after its build: it regenerates into memory and exits non-zero when any line but the
  * generation stamp differs, which is what makes *do not edit by hand* true rather than
  * aspirational. This file checks the cheaper, more important property — that
@@ -230,7 +230,7 @@ describe('the per-subpath weight page', () => {
 
 /**
  * The page matches the build, not just the list of subpaths. `npm run weight:page -- --check`
- * runs after the build in compat.yml's required `ratchet` job; this holds what it compares.
+ * runs after the build in compat.yml's `grade` job, which the required `ratchet` reads; this holds what it compares.
  * #1139 added 5 B to every commander entry and the page kept the old numbers: `burgee/commander/v14`
  * sat at 56,002 B against a page and a ratchet of 55,997, and nothing failed.
  */
@@ -264,12 +264,12 @@ describe('the weight page check compares every measured line, and ignores a lega
     expect(staleRows('a\nb\n', 'a\n')).toEqual(['page: b\n  this build: ', 'page: \n  this build: (nothing)']);
   });
 
-  it('is run by a required job, after that job builds', () => {
+  it('is run by a job the required ratchet reads, after that job builds', () => {
     const workflow = readFileSync(join(REPO_ROOT, '.github/workflows/compat.yml'), 'utf8');
-    const ratchet = workflow.slice(workflow.indexOf('  ratchet:'), workflow.indexOf('\n  affected:'));
-    const build = ratchet.indexOf("npx turbo run build --filter='./packages/*'");
-    const check = ratchet.indexOf('npm run weight:page -- --check');
-    expect(build, 'the ratchet job builds the packages').toBeGreaterThan(-1);
-    expect(check, 'the ratchet job runs `npm run weight:page -- --check`').toBeGreaterThan(build);
+    const grade = workflow.slice(workflow.indexOf('\n  grade:'), workflow.indexOf('\n  ratchet:'));
+    const build = grade.indexOf("npx turbo run build --filter='./packages/*'");
+    const check = grade.search(/matrix\.part == 'real previous majors' .*\n\s+run: npm run weight:page -- --check/u);
+    expect(build, 'the grade job builds the packages').toBeGreaterThan(-1);
+    expect(check, 'one part of the grade job runs `npm run weight:page -- --check`').toBeGreaterThan(build);
   });
 });

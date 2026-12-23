@@ -52,9 +52,9 @@ describe('compat.yml: the off-Linux Controls run outside the graded cell', () =>
 
   it('the matrix cell skips them on a pull request only, where `ratchet` gates on the same command', () => {
     expect(controlsStep(jobs['matrix'])?.if).toMatch(/^github\.event_name != 'pull_request' && /u);
-    const ratchet = controlsStep(jobs['ratchet']);
+    const ratchet = controlsStep(jobs['grade']);
     expect(ratchet, 'ratchet has no Controls step: a pull request is graded without them').toBeDefined();
-    expect(ratchet?.if, 'only the step that reads the changed paths may skip them').toBe("steps.controls.outputs.run == 'true'");
+    expect(ratchet?.if, 'only the step that reads the changed paths may skip them').toBe("matrix.part == 'real packages' && steps.controls.outputs.run == 'true'");
     expect(ratchet?.['continue-on-error'], 'ratchet must gate on them').toBeUndefined();
   });
 
