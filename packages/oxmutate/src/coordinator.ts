@@ -31,7 +31,7 @@ import { flakyCandidates } from './flaky.js';
 import { freshIsCheaper, staticFreshIsCheaper } from './fresh-first.js';
 import type { FrozenOracle } from './frozen.js';
 import { createGovernor } from './governor.js';
-import { changedLines, parseMutateSpec, shardOf, touches, withinRange, type MutateRange } from './lanes.js';
+import { changedLines, nothingSelected, parseMutateSpec, shardOf, touches, withinRange, type MutateRange } from './lanes.js';
 import { cgroupLimit, ceilingOf, memoryAvailable } from './memory.js';
 import { native, type NativeMutant } from './native.js';
 import { startProgress } from './progress.js';
@@ -436,6 +436,8 @@ export async function run(options: Options): Promise<RunResult> {
 
     const changed = options.since ? await changedLines(root, options.since) : undefined;
     const mutants: MutantResult[] = [];
+    /** Mutants the lane selected before `--shard` split them: a shard may own none of a small change. */
+    let selected = 0;
     const trackedIds = new Set<string>();
     /** Source files holding a tracked static mutant (`static.readers`). */
     const trackedSources = new Set<string>();
@@ -450,6 +452,7 @@ export async function run(options: Options): Promise<RunResult> {
       for (const m of f.mutants) {
         if (changed && !touches(changed, f.path, m.start.line, m.end.line)) continue;
         if (ranges && !ranges.some((r) => withinRange(r, m.start, m.end))) continue;
+        selected++;
         if (options.shard && shardOf(m.id, options.shard.count) !== options.shard.index) continue;
         const off = offs.find((d) => d.line === m.start.line && (d.mutators === 'all' || d.mutators.includes(m.mutatorName)));
         const inRange = ranged.reasonFor(m.start.line, m.mutatorName);
@@ -473,6 +476,8 @@ export async function run(options: Options): Promise<RunResult> {
     if (directiveErrors.length) throw new InstrumentFault(directiveErrors.join('\n'));
     stats.files = files.length;
     stats.mutants = mutants.length;
+    // The frozen oracle's second run (`testOverrides`) selects the same mutants: said once.
+    if (options.since && changed && selected === 0 && !options.testOverrides) stderr.write(nothingSelected(options.since, changed) ?? '');
     const mapFile = path.join(work, 'instrumented.json');
     // The frozen oracle's base-ref test files ride along in the same map (frozen.ts).
     writeFileSync(mapFile, JSON.stringify({ ...codeMap, ...options.testOverrides }));

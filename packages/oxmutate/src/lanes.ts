@@ -11,13 +11,18 @@ import { ambientRuntime, run } from 'bellpull';
 export type LineRanges = Map<string, [number, number][]>;
 
 const NEW_FILE = '+++ ';
+/** How many changed files the message of an empty lane names. */
+const FILES_SHOWN = 3;
 /** FNV-1a 32-bit parameters. */
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
-/** Added or changed line ranges per repository-relative path, new side. */
+/**
+ * Added or changed line ranges per path relative to `root`, new side. The project may be a
+ * subdirectory of the repository, and the user's `diff.*` settings must not change the paths.
+ */
 export async function changedLines(root: string, base: string): Promise<LineRanges> {
-  const diff = await run('git', ['diff', '-U0', '--no-color', '--no-ext-diff', base, '--'], { cwd: root, runtime: ambientRuntime() });
+  const diff = await run('git', ['diff', '-U0', '--no-color', '--no-ext-diff', '--relative', '--src-prefix=a/', '--dst-prefix=b/', base, '--'], { cwd: root, runtime: ambientRuntime() });
   if (!diff.ok) throw new Error(`git diff ${base} failed: ${diff.stderr.trim()}. fix: pass a ref this checkout has (fetch it first in CI)`);
   return parseDiff(diff.stdout);
 }
@@ -40,6 +45,12 @@ export function parseDiff(diff: string): LineRanges {
     (out.get(file) ?? out.set(file, []).get(file))?.push([start, start + count - 1]);
   }
   return out;
+}
+
+/** What a `--since` run that selected no mutant says, or nothing when the change added no line here. */
+export function nothingSelected(base: string, ranges: LineRanges): string | undefined {
+  if (ranges.size === 0) return undefined;
+  return `oxmutate: --since ${base} selected no mutant, though the diff changes lines in ${String(ranges.size)} file(s) of this project (${[...ranges.keys()].slice(0, FILES_SHOWN).join(', ')}). fix: if one of them should be mutated, check that \`mutate\` matches it\n`;
 }
 
 export function touches(ranges: LineRanges, file: string, startLine: number, endLine: number): boolean {

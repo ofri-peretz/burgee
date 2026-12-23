@@ -43,7 +43,7 @@ async function git(root: string, args: string[]): Promise<{ ok: boolean; out: st
 export async function frozenOracle(head: RunResult, base: string): Promise<FrozenOracle> {
   const root = head.root;
   const top = (await git(root, ['rev-parse', '--show-toplevel'])).out.trim() || root;
-  const diff = await git(root, ['diff', '--name-only', base, '--']);
+  const diff = await git(root, ['diff', '--name-only', '--no-relative', base, '--']);
   if (!diff.ok) throw new Error(`git diff ${base} failed. fix: pass a ref this checkout has (fetch it first in CI)`);
   const changed = new Set(diff.out.split('\n').filter(Boolean).map((f) => path.join(top, f)));
   const testFiles = [...new Set(head.tests.map((t) => t.file))].filter((f) => changed.has(f));
