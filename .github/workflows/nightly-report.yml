@@ -77,7 +77,7 @@ jobs:
             BODY=$(printf 'The nightly OS × Node run on `%s` failed: Node 24 cells `%s`, Node-floor published suites `%s`. The Node-floor cells no longer run on a pull request, so this is where a Node 22.13 or 26 regression shows; a red Node 24 cell here is main drifting under green PRs. A PR labelled `run-full-ci` re-runs them all.' "$SHA" "$MATRIX" "$FLOOR")
           fi
           if [ -n "$UNFINISHED" ]; then
-            BODY+="${BODY:+$'\n\n'}"$(printf 'Part of the nightly OS × Node run on `%s` has no result. Did not finish: %s. GitHub cancelled these jobs because they hit their time limit or never got a runner, so this is not a regression; the run says which.' "$SHA" "$UNFINISHED")
+            BODY+="${BODY:+$'\n\n'}"$(printf 'Part of the nightly OS × Node run on `%s` has no result. Did not finish: %s. GitHub reports these jobs as cancelled, usually because they hit their time limit or never got a runner, so this is a missing reading, not a regression; the run says which.' "$SHA" "$UNFINISHED")
           fi
           BODY+=$(printf '\n\n[Run](%s)' "$RUN_URL")
           EXISTING=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
@@ -134,7 +134,7 @@ jobs:
             BODY=$(printf 'The nightly benchmark run on `%s` failed: cheap axes `%s`, N10 floor `%s`, contractdiff props on the corpus `%s`, contractdiff against its competitors `%s`. Cold start, runtime and the compat suite no longer gate a pull request, so this is where their regressions show up; a props failure is a counterexample in the validator, normaliser or classifier, with its seed in the run'"'"'s props-corpus artifact.' "$SHA" "$CHEAP" "$FLOOR" "$PROPS" "$DIFF")
           fi
           if [ -n "$UNFINISHED" ]; then
-            BODY+="${BODY:+$'\n\n'}"$(printf 'Part of the nightly benchmark run on `%s` has no result. Did not finish: %s. GitHub cancelled these jobs because they hit their time limit or never got a runner, so this is not a regression; the run says which.' "$SHA" "$UNFINISHED")
+            BODY+="${BODY:+$'\n\n'}"$(printf 'Part of the nightly benchmark run on `%s` has no result. Did not finish: %s. GitHub reports these jobs as cancelled, usually because they hit their time limit or never got a runner, so this is a missing reading, not a regression; the run says which.' "$SHA" "$UNFINISHED")
           fi
           BODY+=$(printf '\n\n[Run](%s)' "$RUN_URL")
           EXISTING=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')

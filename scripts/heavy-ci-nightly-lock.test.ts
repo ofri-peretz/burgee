@@ -271,20 +271,21 @@ describe.skipIf(process.platform === 'win32')('what a night opens', () => {
   const FLOOR_CELL = 'Node 22.13.0 · macos-latest · published suites';
   const DIFF = 'contractdiff against its competitors';
 
-  it('a nightly job that never finished is reported', () => {
-    for (const [reporter, night, job, title] of [
-      ['compat', COMPAT, FLOOR_CELL, 'Nightly compatibility matrix failed'],
-      ['compat', COMPAT, 'Node 24 · macos-latest', 'Nightly compatibility matrix failed'],
-      ['bench', BENCH, DIFF, 'Nightly benchmarks failed'],
-    ] as const) {
-      const cancelled = { ...night, [job]: 'cancelled' };
-      const opened = reported(reporter, cancelled);
-      expect(opened, `${reporter}: ${job}`).toContain(`issue create --title ${title}`);
-      expect(opened).toContain(`Did not finish: \`${job}\`.`);
-      expect(opened).toContain('not a regression');
-      expect(opened, 'an unfinished night reads as a failed one').not.toContain('` failed: ');
-      expect(reported(reporter, cancelled, '12')).toContain('issue comment 12 ');
-    }
+  // Every watched job, so one dropped from the step's pattern is seen.
+  it.each([
+    { reporter: 'compat', night: COMPAT, job: 'Node 24 · macos-latest', title: 'Nightly compatibility matrix failed' },
+    { reporter: 'compat', night: COMPAT, job: FLOOR_CELL, title: 'Nightly compatibility matrix failed' },
+    ...Object.keys(BENCH).map((job) => ({ reporter: 'bench', night: BENCH, job, title: 'Nightly benchmarks failed' })),
+  ])('a nightly job that never finished is reported: $job', ({ reporter, night, job, title }) => {
+    const opened = reported(reporter, { ...night, [job]: 'cancelled' });
+    expect(opened).toContain(`issue create --title ${title}`);
+    expect(opened).toContain(`Did not finish: \`${job}\`.`);
+    expect(opened).toContain('not a regression');
+    expect(opened, 'an unfinished night reads as a failed one').not.toContain('` failed: ');
+  });
+
+  it('a second unfinished night comments on the open issue', () => {
+    expect(reported('compat', { ...COMPAT, [FLOOR_CELL]: 'cancelled' }, '12')).toContain('issue comment 12 ');
   });
 
   it('a night with a failed job and an unfinished one says both', () => {
