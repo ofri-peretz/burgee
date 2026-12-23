@@ -203,7 +203,8 @@ a line of it changes, the change is named.
   `deploy-docs-${{ inputs.app }}-${{ inputs.environment }}-${{ inputs.ref || github.ref }}`
   so two apps deploy in parallel and the same app never overlaps itself.
 
-- **R9** `auto-deploy.yml` becomes one matrix. Its `affected` job intersects turbo's output
+- **R9** (replaced 2026-12-23 by `scheduled-release.yml`, still one matrix over the table,
+  D-20261223-docs-release-twice-a-day) `auto-deploy.yml` becomes one matrix. Its `affected` job intersects turbo's output
   with the table's `workspace` values and emits a JSON array of app keys:
 
   ```bash

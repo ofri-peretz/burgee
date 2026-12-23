@@ -59,13 +59,13 @@ on:
 
 concurrency:
   # ONE group per app, whoever fired the run. A hand-fired deploy and the one
-  # auto-deploy.yml dispatches for the same merge used to sit in different groups
+  # the release workflow dispatches for the same commit used to sit in different groups
   # (this one was keyed on the ref, and the two pass different refs for the same
   # commit), so both ran at once and the second alias move made the first run's
   # read-back see a build that was not its own: run 35816373791 failed "serving
   # build b0c0c9c…, not 2dc573f… The deploy uploaded but the alias did not move".
   # Every deploy of one host now queues behind the last; two apps still deploy in
-  # parallel. auto-deploy.yml only dispatches this workflow, so this group is the
+  # parallel. scheduled-release.yml only dispatches this workflow, so this group is the
   # one both paths share — `scripts/deploy-lock.test.ts` pins it.
   group: docs-deploy-${{ inputs.app }}
   cancel-in-progress: false
@@ -162,12 +162,12 @@ jobs:
 
           # ─── Production is gated; the gate is a typed string ─────────────
           # Constraint 2 of the intent: a production deploy fired by hand
-          # stops for a human. `auto-deploy.yml` passes this, because the PR
+          # stops for a human. `scheduled-release.yml` passes this, because the PR
           # that merged was the human. A GitHub Environment with required
           # reviewers (Settings → Environments → <app>-production) turns this
           # refusal into a real pause; the job below already declares it.
           if [ "$ENVIRONMENT" = "production" ] && [ "${APPROVAL:-}" != "RELEASE_APPROVAL" ]; then
-            echo "::error::Production deploy refused: type RELEASE_APPROVAL in the 'approval' field to confirm. (auto-deploy.yml passes it for you on a merge to main.)"
+            echo "::error::Production deploy refused: type RELEASE_APPROVAL in the 'approval' field to confirm. (scheduled-release.yml passes it for you: it only ships main.)"
             exit 1
           fi
 
@@ -215,7 +215,7 @@ jobs:
           next-cache: "true" # constraint 3: the build stays under two minutes
 
       # `github.sha` is the commit this *workflow file* was read from, which is
-      # not the commit that was checked out above: `auto-deploy.yml` dispatches
+      # not the commit that was checked out above: `scheduled-release.yml` dispatches
       # `--ref main -f ref=<merge sha>`, so a second merge landing in the gap
       # leaves `github.sha` ahead of `inputs.ref`. Stamping one while building
       # the other would make the post-deploy check compare a value against
