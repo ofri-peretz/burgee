@@ -132,19 +132,20 @@ describe('every suite loads the gate', () => {
 describe('the required check and the pre-push hook run it', () => {
   const turnsOff = /TRUEPASS_BUDGET_MS|--reporter/u;
 
-  it("Quality (Full)'s Unit Tests job runs the root suite, defers the package suites' candidates, then judges them", () => {
+  it("Quality (Full)'s Unit Tests job defers the package suites' candidates, then judges them; the locks job runs the root suite with the gate on", () => {
     const job = readWorkflow('quality-full.yml').jobs['test'];
     expect(job?.name).toBe('Unit Tests (Turbo)');
     expect(JSON.stringify(job)).not.toMatch(turnsOff);
     const steps = (job?.steps ?? []) as (Step & { env?: Record<string, string> })[];
     const at = (pattern: RegExp): number => steps.findIndex((s) => pattern.test(s.run ?? ''));
-    const root = at(/npx vitest run --config vitest\.root\.config\.ts/u);
     const suites = at(/turbo run test/u);
     const judge = at(/npx tsx scripts\/case-budget\.ts "\$RUNNER_TEMP\/case-budget"/u);
-    expect([root, suites, judge].every((i) => i >= 0), 'a step went missing').toBe(true);
+    expect([suites, judge].every((i) => i >= 0), 'a step went missing').toBe(true);
     expect(suites).toBeLessThan(judge);
     expect(steps[suites]?.env?.['TRUEPASS_BUDGET_DEFER']).toBe('${{ runner.temp }}/case-budget');
-    expect(steps[root]?.env?.['TRUEPASS_BUDGET_DEFER'], 'the root suite runs alone and judges its own cases').toBeUndefined();
+    const locks = readWorkflow('quality-full.yml').jobs['locks'];
+    expect(JSON.stringify(locks)).toContain('npx vitest run --config vitest.root.config.ts');
+    expect(JSON.stringify(locks), 'the root suite runs alone and judges its own cases').not.toMatch(/TRUEPASS_BUDGET/u);
   });
 
   it('the pre-push hook defers the battery’s candidates, judges them after it, and runs the root suite with the gate on', () => {

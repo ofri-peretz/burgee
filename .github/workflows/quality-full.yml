@@ -82,18 +82,10 @@ jobs:
       # turbo's cache for every build and runs the suites on a quiet machine. Four at a time,
       # one per core: at turbo's default ten the runner died with exit 137 (see compat.yml).
       - run: npx turbo run build --concurrency=4
-      # The repository's own locks (`scripts/*.test.ts`: generated pages, the API reference,
-      # claims, gaps, decisions, workflows). They ran only in the pre-push hook and in
-      # compat.yml's matrix, and neither is a required check. Two PRs each green on their own
-      # base merged into a stale API reference on main (#891 added a `renderHelp` option the
-      # generated page lacked), and every PR after it, the release PR included, failed the lock.
-      # Here it runs on the merge ref and feeds the required Quality (Full) Gate.
-      - name: The repository's own locks
-        run: npx vitest run --config vitest.root.config.ts
       # Every workspace's suite on a push, the merge queue, the weekly scan, a dispatch, the
       # `run-full-ci` label or a root change; on any other pull request, each workspace it
       # changed and each that depends on one, docs apps included (`scripts/affected.mts`,
-      # D-20261012-ci-affected-pr-lanes). The locks above always run in full.
+      # D-20261012-ci-affected-pr-lanes). The `locks` job always runs in full.
       - name: Each affected workspace's suite
         env:
           EVENT: ${{ github.event_name }}
@@ -122,13 +114,38 @@ jobs:
           fi
           if [ "$(jq -r .full <<<"$set_json")" = true ]; then npx turbo run test --concurrency=4; exit 0; fi
           mapfile -t filters < <(jq -r '.workspaces[] | "--filter=" + .' <<<"$set_json")
-          if [ "${#filters[@]}" -eq 0 ]; then echo "No workspace changed against $BASE; the locks above are the suite."; exit 0; fi
+          if [ "${#filters[@]}" -eq 0 ]; then echo "No workspace changed against $BASE; the \`locks\` job is the suite."; exit 0; fi
           npx turbo run test "${filters[@]}" --concurrency=4
       # No test case over 5 s (D-20261101-tests-under-5s): every case a suite above read over the
       # budget, measured again alone on a runner that has finished the battery. The root locks'
       # step judges its own cases, alone already.
       - name: No test case over 5 s
         run: npx tsx scripts/case-budget.ts "$RUNNER_TEMP/case-budget"
+
+  # Beside `test`, not in it: one after the other they were 144 s and 228 s of the 448 s that job
+  # took (median of 12 pull requests, 2026-12-23).
+  locks:
+    name: Repository Locks
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # Some locks read what a build writes.
+      - run: npx turbo run build --concurrency=4
+      # The repository's own locks (`scripts/*.test.ts`: generated pages, the API reference,
+      # claims, gaps, decisions, workflows). They ran only in the pre-push hook and in
+      # compat.yml's matrix, and neither is a required check. Two PRs each green on their own
+      # base merged into a stale API reference on main (#891 added a `renderHelp` option the
+      # generated page lacked), and every PR after it, the release PR included, failed the lock.
+      # Here it runs on the merge ref and feeds the required Quality (Full) Gate.
+      - name: The repository's own locks
+        run: npx vitest run --config vitest.root.config.ts
 
   build:
     name: Build (Turbo)
@@ -244,12 +261,13 @@ jobs:
     name: Quality (Full) Gate
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    needs: [test, build, typecheck, coverage]
+    needs: [test, locks, build, typecheck, coverage]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci'))
     steps:
       - name: Render gate report
         env:
           R_TEST: ${{ needs.test.result }}
+          R_LOCKS: ${{ needs.locks.result }}
           R_BUILD: ${{ needs.build.result }}
           R_TYPECHECK: ${{ needs.typecheck.result }}
           R_COVERAGE: ${{ needs.coverage.result }}
@@ -257,13 +275,14 @@ jobs:
           set -euo pipefail
           icon() { case "$1" in success) echo "✅";; failure) echo "❌";; cancelled) echo "⏹";; skipped) echo "⏭";; *) echo "⚠️";; esac; }
           all_pass=true
-          for r in "$R_TEST" "$R_BUILD" "$R_TYPECHECK" "$R_COVERAGE"; do [ "$r" = "success" ] || all_pass=false; done
+          for r in "$R_TEST" "$R_LOCKS" "$R_BUILD" "$R_TYPECHECK" "$R_COVERAGE"; do [ "$r" = "success" ] || all_pass=false; done
           {
             if $all_pass; then echo "# ✅ All heavy quality gates passed"; else echo "# ❌ One or more heavy quality gates failed"; fi
             echo ""
             echo "| Gate | Result |"
             echo "|---|---|"
-            echo "| Unit + lock tests | $(icon "$R_TEST") $R_TEST |"
+            echo "| Unit tests | $(icon "$R_TEST") $R_TEST |"
+            echo "| Repository locks | $(icon "$R_LOCKS") $R_LOCKS |"
             echo "| Build | $(icon "$R_BUILD") $R_BUILD |"
             echo "| Typecheck | $(icon "$R_TYPECHECK") $R_TYPECHECK |"
             echo "| Coverage thresholds (changed packages) | $(icon "$R_COVERAGE") $R_COVERAGE |"

@@ -23,8 +23,9 @@
  *    many cases as the control the page publishes;
  * 3. every graded older major is really that major: an older release of a current host,
  *    pinned, installed as that release for the control, vendored at it, with a baseline;
- * 4. CI grades them — the ratchet job runs `--majors` and `--majors --control` before the
- *    page check, which is what keeps a claimed major level after today.
+ * 4. CI grades them — compat.yml's `grade` job, which the required `ratchet` reads, runs
+ *    `--majors` before the page check on the same runner, and `--majors --control` in a part of
+ *    its own. That is what keeps a claimed major level after today.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -124,19 +125,19 @@ describe('C1 — each older major graded is that major', () => {
 });
 
 describe('C1 — CI grades the older majors', () => {
-  /** The ratchet job's body, up to the next top-level job. */
-  const ratchet = /^ {2}ratchet:\n([\s\S]*?)(?=^ {2}\w[\w-]*:\n)/m.exec(WORKFLOW)?.[1] ?? '';
+  /** The grade job's body, up to the next top-level job. */
+  const grade = /^ {2}grade:\n([\s\S]*?)(?=^ {2}\w[\w-]*:\n)/m.exec(WORKFLOW)?.[1] ?? '';
 
-  it('reads the ratchet job, so the checks below cannot pass on an empty string', () => {
-    expect(ratchet).toContain('compat-oracle/dist/bin.js');
+  it('reads the grade job, so the checks below cannot pass on an empty string', () => {
+    expect(grade).toContain('compat-oracle/dist/bin.js');
   });
 
-  it('grades them against burgee and against the real packages, before the page is checked', () => {
-    const target = ratchet.search(/bin\.js --majors(?! --control)/);
-    const control = ratchet.indexOf('bin.js --majors --control');
-    const page = ratchet.indexOf('compat:page -- --check');
-    expect(target, 'the ratchet job grades no previous major against burgee').toBeGreaterThan(-1);
-    expect(control, 'the ratchet job grades no previous major against the real package').toBeGreaterThan(-1);
-    expect(page).toBeGreaterThan(Math.max(target, control));
+  it('grades them against burgee before the page is checked on that runner, and against the real packages', () => {
+    const target = grade.search(/matrix\.part == 'burgee'\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors(?! --control)/);
+    const control = grade.search(/matrix\.part == 'real previous majors' .*\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors --control/);
+    const page = grade.search(/matrix\.part == 'burgee'\n\s+run: npm run compat:page -- --check/);
+    expect(target, 'the burgee part grades no previous major').toBeGreaterThan(-1);
+    expect(control, 'no part grades a previous major against the real package').toBeGreaterThan(-1);
+    expect(page).toBeGreaterThan(target);
   });
 });

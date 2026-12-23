@@ -388,7 +388,7 @@ function outputOf(job: string, id: string, env: Record<string, string>, stubs: R
 
 /** The ratchet's decision for a pull request that changes these paths. */
 const controls = (changed: string[], env: Record<string, string> = {}, stubs = {}): string =>
-  outputOf('ratchet', 'controls', { EVENT: 'pull_request', FULL: 'false', ...env }, { git: `${changed.join('\n')}\n`, ...stubs });
+  outputOf('grade', 'controls', { EVENT: 'pull_request', FULL: 'false', ...env }, { git: `${changed.join('\n')}\n`, ...stubs });
 
 describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves off a pull request (D-20261223-os-cells-and-controls-nightly)', () => {
   const set = { node: '{"full":true,"packages":["burgee"]}' };
@@ -432,7 +432,21 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
   });
 
   it('it always grades burgee, both halves', () => {
-    const steps = (read('compat.yml').jobs['ratchet']?.steps ?? []).filter((s) => /bin\.js(?! .*--control)/u.test(s.run ?? ''));
-    expect(steps.map((s) => s.if)).toEqual([undefined, undefined]);
+    const steps = (read('compat.yml').jobs['grade']?.steps ?? []).filter((s) => /bin\.js(?! .*--control)/u.test(s.run ?? ''));
+    expect(steps.map((s) => s.if)).toEqual(["matrix.part == 'burgee'", "matrix.part == 'burgee'"]);
+  });
+
+  it('every part a grading step asks for is one the matrix runs', () => {
+    const grade = read('compat.yml').jobs['grade'] as unknown as { strategy: { matrix: { part: string[] } }; steps: { if?: string }[] };
+    const asked = grade.steps.flatMap((s) => [...(s.if ?? '').matchAll(/matrix\.part [!=]= '([^']+)'/gu)].map((m) => m[1]));
+    expect([...new Set(asked)].sort()).toEqual([...grade.strategy.matrix.part].sort());
+  });
+
+  it.each([['success', 0], ['failure', 1], ['cancelled', 1], ['skipped', 1], ['', 1]])('the required ratchet reads the grades: %s exits %i', (result, status) => {
+    const ratchet = read('compat.yml').jobs['ratchet'] as unknown as { needs: string; if: string; steps: { run: string; env: Record<string, string> }[] };
+    expect([ratchet.needs, ratchet.if.includes('always()'), ratchet.steps[0]?.env['GRADE']]).toEqual(['grade', true, '${{ needs.grade.result }}']);
+    const dir = scratchDir('ratchet-step-');
+    writeFileSync(join(dir, 'step.sh'), String(ratchet.steps[0]?.run));
+    expect(spawnSync('bash', ['-e', 'step.sh'], { cwd: dir, env: { ...process.env, GRADE: result } }).status).toBe(status);
   });
 });
