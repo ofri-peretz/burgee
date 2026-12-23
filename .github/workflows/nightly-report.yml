@@ -10,9 +10,12 @@
 #
 # What each reports is what the jobs it replaced reported: compat.yml's Node 24 `matrix` cells and
 # its Node-floor `floor` cells (the ratchet reports its own red main from its own step), and
-# bench.yml's `cheap` and `floor` (the weekly B1 run says so from its own step). A night red for
-# another reason opens nothing here, as before. Each job's result is read from the run's jobs by
-# the names they report, the way `needs.<job>.result` read it: any cell failed is `failure`.
+# bench.yml's `cheap`, `floor`, `props` and `contractdiff` (the weekly B1 run says so from its own
+# step). A night red for another reason opens nothing here, as before. Each job's result is read
+# from the run's jobs by the names they report, the way `needs.<job>.result` read it: any cell
+# failed is `failure`.
+# A watched job GitHub concluded `cancelled` (it hit its time limit, or never got a runner) is
+# reported by name as not finished: it has no result, so it is neither a pass nor a regression.
 # `scripts/heavy-ci-nightly-lock.test.ts` holds each pattern to exactly its job's names.
 name: Nightly failure report
 
@@ -32,7 +35,7 @@ jobs:
     if: >-
       github.event.workflow_run.name == 'Compatibility' &&
       github.event.workflow_run.event == 'schedule' &&
-      github.event.workflow_run.conclusion == 'failure'
+      (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -60,14 +63,23 @@ jobs:
                 elif ($c | length) > 0 and ($c | all(. == "success")) then "success"
                 else "skipped" end' jobs.json
           }
+          # The watched jobs that never finished, by name.
+          UNFINISHED=$(jq -rs --arg re "$MATRIX_JOBS|$FLOOR_JOBS" '[.[] | select((.name | test($re)) and .conclusion == "cancelled") | "`\(.name)`"] | join(", ")' jobs.json)
           MATRIX=$(result "$MATRIX_JOBS")
           FLOOR=$(result "$FLOOR_JOBS")
-          if [ "$MATRIX" != failure ] && [ "$FLOOR" != failure ]; then
+          if [ "$MATRIX" != failure ] && [ "$FLOOR" != failure ] && [ -z "$UNFINISHED" ]; then
             echo "Node 24 cells $MATRIX, Node-floor cells $FLOOR: not a failed matrix night (the ratchet reports its own)."
             exit 0
           fi
           TITLE="Nightly compatibility matrix failed"
-          BODY=$(printf 'The nightly OS × Node run on `%s` failed: Node 24 cells `%s`, Node-floor published suites `%s`. The Node-floor cells no longer run on a pull request, so this is where a Node 22.13 or 26 regression shows; a red Node 24 cell here is main drifting under green PRs. A PR labelled `run-full-ci` re-runs them all.\n\n[Run](%s)\n' "$SHA" "$MATRIX" "$FLOOR" "$RUN_URL")
+          BODY=""
+          if [ "$MATRIX" = failure ] || [ "$FLOOR" = failure ]; then
+            BODY=$(printf 'The nightly OS × Node run on `%s` failed: Node 24 cells `%s`, Node-floor published suites `%s`. The Node-floor cells no longer run on a pull request, so this is where a Node 22.13 or 26 regression shows; a red Node 24 cell here is main drifting under green PRs. A PR labelled `run-full-ci` re-runs them all.' "$SHA" "$MATRIX" "$FLOOR")
+          fi
+          if [ -n "$UNFINISHED" ]; then
+            BODY+="${BODY:+$'\n\n'}"$(printf 'Part of the nightly OS × Node run on `%s` has no result. Did not finish: %s. GitHub reports these jobs as cancelled, usually because they hit their time limit or never got a runner, so this is a missing reading, not a regression; the run says which.' "$SHA" "$UNFINISHED")
+          fi
+          BODY+=$(printf '\n\n[Run](%s)' "$RUN_URL")
           EXISTING=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
           if [ -n "$EXISTING" ]; then gh issue comment "$EXISTING" --body "$BODY"; else gh issue create --title "$TITLE" --body "$BODY"; fi
 
@@ -76,7 +88,7 @@ jobs:
     if: >-
       github.event.workflow_run.name == 'Benchmarks' &&
       github.event.workflow_run.event == 'schedule' &&
-      github.event.workflow_run.conclusion == 'failure'
+      (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -86,6 +98,7 @@ jobs:
       CHEAP_JOBS: '^B2 cold start · B3 compatibility · B4 weight$'
       FLOOR_JOBS: '^N10 external floor '
       PROPS_JOBS: '^contractdiff props on the corpus$'
+      DIFF_JOBS: '^contractdiff against its competitors$'
     steps:
       - name: Open or update the issue
         env:
@@ -105,14 +118,24 @@ jobs:
                 elif ($c | length) > 0 and ($c | all(. == "success")) then "success"
                 else "skipped" end' jobs.json
           }
+          # The watched jobs that never finished, by name.
+          UNFINISHED=$(jq -rs --arg re "$CHEAP_JOBS|$FLOOR_JOBS|$PROPS_JOBS|$DIFF_JOBS" '[.[] | select((.name | test($re)) and .conclusion == "cancelled") | "`\(.name)`"] | join(", ")' jobs.json)
           CHEAP=$(result "$CHEAP_JOBS")
           FLOOR=$(result "$FLOOR_JOBS")
           PROPS=$(result "$PROPS_JOBS")
-          if [ "$CHEAP" != failure ] && [ "$FLOOR" != failure ] && [ "$PROPS" != failure ]; then
-            echo "Cheap axes $CHEAP, N10 floor $FLOOR, props $PROPS: not a failed benchmark night."
+          DIFF=$(result "$DIFF_JOBS")
+          if [ "$CHEAP" != failure ] && [ "$FLOOR" != failure ] && [ "$PROPS" != failure ] && [ "$DIFF" != failure ] && [ -z "$UNFINISHED" ]; then
+            echo "Cheap axes $CHEAP, N10 floor $FLOOR, props $PROPS, contractdiff against its competitors $DIFF: not a failed benchmark night."
             exit 0
           fi
           TITLE="Nightly benchmarks failed"
-          BODY=$(printf 'The nightly benchmark run on `%s` failed: cheap axes `%s`, N10 floor `%s`, contractdiff props on the corpus `%s`. Cold start, runtime and the compat suite no longer gate a pull request, so this is where their regressions show up; a props failure is a counterexample in the validator, normaliser or classifier, with its seed in the run'"'"'s props-corpus artifact.\n\n[Run](%s)\n' "$SHA" "$CHEAP" "$FLOOR" "$PROPS" "$RUN_URL")
+          BODY=""
+          if [ "$CHEAP" = failure ] || [ "$FLOOR" = failure ] || [ "$PROPS" = failure ] || [ "$DIFF" = failure ]; then
+            BODY=$(printf 'The nightly benchmark run on `%s` failed: cheap axes `%s`, N10 floor `%s`, contractdiff props on the corpus `%s`, contractdiff against its competitors `%s`. Cold start, runtime and the compat suite no longer gate a pull request, so this is where their regressions show up; a props failure is a counterexample in the validator, normaliser or classifier, with its seed in the run'"'"'s props-corpus artifact.' "$SHA" "$CHEAP" "$FLOOR" "$PROPS" "$DIFF")
+          fi
+          if [ -n "$UNFINISHED" ]; then
+            BODY+="${BODY:+$'\n\n'}"$(printf 'Part of the nightly benchmark run on `%s` has no result. Did not finish: %s. GitHub reports these jobs as cancelled, usually because they hit their time limit or never got a runner, so this is a missing reading, not a regression; the run says which.' "$SHA" "$UNFINISHED")
+          fi
+          BODY+=$(printf '\n\n[Run](%s)' "$RUN_URL")
           EXISTING=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
           if [ -n "$EXISTING" ]; then gh issue comment "$EXISTING" --body "$BODY"; else gh issue create --title "$TITLE" --body "$BODY"; fi
