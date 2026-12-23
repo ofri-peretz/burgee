@@ -133,9 +133,9 @@ describe('C1 — CI grades the older majors', () => {
   });
 
   it('grades them against burgee before the page is checked on that runner, and against the real packages', () => {
-    const target = grade.search(/matrix\.part == 'burgee'\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors(?! --control)/);
+    const target = grade.search(/matrix\.part == 'burgee' && steps\.controls\.outputs\.burgee == 'true'\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors(?! --control)/);
     const control = grade.search(/matrix\.part == 'real previous majors' .*\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors --control/);
-    const page = grade.search(/matrix\.part == 'burgee'\n\s+run: npm run compat:page -- --check/);
+    const page = grade.search(/matrix\.part == 'burgee' && steps\.controls\.outputs\.burgee == 'true'\n\s+run: npm run compat:page -- --check/);
     expect(target, 'the burgee part grades no previous major').toBeGreaterThan(-1);
     expect(control, 'no part grades a previous major against the real package').toBeGreaterThan(-1);
     expect(page).toBeGreaterThan(target);

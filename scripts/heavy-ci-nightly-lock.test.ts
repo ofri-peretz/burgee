@@ -36,6 +36,9 @@ import { delimiter, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+// eslint-disable-next-line import-next/no-relative-packages -- by path, never by name: a bare `compat-oracle/*` resolves from another checkout's dist/ in an uninstalled worktree (compat-oracle R6)
+import { HOSTS, PREVIOUS_MAJORS } from '../packages/compat-oracle/src/hosts.js';
+
 import {
   checkNames,
   type Event,
@@ -390,6 +393,12 @@ function outputOf(job: string, id: string, env: Record<string, string>, stubs: R
 const controls = (changed: string[], env: Record<string, string> = {}, stubs = {}): string =>
   outputOf('grade', 'controls', { EVENT: 'pull_request', FULL: 'false', ...env }, { git: `${changed.join('\n')}\n`, ...stubs });
 
+/** A workspace package's manifest, or undefined for a name that is not one. */
+const manifest = (name: string): Record<string, Record<string, string> | undefined> | undefined => {
+  const path = join(REPO_ROOT, 'packages', name, 'package.json');
+  return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, Record<string, string>>) : undefined;
+};
+
 describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves off a pull request (D-20261223-os-cells-and-controls-nightly)', () => {
   const set = { node: '{"full":true,"packages":["burgee"]}' };
   const cells = (env: Record<string, string>, stubs = {}): string => outputOf('affected', 'set', { FULL: 'false', HEAD_REF: 'fix/x', BASE: 'origin/main', ...env }, { ...set, ...stubs });
@@ -431,9 +440,51 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     expect(controls(['README.md'], { PR_NUMBER: '7' }, { gh: 'true' })).toContain('run=true');
   });
 
-  it('it always grades burgee, both halves', () => {
+  // Paths no grade and no published row reads. The weight page has its own part, which always runs.
+  it('it skips burgee when nothing in the pull request can move a score or the page', () => {
+    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
+  });
+
+  it.each([
+    'packages/burgee/src/run.ts',
+    'packages/linegauge/src/index.ts',
+    'packages/compat-oracle/vendor/yargs/test/a.mjs',
+    'packages/hookset/package.json',
+    'packages/a-new-package/src/index.ts',
+    'package-lock.json',
+    'scripts/compat-page.ts',
+    'apps/docs/content/docs/compatibility.mdx',
+    'apps/docs/content/docs/vs/yargs.mdx',
+    'apps/docs-roundel/content/docs/coming-from/chalk.mdx',
+    'apps/docs-chassis/src/config.ts',
+    '.github/vercel-apps.json',
+    '.github/workflows/compat.yml',
+  ])('it grades burgee when %s changes', (path) => {
+    expect(controls(['README.md', path])).toContain('burgee=true');
+  });
+
+  it('it grades burgee at night and on a run-full-ci pull request', () => {
+    expect(controls(['README.md'], { EVENT: 'schedule' })).toContain('burgee=true');
+    expect(controls(['README.md'], { PR_NUMBER: '7' }, { gh: 'true' })).toContain('burgee=true');
+  });
+
+  it('no package it skips is one a host is graded against, or a dependency of one', () => {
+    const graded = new Set<string>();
+    const queue = ['compat-oracle', 'burgee', ...[...HOSTS, ...PREVIOUS_MAJORS].map((h) => h.target.split('/')[0] ?? '')];
+    for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+      const m = manifest(name);
+      if (m === undefined || graded.has(name)) continue;
+      graded.add(name);
+      queue.push(...['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(m[k] ?? {})));
+    }
+    expect(graded.size).toBeGreaterThan(5);
+    const wrong = [...graded].filter((name) => controls([`packages/${name}/src/index.ts`]).includes('burgee=false'));
+    expect(wrong).toEqual([]);
+  });
+
+  it('it grades burgee in both halves, and only the step that reads the paths may skip them', () => {
     const steps = (read('compat.yml').jobs['grade']?.steps ?? []).filter((s) => /bin\.js(?! .*--control)/u.test(s.run ?? ''));
-    expect(steps.map((s) => s.if)).toEqual(["matrix.part == 'burgee'", "matrix.part == 'burgee'"]);
+    expect(steps.map((s) => s.if)).toEqual(Array.from({ length: 2 }, () => "matrix.part == 'burgee' && steps.controls.outputs.burgee == 'true'"));
   });
 
   it('every part a grading step asks for is one the matrix runs', () => {
