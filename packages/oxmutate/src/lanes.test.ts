@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { discard } from './__fixtures__/scratch-dir.js';
-import { changedLines, type MutateRange, parseDiff, parseMutateSpec, parseShard, shardOf, touches, withinRange } from './lanes.js';
+import { changedLines, type MutateRange, nothingSelected, parseDiff, parseMutateSpec, parseShard, shardOf, touches, withinRange } from './lanes.js';
 
 /** The environment without git's own variables: lefthook's pre-push exports `GIT_DIR`, and a scratch `git init` must not inherit it (scripts/git-env-lock.test.ts). */
 const withoutGit = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
@@ -70,9 +70,38 @@ describe('changedLines runs git diff against a ref', () => {
     writeFileSync(path.join(repo, 'a.ts'), 'one\nTWO\nthree\nfour\n');
     expect(await changedLines(repo, 'HEAD')).toEqual(new Map([['a.ts', [[2, 2], [4, 4]]]]));
   });
+  it('selects the changed lines when the project is a subdirectory of the repository', async () => {
+    const project = path.join(repo, 'packages/ui');
+    mkdirSync(path.join(project, 'src'), { recursive: true });
+    writeFileSync(path.join(project, 'src/x.ts'), 'one\ntwo\n');
+    git('add', 'packages');
+    git('commit', '-qm', 'a package');
+    writeFileSync(path.join(project, 'src/x.ts'), 'one\nTWO\n');
+    // a.ts, changed above, is outside the project.
+    expect(await changedLines(project, 'HEAD')).toEqual(new Map([['src/x.ts', [[2, 2]]]]));
+  });
+  it.each(['diff.relative', 'diff.noprefix', 'diff.mnemonicPrefix'])('selects the same lines under %s=true', async (setting) => {
+    git('config', setting, 'true');
+    try {
+      expect(await changedLines(path.join(repo, 'packages/ui'), 'HEAD')).toEqual(new Map([['src/x.ts', [[2, 2]]]]));
+      expect((await changedLines(repo, 'HEAD')).get('a.ts')).toEqual([[2, 2], [4, 4]]);
+    } finally {
+      git('config', '--unset', setting);
+    }
+  });
   it('names the ref and what to do when git cannot diff against it', async () => {
     // git's message is trimmed: the sentence goes straight on to the fix.
     await expect(changedLines(repo, 'no-such-ref')).rejects.toThrow(/^git diff no-such-ref failed: fatal: .*no-such-ref.*\S\. fix: pass a ref this checkout has \(fetch it first in CI\)$/s);
+  });
+});
+
+describe('a --since run that selects no mutant', () => {
+  it('names the ref and the first changed files, so a scope that misses them is seen', () => {
+    const changed = new Map(['a.ts', 'b.ts', 'c.ts', 'd.ts'].map((f) => [f, [[1, 1]]] as [string, [number, number][]]));
+    expect(nothingSelected('origin/main', changed)).toBe('oxmutate: --since origin/main selected no mutant, though the diff changes lines in 4 file(s) of this project (a.ts, b.ts, c.ts). fix: if one of them should be mutated, check that `mutate` matches it\n');
+  });
+  it('says nothing when the change added no line in the project', () => {
+    expect(nothingSelected('origin/main', new Map())).toBeUndefined();
   });
 });
 

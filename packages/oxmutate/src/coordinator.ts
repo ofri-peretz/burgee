@@ -31,7 +31,7 @@ import { flakyCandidates } from './flaky.js';
 import { freshIsCheaper, staticFreshIsCheaper } from './fresh-first.js';
 import type { FrozenOracle } from './frozen.js';
 import { createGovernor } from './governor.js';
-import { changedLines, parseMutateSpec, shardOf, touches, withinRange, type MutateRange } from './lanes.js';
+import { changedLines, nothingSelected, parseMutateSpec, shardOf, touches, withinRange, type MutateRange } from './lanes.js';
 import { cgroupLimit, ceilingOf, memoryAvailable } from './memory.js';
 import { native, type NativeMutant } from './native.js';
 import { startProgress } from './progress.js';
@@ -473,6 +473,8 @@ export async function run(options: Options): Promise<RunResult> {
     if (directiveErrors.length) throw new InstrumentFault(directiveErrors.join('\n'));
     stats.files = files.length;
     stats.mutants = mutants.length;
+    // The frozen oracle's second run (`testOverrides`) selects the same mutants: said once.
+    if (options.since && changed && mutants.length === 0 && !options.testOverrides) stderr.write(nothingSelected(options.since, changed) ?? '');
     const mapFile = path.join(work, 'instrumented.json');
     // The frozen oracle's base-ref test files ride along in the same map (frozen.ts).
     writeFileSync(mapFile, JSON.stringify({ ...codeMap, ...options.testOverrides }));
