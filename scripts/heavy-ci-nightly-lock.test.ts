@@ -23,13 +23,16 @@
  *    blocks every merge, so moving one of these to the night is the failure this guards;
  *  - the heavy workflows run on a nightly cron between 03:00 and 05:00 UTC, at staggered times,
  *    and a nightly failure opens or updates an issue — from `nightly-report.yml`, never from a job
- *    in a workflow a pull request or queue entry starts, where it would show as a check;
+ *    in a workflow a pull request or queue entry starts, where it would show as a check. A watched
+ *    job that never finished is reported too: GitHub concludes a job that hit its time limit, or
+ *    never got a runner, `cancelled`;
  *  - the gates stay where they were: `Quality Gate` and `Quality (Full) Gate` still report on a
  *    push to `main` (release.yml's verify waits for exactly those two), the compatibility ratchet
  *    still reports on every pull request and queue entry, and B4 weight still gates a pull request.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -46,6 +49,7 @@ import {
   type Workflow,
   workflowFiles,
 } from './required-checks.mjs';
+import { scratchDirs } from './scratch-dir.js';
 
 /**
  * The heavy jobs: benchmarks, the off-Linux and floor-Node compat cells and the paid evals.
@@ -119,7 +123,7 @@ const minuteOfDay = (cron: string): number => {
 const REPORTER = 'nightly-report.yml';
 const REPORTED: { file: string; reporter: string; title: string; jobs: Record<string, string> }[] = [
   { file: 'compat.yml', reporter: 'compat', title: 'Nightly compatibility matrix failed', jobs: { MATRIX_JOBS: 'matrix', FLOOR_JOBS: 'floor' } },
-  { file: 'bench.yml', reporter: 'bench', title: 'Nightly benchmarks failed', jobs: { CHEAP_JOBS: 'cheap', FLOOR_JOBS: 'floor', PROPS_JOBS: 'props' } },
+  { file: 'bench.yml', reporter: 'bench', title: 'Nightly benchmarks failed', jobs: { CHEAP_JOBS: 'cheap', FLOOR_JOBS: 'floor', PROPS_JOBS: 'props', DIFF_JOBS: 'contractdiff' } },
 ];
 const nameOf = (file: string): string => (read(file) as Workflow & { name?: string }).name ?? file;
 
@@ -172,7 +176,8 @@ describe('the heavy work runs over night, and a failed night is loud', () => {
     for (const clause of [
       `github.event.workflow_run.name == '${nameOf(file)}'`,
       "github.event.workflow_run.event == 'schedule'",
-      "github.event.workflow_run.conclusion == 'failure'",
+      // A run whose only trouble is a job that hit its time limit ends `cancelled`.
+      "(github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled')",
     ]) expect(job!.if, `${REPORTER} → ${reporter} does not hold \`${clause}\``).toContain(clause);
     const body = (job!.steps ?? []).map((s) => s.run ?? '').join('\n');
     expect(body).toContain(`TITLE="${title}"`);
@@ -212,6 +217,91 @@ describe('the heavy work runs over night, and a failed night is loud', () => {
     expect(runs(wf, 'agent', { event_name: 'schedule', schedule: weekly })).toBe(true);
     expect(runs(wf, 'cheap', { event_name: 'schedule', schedule: daily })).toBe(true);
     expect(runs(wf, 'cheap', { event_name: 'schedule', schedule: weekly }), 'the weekly B1 cron would land a second observation that day').toBe(false);
+  });
+});
+
+const scratchDir = scratchDirs();
+
+/** The `gh issue` call a reporter's step makes for a night with these jobs, '' when it makes none. */
+function reported(reporter: string, night: Record<string, string>, openIssue = ''): string {
+  const job = read(REPORTER).jobs[reporter] as { env: Record<string, string>; steps: { run: string }[] };
+  const dir = scratchDir('nightly-report-');
+  const jobs = Object.entries(night).map(([name, conclusion]) => JSON.stringify({ name, conclusion }));
+  writeFileSync(join(dir, 'fixture.json'), jobs.join('\n'));
+  writeFileSync(
+    join(dir, 'gh'),
+    '#!/usr/bin/env bash\nif [ "$1" = api ]; then cat fixture.json; elif [ "$2" = list ]; then echo "$OPEN_ISSUE"; else echo "$*" >> calls.txt; fi\n',
+  );
+  chmodSync(join(dir, 'gh'), 0o755);
+  writeFileSync(join(dir, 'step.sh'), job.steps[0]!.run);
+  const r = spawnSync('bash', ['step.sh'], {
+    cwd: dir,
+    env: {
+      ...process.env,
+      ...job.env,
+      PATH: `${dir}${delimiter}${process.env['PATH']}`,
+      GH_REPO: 'o/r',
+      RUN_ID: '7',
+      RUN_URL: 'https://example.test/7',
+      SHA: 'abc',
+      OPEN_ISSUE: openIssue,
+    },
+    encoding: 'utf8',
+  });
+  expect(r.status, r.stderr).toBe(0);
+  const calls = join(dir, 'calls.txt');
+  return existsSync(calls) ? readFileSync(calls, 'utf8') : '';
+}
+
+describe.skipIf(process.platform === 'win32')('what a night opens', () => {
+  /** Compatibility 51036426175 (2026-12-22): the macOS floor cells never got a runner. */
+  const COMPAT = {
+    'Node 24 · ubuntu-latest': 'success',
+    'Node 24 · macos-latest': 'success',
+    'Node 22.13.0 · ubuntu-latest · published suites': 'success',
+    'Node 22.13.0 · macos-latest · published suites': 'success',
+  };
+  /** Benchmarks 51062890815, the weekly cron: `cheap` and the N10 floor are skipped by their `if:`. */
+  const BENCH = {
+    'B2 cold start · B3 compatibility · B4 weight': 'skipped',
+    'N10 external floor (clispec · cli-agent-lint)': 'skipped',
+    'contractdiff props on the corpus': 'success',
+    'contractdiff against its competitors': 'success',
+  };
+  const FLOOR_CELL = 'Node 22.13.0 · macos-latest · published suites';
+  const DIFF = 'contractdiff against its competitors';
+
+  it('a nightly job that never finished is reported', () => {
+    for (const [reporter, night, job, title] of [
+      ['compat', COMPAT, FLOOR_CELL, 'Nightly compatibility matrix failed'],
+      ['compat', COMPAT, 'Node 24 · macos-latest', 'Nightly compatibility matrix failed'],
+      ['bench', BENCH, DIFF, 'Nightly benchmarks failed'],
+    ] as const) {
+      const cancelled = { ...night, [job]: 'cancelled' };
+      const opened = reported(reporter, cancelled);
+      expect(opened, `${reporter}: ${job}`).toContain(`issue create --title ${title}`);
+      expect(opened).toContain(`Did not finish: \`${job}\`.`);
+      expect(opened).toContain('not a regression');
+      expect(opened, 'an unfinished night reads as a failed one').not.toContain('` failed: ');
+      expect(reported(reporter, cancelled, '12')).toContain('issue comment 12 ');
+    }
+  });
+
+  it('a night with a failed job and an unfinished one says both', () => {
+    const body = reported('compat', { ...COMPAT, 'Node 24 · macos-latest': 'failure', [FLOOR_CELL]: 'cancelled' });
+    expect(body).toContain('` failed: Node 24 cells `failure`');
+    expect(body).toContain(`Did not finish: \`${FLOOR_CELL}\`.`);
+  });
+
+  it('a failed competitors job is reported, and nothing is said to be unfinished', () => {
+    const body = reported('bench', { ...BENCH, [DIFF]: 'failure' });
+    expect(body).toContain('contractdiff against its competitors `failure`');
+    expect(body).not.toContain('Did not finish');
+  });
+
+  it('a night whose watched jobs are green or skipped opens nothing, whatever an unwatched job did', () => {
+    expect(reported('compat', { ...COMPAT, 'Controls · Node 24 · macos-latest (informational)': 'cancelled' })).toBe('');
+    expect(reported('bench', { ...BENCH, 'B1 agent cost (skips loudly without a credential)': 'cancelled' })).toBe('');
   });
 });
 
