@@ -1,5 +1,14 @@
 # hookset
 
+## 1.16.0
+
+### Minor Changes
+
+- [#2147](https://github.com/ofri-peretz/burgee/pull/2147) [`3a50148`](https://github.com/ofri-peretz/burgee/commit/3a501488594c6cb94aaa91d4d0d55cb07985355f) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `hookset check` now reads `.claude/skills.lock`, the file a sync from `ofri-peretz/skills` writes. A
+  skill the lock lists and the repo lacks is an error; one the repo edited is a warning, because the
+  sync keeps a repo's own edits. `hookset init --claude` leaves the skills in the lock alone and still
+  writes its own copy of the others. A repo without the file sees no change.
+
 ## 1.15.1
 
 ### Patch Changes
