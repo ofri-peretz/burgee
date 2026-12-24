@@ -340,7 +340,10 @@ jobs:
     name: contractdiff against its competitors
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # The weekly 1,000 pairs need roughly 200 minutes, scaled from a nightly run (an estimate, #2153):
+    # 120 for openapi-diff, up to 50 for spectral, about 10 each for optic and redocly. The tools
+    # stay sequential: side by side they would distort the times this benchmark publishes.
+    timeout-minutes: 300
     permissions:
       contents: read
     steps:

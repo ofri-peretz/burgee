@@ -223,6 +223,12 @@ describe('the heavy work runs over night, and a failed night is loud', () => {
     expect(runs(wf, 'cheap', { event_name: 'schedule', schedule: daily })).toBe(true);
     expect(runs(wf, 'cheap', { event_name: 'schedule', schedule: weekly }), 'the weekly B1 cron would land a second observation that day').toBe(false);
   });
+
+  // Its tools run one after another and the summary comes after the last, so a job stopped at its
+  // limit reports nothing: at 120 minutes no weekly run finished (#2153). About 200 are needed.
+  it('the weekly contractdiff reading has time for every tool', () => {
+    expect(read('bench.yml').jobs['contractdiff']?.['timeout-minutes']).toBeGreaterThanOrEqual(240);
+  });
 });
 
 const scratchDir = scratchDirs();
