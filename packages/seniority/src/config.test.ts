@@ -24,8 +24,8 @@ describe('discovery order (V6)', () => {
     const w = resolve('/w');
     const xdg = resolve('/xdg');
     const list = candidates({ name: 'my-tool', cwd: w, env: { MY_TOOL_CONFIG: 'x.json', XDG_CONFIG_HOME: xdg } });
-    expect(list.map((c) => c.path)).toEqual([join(w, 'x.json'), join(w, 'my-tool.config.json'), join(w, 'my-tool.config.mjs'), join(w, 'my-tool.config.js'), join(w, 'my-tool.config.cjs'), join(xdg, 'my-tool', 'config.json')]);
-    expect(list.map((c) => c.reason)).toEqual(['MY_TOOL_CONFIG', 'current directory', 'current directory', 'current directory', 'current directory', 'user config directory']);
+    expect(list.map((c) => c.path)).toEqual([join(w, 'x.json'), join(w, 'my-tool.config.json'), join(w, 'my-tool.config.mjs'), join(w, 'my-tool.config.js'), join(w, 'my-tool.config.cjs'), join(w, 'my-tool.config.ts'), join(w, 'my-tool.config.mts'), join(xdg, 'my-tool', 'config.json')]);
+    expect(list.map((c) => c.reason)).toEqual(['MY_TOOL_CONFIG', 'current directory', 'current directory', 'current directory', 'current directory', 'current directory', 'current directory', 'user config directory']);
   });
 
   it('finds ./name.config.json in the cwd and nothing when there is none (silent)', async () => {

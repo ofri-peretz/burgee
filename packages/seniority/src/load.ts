@@ -1,8 +1,9 @@
 /**
  * Loading a config file (R6).
  *
- * Four loaders are built in, and they are exactly the four formats Node itself can read:
- * `.json` through `JSON.parse`, and `.js` / `.mjs` / `.cjs` through the module loader.
+ * The loaders built in are exactly the formats Node itself can read: `.json` through
+ * `JSON.parse`, and `.js` / `.mjs` / `.cjs` / `.ts` / `.mts` through the module loader, which
+ * strips the types itself from Node 22.18 on.
  * Everything else — `.yaml`, `.yml`, `.json5`, `.toml`, `.ini` — is **accepted from the
  * caller and never bundled**. Bundling YAML alone would make this the largest package in the
  * family and put every release behind a spec's cadence; `js-yaml` 264 M + `json5` 205 M +
@@ -71,12 +72,26 @@ const loadJs: Loader = (filepath) =>
     return value;
   });
 
-/** The four Node can read unaided. Frozen: one caller's `loaders['.json'] = …` must not reach another's. */
+/**
+ * What to say when `import()` of a TypeScript file failed: a Node older than 22.18 refuses the
+ * extension without naming the version that reads it. Every other failure is the file's own.
+ */
+export function tsRefusal(filepath: string, error: unknown): unknown {
+  if ((error as { code?: unknown } | null)?.code !== 'ERR_UNKNOWN_FILE_EXTENSION') return error;
+  return new ConfigError(`${filepath} is TypeScript, which this Node cannot read`, 'use Node 22.18 or later, or rename it to .mjs');
+}
+
+const loadTs: Loader = (filepath, content) =>
+  (loadJs(filepath, content) as Promise<unknown>).catch((error: unknown) => Promise.reject(tsRefusal(filepath, error)));
+
+/** What Node can read unaided. Frozen: one caller's `loaders['.json'] = …` must not reach another's. */
 export const defaultLoaders: Readonly<Record<string, Loader>> = Object.freeze({
   '.json': loadJson,
   '.js': loadJs,
   '.mjs': loadJs,
   '.cjs': loadJs,
+  '.ts': loadTs,
+  '.mts': loadTs,
 });
 
 /**

@@ -229,7 +229,7 @@ class LoaderError extends Error {
 
 ### builtinLoaders
 
-The four Node can read unaided. Frozen: one caller's `loaders['.json'] = …` must not reach another's.
+What Node can read unaided. Frozen: one caller's `loaders['.json'] = …` must not reach another's.
 
 ```ts
 const defaultLoaders: Readonly<Record<string, Loader>>;

@@ -1,11 +1,12 @@
-/** R6 — four builtin loaders, everything else injected, and a named extension is never a silent miss. */
+/** R6 — the builtin loaders, everything else injected, and a named extension is never a silent miss. */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import { scratchDirs } from './__fixtures__/scratch-dir.js';
-import { defaultLoaders, loaderFor, LoaderError, loadPath, NOT_BUNDLED } from './load.js';
+import { defaultLoaders, loaderFor, LoaderError, loadPath, NOT_BUNDLED, tsRefusal } from './load.js';
+import { ConfigError } from './precedence.js';
 
 const scratch = scratchDirs();
 
@@ -18,8 +19,28 @@ const write = (rel: string, body: string): string => {
 };
 
 describe('the builtin loaders (R6)', () => {
-  it('are exactly the four formats Node can read with no parser: JSON and the three JavaScript spellings', () => {
-    expect(Object.keys(defaultLoaders)).toEqual(['.json', '.js', '.mjs', '.cjs']);
+  it('are exactly the formats Node can read with no parser: JSON, JavaScript and TypeScript', () => {
+    expect(Object.keys(defaultLoaders)).toEqual(['.json', '.js', '.mjs', '.cjs', '.ts', '.mts']);
+  });
+
+  it('reads TypeScript, types and all', async () => {
+    await expect(loadPath(write('t.ts', 'const region: string = "ts";\nexport default { region };'))).resolves.toEqual({ region: 'ts' });
+    await expect(loadPath(write('m.mts', 'export default { region: "mts" as const };'))).resolves.toEqual({ region: 'mts' });
+  });
+
+  it('says which Node reads TypeScript when this one cannot, and passes any other failure on', () => {
+    const unknown = Object.assign(new Error('Unknown file extension ".ts"'), { code: 'ERR_UNKNOWN_FILE_EXTENSION' });
+    const refused = caught(() => { throw tsRefusal('/w/app.config.ts', unknown); }, ConfigError);
+    expect(refused.message).toBe('/w/app.config.ts is TypeScript, which this Node cannot read');
+    expect(refused.hint).toBe('use Node 22.18 or later, or rename it to .mjs');
+    const other = new Error('boom');
+    expect(tsRefusal('/w/app.config.ts', other)).toBe(other);
+    // A file may throw anything, null included.
+    expect(tsRefusal('/w/app.config.ts', null)).toBeNull();
+  });
+
+  it('fails with the reason when a TypeScript file throws', async () => {
+    await expect(loadPath(write('broken.ts', 'throw new Error("no region set");'))).rejects.toThrow(/no region set/u);
   });
 
   it('reads JSON', async () => {
@@ -104,11 +125,13 @@ function ini(_filepath: string, content: string): unknown {
   return Object.fromEntries([content.split(' = ') as [string, string]]);
 }
 
-function caught(fn: () => unknown): LoaderError {
+function caught(fn: () => unknown): LoaderError;
+function caught<E extends Error>(fn: () => unknown, kind: new (...args: never[]) => E): E;
+function caught(fn: () => unknown, kind: new (...args: never[]) => Error = LoaderError): Error {
   try {
     fn();
   } catch (error) {
-    if (error instanceof LoaderError) return error;
+    if (error instanceof kind) return error;
   }
-  throw new Error('expected a LoaderError');
+  throw new Error(`expected a ${kind.name}`);
 }

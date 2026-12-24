@@ -54,7 +54,8 @@ const RULES: Record<string, EntryRule> = {
   // Registering a plugin reads no file. 7,744.
   './plugin': { budget: 8_200, denied: [...NEVER, ...FACADES, ...DISK] },
   // 14,900 from 13,000 on 2026-10-26: 12,895 + 1,767 B, the same change, 14,662 (D-20261026-seniority-spawn-bars).
-  './config': { budget: 14_900, denied: [...NEVER, ...FACADES] },
+  // Raised from 14_900 on 2026-12-24: 134 bytes for `.ts`/`.mts` files and the message an older Node needs.
+  './config': { budget: 15_200, denied: [...NEVER, ...FACADES] },
   './cosmiconfig': { budget: 26_000, denied: [...NEVER, ...others('cosmiconfig.js')] },
   // Raised 10,700 → 18,200 on 2026-10-06 for dotenv 18: its `{ fast: true }` character scanner
   // (`dotenv-scan.js`) and the `DOTENV_*` defaults (`dotenv-options.js`), both on `config()`'s

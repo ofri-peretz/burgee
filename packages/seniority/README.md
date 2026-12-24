@@ -153,7 +153,7 @@ const loaded = await discover({
 });
 // searches, in order:
 //   MYTOOL_CONFIG
-//   ./mytool.config.{json,mjs,js,cjs}
+//   ./mytool.config.{json,mjs,js,cjs,ts,mts}
 //   $XDG_CONFIG_HOME/mytool/config.json
 ```
 
@@ -447,7 +447,7 @@ Graded by the incumbent's own test suite:
 | `lilconfig` | 81 / 81 |
 | `rc` | 1 / 1 |
 
-Weight, installed and tree-inclusive: **225,076 bytes** against **1,972,507** for the incumbents it replaces — a ratio of **0.1141** ([measured](https://burgee.interlace.tools/docs/benchmarks)).
+Weight, installed and tree-inclusive: **225,788 bytes** against **1,972,507** for the incumbents it replaces — a ratio of **0.1145** ([measured](https://burgee.interlace.tools/docs/benchmarks)).
 
 ## For agents
 
@@ -488,7 +488,7 @@ Weight, installed and tree-inclusive: **225,076 bytes** against **1,972,507** fo
 | `explanationEvent(e)`         | the same record as an agent event                                            |
 | `search(names, options)`      | the bounded upward walk — `stopAt`, a depth limit, symlink-cycle-safe        |
 | `searchAll(names, options)`   | every match on the way up, nearest first                                     |
-| `loadPath(path, options)`     | read and parse one file, with your loaders merged over the four builtins     |
+| `loadPath(path, options)`     | read and parse one file, with your loaders merged over the builtins          |
 | `loaderFor(path, loaders)`    | the loader for an extension, or the error naming what would supply one       |
 | `LoaderError`                 | an extension with no loader: a **usage** error, not a config error           |
 | `validate(shape, resolution)` | every violation, each naming the file, line and value that caused it         |
