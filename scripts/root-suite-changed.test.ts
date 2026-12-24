@@ -20,6 +20,16 @@ describe('root-suite-changed', () => {
     expect(readersOf(['packages/hookset/src/core.test.ts'], withDts)).toEqual([]);
   });
 
+  it('picks the locks that read changed code as text, by its directory', () => {
+    const pack = { ...tests, 'scripts/claude-pack-lock.test.ts': "read(join(ROOT, 'packages/hookset/claude', file))" };
+    expect(readersOf(['packages/hookset/claude/verify-before-stop.mjs'], pack)).toEqual(['scripts/claude-pack-lock.test.ts']);
+  });
+
+  it('checks the shell list when a root lock changes', () => {
+    const pool = { ...tests, 'scripts/vitest-pool-lock.test.ts': 'expect(shells).toEqual(SHELL_DRIVING)' };
+    expect(readersOf(['scripts/a-lock.test.ts'], pool)).toEqual(['scripts/vitest-pool-lock.test.ts']);
+  });
+
   it('leaves code to --changed, which follows its imports', () => {
     expect(readersOf(['scripts/c.ts', 'packages/x/src/y.tsx'], tests)).toEqual([]);
   });

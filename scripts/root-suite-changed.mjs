@@ -5,7 +5,7 @@
 // rerunning all 182 files whenever config changed took 4-5 min under load and hit the 5m cap.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
@@ -19,6 +19,11 @@ export function readersOf(changed, tests) {
   // A package's source change reaches the locks that read built declarations through dist/,
   // which no import names (CI caught api-reference-lock that pre-push skipped, 2026-11-27).
   if (changed.some((f) => /^packages\/[^/]+\/src\/.+\.ts$/.test(f) && !f.endsWith('.test.ts'))) names.push('.d.ts');
+  // Code that no lock imports but some read as text: vendored hooks compared byte for byte, picked by
+  // the directory the lock names (CI caught claude-pack-lock twice, 2026-12-21).
+  for (const f of changed) if (CODE.test(f) && !f.includes('/src/') && dirname(f).includes('/')) names.push(dirname(f));
+  // A changed root lock can start a shell, and vitest-pool-lock reads every lock for that (2026-12-23).
+  if (changed.some((f) => /^scripts\/.+\.test\.ts$/.test(f))) names.push('SHELL_DRIVING');
   return Object.entries(tests)
     .filter(([, src]) => names.some((n) => src.includes(n)))
     .map(([file]) => file)
