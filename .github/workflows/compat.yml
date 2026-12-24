@@ -78,10 +78,11 @@ permissions:
   contents: read
 
 jobs:
-  # The ratchet's grades on six runners at once (D-20261223-ratchet-in-parallel): one after
-  # another they took 898 s (median) and finished last on every pull request. Runners, not
+  # The ratchet's grades on eight runners at once (D-20261223-ratchet-in-parallel): one after
+  # another they took 898 s (median) and finished last on every pull request. Runners before
   # processes on one runner: some vendored suites kill a case at a fixed 1000 ms. burgee's grades
-  # are split in four by measured time (scripts/compat-shards.ts, D-20261224-ratchet-shards);
+  # are split in four and the real packages' in three by measured time (scripts/compat-shards.ts,
+  # D-20261224-ratchet-shards, D-20261224-real-package-shards);
   # `ratchet` below merges their `results.json`, checks the page and reports the required context.
   grade:
     name: Grade · ${{ matrix.part }}
@@ -90,7 +91,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [burgee ink, burgee slow, burgee rest, burgee majors, real packages, real previous majors]
+        part: [burgee ink, burgee slow, burgee rest, burgee majors, real ink, real slow, real packages, real previous majors]
     runs-on: ubuntu-latest
     # 30, not 20: ink 8's suite is 1,309 cases run one file at a time with 78 of them in a
     # PTY, measured at 268 s for the control and 115 s for the drop-in on darwin, and ink 6.8
@@ -155,10 +156,25 @@ jobs:
           node packages/compat-oracle/dist/bin.js --progress $hosts 2>&1 | tee compat.log
       # The proof that the gate works: each host's suite against its own package. `compat:page
       # --check` compares no control column, so the burgee part holds without this result.
+      # A part's lanes run at once, each a process with its own hosts; the step waits for every
+      # one and fails if any did.
       - name: Grade the real packages
-        if: matrix.part == 'real packages' && steps.controls.outputs.run == 'true'
+        if: startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors' && steps.controls.outputs.run == 'true'
         shell: bash
-        run: node packages/compat-oracle/dist/bin.js --control 2>&1 | tee -a compat.log
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          lanes=$(npx --no tsx scripts/compat-shards.ts lanes "$PART")
+          pids=()
+          while read -r hosts; do
+            # Unquoted on purpose: one argument per host.
+            (node packages/compat-oracle/dist/bin.js --control --progress $hosts 2>&1 | tee "compat-lane${#pids[@]}.log") &
+            pids+=("$!")
+          done <<<"$lanes"
+          failed=0
+          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+          cat compat-lane*.log > compat.log
+          exit "$failed"
       # C1 — each drop-in against its incumbent's OLDER major, graded by that major's own
       # suite (`PREVIOUS_MAJORS` in hosts.ts: commander 14, yargs 17). Same ratchet, same
       # runner as the grade above, and before the page check because the page carries these rows.

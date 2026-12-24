@@ -3,6 +3,7 @@
  * `results.json` files back together for the required `ratchet` job (D-20261224-ratchet-shards).
  *
  *   tsx scripts/compat-shards.ts hosts "burgee rest"    the hosts that shard names to bin.js
+ *   tsx scripts/compat-shards.ts lanes "real slow"      a real-package part, one lane per line
  *   tsx scripts/compat-shards.ts merge <dir> <out>      every results.json under <dir>, as one
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,6 +33,27 @@ export function hostsOf(part: string): string[] {
   return [...hosts];
 }
 
+/**
+ * The real packages' three parts (`--control`), balanced the same way (nightly runs of
+ * 2026-12-23: `ink` 163 to 189 s at one file at a time, `clack` 74 s, `execa` 51 to 61 s).
+ * A part is a list of lanes, and a part's lanes run at once on its runner. Only one pair does:
+ * `clack` spends its time idle, 20 cases of its excluded `path.test.ts` each waiting out a 5 s
+ * timeout, so `execa` beside it takes no CPU from a suite with a timing to miss.
+ */
+const REAL_NAMED: Record<string, readonly (readonly string[])[]> = { 'real ink': [['ink']], 'real slow': [['clack'], ['execa']] };
+const REAL_REST = 'real packages';
+export const REAL_PARTS: readonly string[] = [...Object.keys(REAL_NAMED), REAL_REST];
+
+export function lanesOf(part: string): string[][] {
+  if (part === REAL_REST) {
+    const named = new Set(Object.values(REAL_NAMED).flat(2));
+    return [active().flatMap((h) => (named.has(h.name) ? [] : [h.name]))];
+  }
+  const lanes = REAL_NAMED[part];
+  if (lanes === undefined) throw new Error(`no real-package part is called "${part}"`);
+  return lanes.map((lane) => [...lane]);
+}
+
 export interface Results {
   measured: string;
   planned: string[];
@@ -57,7 +79,11 @@ function main([command, first = '', out = '']: string[]): void {
     process.stdout.write(`${hostsOf(first).join(' ')}\n`);
     return;
   }
-  if (command !== 'merge') throw new Error(`unknown command "${command ?? ''}": use hosts or merge`);
+  if (command === 'lanes') {
+    process.stdout.write(lanesOf(first).map((lane) => `${lane.join(' ')}\n`).join(''));
+    return;
+  }
+  if (command !== 'merge') throw new Error(`unknown command "${command ?? ''}": use hosts, lanes or merge`);
   const files = readdirSync(first, { recursive: true, encoding: 'utf8' }).filter((f) => basename(f) === 'results.json');
   const merged = merge(files.map((f) => JSON.parse(readFileSync(join(first, f), 'utf8')) as Results));
   writeFileSync(out, `${JSON.stringify(merged, null, 2)}\n`);

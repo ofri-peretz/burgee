@@ -1226,6 +1226,9 @@ function runUvuFiles(host: Host, hostDir: string, files: string[], target: strin
 }
 
 /** Runs the suite from its vendored root; a failing suite still prints its summary. */
+/** The host as this run grades it: `controlConcurrency` is for the real package only. */
+const atTarget = (host: Host, target: string): Host => (target === controlName(host) && host.controlConcurrency !== undefined ? { ...host, testConcurrency: host.controlConcurrency } : host);
+
 function runSuite(host: Host, hostDir: string, files: string[], target: string): { output: string } | { error: string } {
   if (host.runner === 'tap') return runTapFiles(host, hostDir, files, target);
   if (host.runner === 'twist') return runTwistFiles(host, hostDir, files, target);
@@ -1234,7 +1237,7 @@ function runSuite(host: Host, hostDir: string, files: string[], target: string):
   if (refused !== undefined) return { error: refused };
   const dir = join(hostDir, host.testDir);
   if (host.runner === 'vitest') writeVitestConfig(host, hostDir, files);
-  const { bin, args } = command(host, hostDir, dir, files.map((f) => join(dir, f)));
+  const { bin, args } = command(atTarget(host, target), hostDir, dir, files.map((f) => join(dir, f)));
   try {
     // cwd is the vendored root: suites use cwd-relative paths into their own tree.
     const output = execFile(bin, args, {
