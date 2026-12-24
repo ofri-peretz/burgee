@@ -34,6 +34,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # History without old file contents, which git fetches when a step reads one. That later
+          # fetch has no credentials, so a private repo still downloads everything up front.
+          filter: ${{ !github.event.repository.private && 'blob:none' || '' }}
           persist-credentials: false
 
       - name: Does this PR need a changeset?
