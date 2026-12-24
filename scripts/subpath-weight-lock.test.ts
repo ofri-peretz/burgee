@@ -268,7 +268,7 @@ describe('the weight page check compares every measured line, and ignores a lega
     const workflow = readFileSync(join(REPO_ROOT, '.github/workflows/compat.yml'), 'utf8');
     const grade = workflow.slice(workflow.indexOf('\n  grade:'), workflow.indexOf('\n  ratchet:'));
     const build = grade.indexOf("npx turbo run build --filter='./packages/*'");
-    const check = grade.search(/matrix\.part == 'real previous majors' .*\n\s+run: npm run weight:page -- --check/u);
+    const check = grade.search(/matrix\.part == 'burgee rest' .*\n\s+run: npm run weight:page -- --check/u);
     expect(build, 'the grade job builds the packages').toBeGreaterThan(-1);
     expect(check, 'one part of the grade job runs `npm run weight:page -- --check`').toBeGreaterThan(build);
   });

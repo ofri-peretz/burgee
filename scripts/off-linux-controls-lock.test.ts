@@ -50,11 +50,11 @@ describe('compat.yml: the off-Linux Controls run outside the graded cell', () =>
     expect(step?.['continue-on-error'], 'on Linux the Controls are a gate').toBeUndefined();
   });
 
-  it('the matrix cell skips them on a pull request only, where `ratchet` gates on the same command', () => {
+  it('the matrix cell skips them on a pull request only, and the nightly grade gates on the same command', () => {
     expect(controlsStep(jobs['matrix'])?.if).toMatch(/^github\.event_name != 'pull_request' && /u);
     const ratchet = controlsStep(jobs['grade']);
-    expect(ratchet, 'ratchet has no Controls step: a pull request is graded without them').toBeDefined();
-    expect(ratchet?.if, 'only the step that reads the changed paths may skip them').toBe("startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors' && steps.controls.outputs.run == 'true'");
+    expect(ratchet, 'the grade has no Controls step: no night grades the real packages').toBeDefined();
+    expect(ratchet?.if, 'every real part that runs grades them').toBe("startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors'");
     expect(ratchet?.['continue-on-error'], 'ratchet must gate on them').toBeUndefined();
   });
 

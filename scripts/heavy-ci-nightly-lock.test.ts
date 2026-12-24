@@ -28,7 +28,7 @@
  *    never got a runner, `cancelled`;
  *  - the gates stay where they were: `Quality Gate` and `Quality (Full) Gate` still report on a
  *    push to `main` (release.yml's verify waits for exactly those two), the compatibility ratchet
- *    still reports on every pull request and queue entry, and B4 weight still gates a pull request.
+ *    still reports on every pull request and queue entry, and the weight page still gates one.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -351,15 +351,18 @@ describe('the gates stay on CI/CD', () => {
     for (const ev of CI_EVENTS.filter((e) => e.event_name !== 'push')) expect(runs(wf, 'ratchet', ev), JSON.stringify(ev)).toBe(true);
   });
 
-  it('B4 weight (and the byte-exact reliability and floor ratchets) gate every pull request', () => {
+  it('B4 weight, reliability and the floor gate the night, and a pull request that asks', () => {
     const wf = read('bench.yml');
-    const key = Object.keys(wf.jobs).find((k) => (wf.jobs[k]?.steps ?? []).some((s) => /npm run bench -- .*--axis weight .*--check/u.test(s.run ?? '')) && runs(wf, k, { event_name: 'pull_request', labels: [] }));
-    expect(key, 'no job runs `--axis weight --check` on a pull request').toBeDefined();
-    const commands = (wf.jobs[key!]?.steps ?? []).map((s) => s.run ?? '').join('\n');
-    expect(commands).toMatch(/--axis reliability/u);
-    expect(commands).toMatch(/--axis floor --check/u);
+    const commands = (key: string): string => (wf.jobs[key]?.steps ?? []).map((s) => s.run ?? '').join('\n');
+    const night: Event = { event_name: 'schedule', schedule: '0 3 * * *' };
+    for (const [key, axis] of [['cheap', 'weight'], ['cheap', 'reliability'], ['floor', 'floor']] as const) {
+      expect(runs(wf, key, night), key).toBe(true);
+      expect(commands(key)).toMatch(new RegExp(`npm run bench -- .*--axis ${axis}\\b.*--check`, 'u'));
+    }
+    expect(runs(wf, 'gate', { event_name: 'pull_request', labels: [] })).toBe(false);
+    expect(runs(wf, 'gate', { event_name: 'pull_request', labels: ['run-full-ci'] })).toBe(true);
     // Runner-noisy axes measure milliseconds, which are a property of the box: those are nightly.
-    expect(commands).not.toMatch(/--axis (?:perf|compat|runtime|agent)\b/u);
+    expect(commands('gate')).not.toMatch(/--axis (?:perf|compat|runtime|agent)\b/u);
   });
 });
 
@@ -466,20 +469,17 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     expect(matrix.steps[0]).toMatchObject({ if: "needs.affected.outputs.cells != 'true'", run: expect.stringContaining('Nothing was tested on') });
   });
 
-  it('the ratchet skips the real packages when nothing in the pull request can move them', () => {
-    expect(controls(['packages/burgee/src/run.ts', 'apps/docs/x.mdx', '.changeset/a.md', 'README.md', '.github/workflows/nightly-report.yml'])).toContain('run=false');
+  it('a pull request grades burgee on four runners; the night and run-full-ci grade the real packages too', () => {
+    const grade = read('compat.yml').jobs['grade']!;
+    const parts = (ev: Event): string[] => checkNames('grade', grade, ev).map((n) => n.replace('Grade · ', '')).sort();
+    const burgee = [...PARTS, 'burgee majors'].sort();
+    const all = [...burgee, ...REAL_PARTS, 'real previous majors'].sort();
+    expect(parts({ event_name: 'pull_request', labels: [] })).toEqual(burgee);
+    expect(parts({ event_name: 'pull_request', labels: ['run-full-ci'] })).toEqual(all);
+    for (const event_name of ['schedule', 'workflow_dispatch', 'merge_group']) expect(parts({ event_name }), event_name).toEqual(all);
   });
 
-  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'scripts/compat-shards.ts', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', '.github/actions/setup/action.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
-    expect(controls(['packages/burgee/src/run.ts', path])).toContain('run=true');
-  });
-
-  it('it grades them at night and on a run-full-ci pull request', () => {
-    expect(controls(['README.md'], { EVENT: 'schedule' })).toContain('run=true');
-    expect(controls(['README.md'], { PR_NUMBER: '7' }, { gh: 'true' })).toContain('run=true');
-  });
-
-  // Paths no grade and no published row reads. The weight page has its own part, which always runs.
+  // Paths no grade and no published row reads. `burgee rest` still builds, for the weight page.
   it('it skips burgee when nothing in the pull request can move a score or the page', () => {
     expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', '.github/workflows/nightly-report.yml', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
   });
@@ -532,8 +532,8 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
   });
 
   it('the matrix runs every burgee shard and every real part, and no step asks for another', () => {
-    const grade = read('compat.yml').jobs['grade'] as unknown as { strategy: { matrix: { part: string[] } }; steps: { if?: string }[] };
-    const { part } = grade.strategy.matrix;
+    const grade = read('compat.yml').jobs['grade'] as unknown as { strategy: { matrix: { part: string } }; steps: { if?: string }[] };
+    const part = evaluate(grade.strategy.matrix.part, { event_name: 'schedule' }) as string[];
     expect([...part].sort()).toEqual([...PARTS, 'burgee majors', ...REAL_PARTS, 'real previous majors'].sort());
     const asked = grade.steps.flatMap((s) => [...(s.if ?? '').matchAll(/matrix\.part [!=]= '([^']+)'/gu)].map((m) => m[1]!));
     for (const name of asked) expect(part, `a step asks for \`${name}\``).toContain(name);
@@ -547,8 +547,8 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
   it('a real part builds what the oracle imports, not every package: it grades the real ones', () => {
     const builds = (read('compat.yml').jobs['grade']?.steps ?? []).filter((s) => /turbo run build/u.test(s.run ?? ''));
     expect(builds.map((s) => [s.if, s.run])).toEqual([
-      ["matrix.part == 'real previous majors' || (startsWith(matrix.part, 'burgee ') && steps.controls.outputs.burgee == 'true')", "npx turbo run build --filter='./packages/*'"],
-      ["startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors' && steps.controls.outputs.run == 'true'", "npx turbo run build --filter='compat-oracle...'"],
+      ["matrix.part == 'burgee rest' || matrix.part == 'real previous majors' || (startsWith(matrix.part, 'burgee ') && steps.controls.outputs.burgee == 'true')", "npx turbo run build --filter='./packages/*'"],
+      ["startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors'", "npx turbo run build --filter='compat-oracle...'"],
     ]);
   });
 

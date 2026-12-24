@@ -159,8 +159,10 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      # Some locks read what a build writes.
-      - run: npx turbo run build --concurrency=4
+      # Some locks read what a package's build writes, and two start the built demo. None reads a
+      # docs site, and building all 18 took 211 to 245 s of this job when nothing was cached; this
+      # build takes 37 s (2026-12-24). scripts/root-suite-build-scope-lock.test.ts names the demo.
+      - run: npx turbo run build --filter='./packages/*' --filter=demo-cli-burgee --concurrency=4
       # The repository's own locks (`scripts/*.test.ts`: generated pages, the API reference,
       # claims, gaps, decisions, workflows). They ran only in the pre-push hook and in
       # compat.yml's matrix, and neither is a required check. Two PRs each green on their own
