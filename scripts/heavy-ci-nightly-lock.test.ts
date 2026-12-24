@@ -451,10 +451,10 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
   });
 
   it('the ratchet skips the real packages when nothing in the pull request can move them', () => {
-    expect(controls(['packages/burgee/src/run.ts', 'apps/docs/x.mdx', '.changeset/a.md', 'README.md'])).toContain('run=false');
+    expect(controls(['packages/burgee/src/run.ts', 'apps/docs/x.mdx', '.changeset/a.md', 'README.md', '.github/workflows/nightly-report.yml'])).toContain('run=false');
   });
 
-  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
+  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', '.github/actions/setup/action.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
     expect(controls(['packages/burgee/src/run.ts', path])).toContain('run=true');
   });
 
@@ -465,7 +465,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
 
   // Paths no grade and no published row reads. The weight page has its own part, which always runs.
   it('it skips burgee when nothing in the pull request can move a score or the page', () => {
-    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
+    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', '.github/workflows/nightly-report.yml', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
   });
 
   it.each([
@@ -482,6 +482,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     'apps/docs-chassis/src/config.ts',
     '.github/vercel-apps.json',
     '.github/workflows/compat.yml',
+    '.github/actions/setup/action.yml',
   ])('it grades burgee when %s changes', (path) => {
     expect(controls(['README.md', path])).toContain('burgee=true');
   });
