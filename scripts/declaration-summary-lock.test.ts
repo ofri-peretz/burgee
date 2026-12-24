@@ -20,20 +20,30 @@ import { DECLARATION, multiParagraphBlocks } from './declaration-summaries.mts';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-/** `npm pack` over each package, one real pack of a real tree. */
+/** One `npm pack` over every published package, each a real pack of a real tree. */
 const PACK_TIMEOUT_MS = 120_000;
 
 const published = readdirSync(join(root, 'packages'))
   .filter((dir) => existsSync(join(root, 'packages', dir, 'package.json')))
   .filter((dir) => (JSON.parse(readFileSync(join(root, 'packages', dir, 'package.json'), 'utf8')) as { private?: boolean }).private !== true);
 
+/** Each package's packed paths, in the order of `published`: npm is started once for all of them. */
+let packs: string[][] | undefined;
+
 /** The package-relative paths npm would pack, without assuming a POSIX shell (`pack-list-lock.test.ts` says why). */
 function packed(dir: string): string[] {
+  packs ??= packAll();
+  return packs[published.indexOf(dir)]!;
+}
+
+function packAll(): string[][] {
   const cli = process.env['npm_execpath'];
-  const args = ['pack', '--dry-run', '--json', '--ignore-scripts'];
-  const io = { cwd: join(root, 'packages', dir), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] } as const;
+  const args = ['pack', '--dry-run', '--json', '--ignore-scripts', ...published.map((dir) => `./packages/${dir}`)];
+  const io = { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 } as const;
   const out = cli?.endsWith('.js') === true ? execFileSync(process.execPath, [cli, ...args], io) : execFileSync('npm', args, { ...io, shell: process.platform === 'win32' });
-  return (JSON.parse(out) as { files: { path: string }[] }[])[0]!.files.map((f) => f.path);
+  const names = published.map((dir) => (JSON.parse(readFileSync(join(root, 'packages', dir, 'package.json'), 'utf8')) as { name: string }).name);
+  const byName = new Map((JSON.parse(out) as { name: string; files: { path: string }[] }[]).map(({ name, files }) => [name, files.map((f) => f.path)]));
+  return names.map((name) => byName.get(name) ?? []);
 }
 
 describe('every packed declaration carries summaries only (declaration-summaries R3)', () => {
