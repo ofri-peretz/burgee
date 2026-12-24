@@ -59,7 +59,10 @@ export interface Affected {
 }
 
 /** Directories whose every file feeds every package's build or suite. */
-const EVERYTHING_DIRS = ['.github/', 'scripts/', '.sdlc/bands/'] as const;
+const EVERYTHING_DIRS = ['scripts/', '.sdlc/bands/', '.github/actions/setup/'] as const;
+
+/** The workflows that read this script's answer. A change to another workflow moves no package's suite. */
+const EVERYTHING_FILES = ['.github/workflows/compat.yml', '.github/workflows/quality-full.yml'] as const;
 
 /**
  * Does a change to `file` (repository-relative, forward slashes) select every package?
@@ -70,9 +73,14 @@ const EVERYTHING_DIRS = ['.github/', 'scripts/', '.sdlc/bands/'] as const;
  * are rare in a pull request, so all of them count. A package's own `package.json` counts too:
  * its dependencies are what the lockfile resolves, and burgee's `migrate` reads every family
  * manifest. `.sdlc/bands/` holds the ceilings every package's `weight.test.ts` reads.
+ *
+ * A root lock test (`scripts/<name>.test.ts`) counts for none: no package reads one, and
+ * Repository Locks runs them all on every pull request.
  */
 export function selectsEverything(file: string): boolean {
   if (!file.includes('/')) return true;
+  if (/^scripts\/[^/]+\.test\.ts$/u.test(file)) return false;
+  if (EVERYTHING_FILES.some((f) => f === file)) return true;
   if (EVERYTHING_DIRS.some((dir) => file.startsWith(dir))) return true;
   return /^packages\/[^/]+\/package\.json$/u.test(file);
 }
@@ -89,6 +97,10 @@ export const UNDECLARED_READS: Readonly<Record<string, readonly string[]>> = {
   'apps/docs/content/docs/compatibility.mdx': ['burgee'],
   // `demand.test.ts` reads every intent for the demand it cites.
   '.sdlc/intents/': ['compat-oracle'],
+  // `ci-axes.test.ts` reads bench.yml, and `oxmutate-arm.test.ts` every file under it.
+  '.github/': ['benchmarks'],
+  // The docs sites' own table: `testing.ts`, `family.test.ts` and `hosts-page.test.ts` read it.
+  '.github/vercel-apps.json': ['docs-chassis', 'docs', 'compat-oracle'],
 };
 
 interface Item {
