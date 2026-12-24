@@ -39,7 +39,7 @@ import { describe, expect, it } from 'vitest';
 // eslint-disable-next-line import-next/no-relative-packages -- by path, never by name: a bare `compat-oracle/*` resolves from another checkout's dist/ in an uninstalled worktree (compat-oracle R6)
 import { active, HOSTS, PREVIOUS_MAJORS } from '../packages/compat-oracle/src/hosts.js';
 
-import { hostsOf, merge, PARTS } from './compat-shards.js';
+import { hostsOf, lanesOf, merge, PARTS, REAL_PARTS } from './compat-shards.js';
 
 import {
   checkNames,
@@ -422,6 +422,22 @@ const manifest = (name: string): Record<string, Record<string, string> | undefin
 /** A shard's `results.json` holding these hosts. */
 const grades = (names: string[]) => ({ measured: '2026-12-24T00:00:00.000Z', planned: [], grades: names.map((host) => ({ host })) });
 
+/** The real packages' step, run with stubs: its exit status and the log the summary prints. */
+const gradeReal = (lanes: string, failing: string): { status: number | null; log: string; ran: string[] } => {
+  const step = (read('compat.yml').jobs['grade']?.steps ?? []).find((s) => /bin\.js --control\b/u.test(s.run ?? ''));
+  const dir = scratchDir('real-step-');
+  const stub = (name: string, body: string): void => {
+    writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  stub('npx', `printf '${lanes}'`);
+  stub('node', `shift 3; echo "graded $*"; [ "$*" != "${failing}" ]`);
+  writeFileSync(join(dir, 'step.sh'), String(step?.run));
+  const r = spawnSync('bash', ['-eo', 'pipefail', 'step.sh'], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${dir}${delimiter}${process.env['PATH']}`, PART: 'real slow' } });
+  const log = readFileSync(join(dir, 'compat.log'), 'utf8');
+  return { status: r.status, log, ran: log.trim().split('\n').sort() };
+};
+
 describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves off a pull request (D-20261223-os-cells-and-controls-nightly)', () => {
   const set = { node: '{"full":true,"packages":["burgee"]}' };
   const cells = (env: Record<string, string>, stubs = {}): string => outputOf('affected', 'set', { FULL: 'false', HEAD_REF: 'fix/x', BASE: 'origin/main', ...env }, { ...set, ...stubs });
@@ -454,7 +470,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     expect(controls(['packages/burgee/src/run.ts', 'apps/docs/x.mdx', '.changeset/a.md', 'README.md', '.github/workflows/nightly-report.yml'])).toContain('run=false');
   });
 
-  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', '.github/actions/setup/action.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
+  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'scripts/compat-shards.ts', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', '.github/actions/setup/action.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
     expect(controls(['packages/burgee/src/run.ts', path])).toContain('run=true');
   });
 
@@ -515,10 +531,10 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     expect(steps[1]?.run).toContain('bin.js --majors --progress');
   });
 
-  it('the matrix runs every burgee shard and both real parts, and no step asks for another', () => {
+  it('the matrix runs every burgee shard and every real part, and no step asks for another', () => {
     const grade = read('compat.yml').jobs['grade'] as unknown as { strategy: { matrix: { part: string[] } }; steps: { if?: string }[] };
     const { part } = grade.strategy.matrix;
-    expect([...part].sort()).toEqual([...PARTS, 'burgee majors', 'real packages', 'real previous majors'].sort());
+    expect([...part].sort()).toEqual([...PARTS, 'burgee majors', ...REAL_PARTS, 'real previous majors'].sort());
     const asked = grade.steps.flatMap((s) => [...(s.if ?? '').matchAll(/matrix\.part [!=]= '([^']+)'/gu)].map((m) => m[1]!));
     for (const name of asked) expect(part, `a step asks for \`${name}\``).toContain(name);
   });
@@ -526,6 +542,29 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
   it('every active host is graded by exactly one burgee shard', () => {
     expect(PARTS.flatMap((p) => hostsOf(p)).sort()).toEqual(active().map((h) => h.name).sort());
     for (const p of PARTS) expect(hostsOf(p).length, `${p} names no host, so bin.js would grade them all`).toBeGreaterThan(0);
+  });
+
+  it('a real part builds what the oracle imports, not every package: it grades the real ones', () => {
+    const builds = (read('compat.yml').jobs['grade']?.steps ?? []).filter((s) => /turbo run build/u.test(s.run ?? ''));
+    expect(builds.map((s) => [s.if, s.run])).toEqual([
+      ["matrix.part == 'real previous majors' || (startsWith(matrix.part, 'burgee ') && steps.controls.outputs.burgee == 'true')", "npx turbo run build --filter='./packages/*'"],
+      ["startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors' && steps.controls.outputs.run == 'true'", "npx turbo run build --filter='compat-oracle...'"],
+    ]);
+  });
+
+  it('every active host is graded against its real package by exactly one lane of one part', () => {
+    const lanes = REAL_PARTS.flatMap((p) => lanesOf(p));
+    expect(lanes.flat().sort()).toEqual(active().map((h) => h.name).sort());
+    for (const lane of lanes) expect(lane.length, 'an empty lane makes bin.js grade every host').toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['no lane fails', 'none', 0],
+    ['the first lane fails', 'clack', 1],
+    ['the last lane fails', 'execa extra', 1],
+  ])('the real packages step waits for every lane and keeps its log: %s', (_, failing, status) => {
+    const got = gradeReal('clack\\nexeca extra\\n', failing);
+    expect([got.status, got.ran]).toEqual([status, ['graded clack', 'graded execa extra']]);
   });
 
   const everyRow = [...active(), ...PREVIOUS_MAJORS].map((h) => h.name);

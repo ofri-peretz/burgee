@@ -4,7 +4,7 @@
  * Exits non-zero when any active host's pass count falls below its recorded
  * baseline (C5), so the number can only go up without a deliberate edit.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -416,7 +416,11 @@ function writeResults(path: string, graded: Grade[]): void {
   const order = new Map(gradable().map((h, i) => [h.name, i]));
   grades.sort((a, b) => (order.get(a.host) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.host) ?? Number.MAX_SAFE_INTEGER));
   const planned = HOSTS.filter((h) => h.status === 'planned').map((h) => h.name);
-  writeFileSync(path, `${JSON.stringify({ measured: new Date().toISOString(), planned, grades }, null, 2)}\n`);
+  // Renamed into place: compat.yml runs two of these at once (its lanes), and the other one reads
+  // this file, which half-written is not JSON.
+  const partial = `${path}.${String(process.pid)}`;
+  writeFileSync(partial, `${JSON.stringify({ measured: new Date().toISOString(), planned, grades }, null, 2)}\n`);
+  renameSync(partial, path);
 }
 
 

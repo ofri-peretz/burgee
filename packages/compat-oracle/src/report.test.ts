@@ -203,6 +203,7 @@ describe('choosing what to grade', () => {
     expect(out).toContain('\ncontrol — each host graded against its real package\n\n');
     expect(existsSync(paths.results)).toBe(false);
     expect(json<{ grades: Grade[] }>(paths.controlResults).grades.map((g) => g.target)).toEqual(['@clack/prompts']);
+    expect(readFileSync(paths.controlResults, 'utf8')).toMatch(/^\{\n {2}"measured": /);
   });
 });
 
