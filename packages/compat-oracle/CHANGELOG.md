@@ -1,5 +1,11 @@
 # compat-oracle
 
+## 0.3.25
+
+### Patch Changes
+
+- [#2176](https://github.com/ofri-peretz/burgee/pull/2176) [`2ea1e5e`](https://github.com/ofri-peretz/burgee/commit/2ea1e5edaefcb86a7b5590d3fcf06dbd47abb3cc) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - Two oracle processes can share one results file: it is renamed into place.
+
 ## 0.3.24
 
 ### Patch Changes
