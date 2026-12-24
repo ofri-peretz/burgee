@@ -232,15 +232,6 @@ describe('a node:test suite, run for real', () => {
     expect(grade(host({ testGlob: '*.test.ts' }), vendorDir, 'fake', 2)).toMatchObject({ passed: 0 });
   });
 
-  it('runs files at once only for the run against the real package, when the host says so', () => {
-    const h = host({ testGlob: '*.test.ts', tsLoader: 'tsx', testConcurrency: 1, controlConcurrency: 2, suiteTimeoutMs: 120_000 });
-    vendored(h, { 'a.test.ts': typed('a'), 'b.test.ts': typed('b') });
-    // The two files share a lock the first holds for 200 ms: serially both pass, at once one cannot.
-    // `fake` is the real package here; any other target that resolves is not.
-    expect(grade(h, vendorDir, 'vitest', 2)).toMatchObject({ tests: 2, passed: 2 });
-    expect(grade(h, vendorDir, 'fake', 2)).toMatchObject({ tests: 2, passed: 1 });
-  });
-
   // execa 10.1.0's `npm run unit` is `node --test --test-concurrency=1 --test-timeout=240000`.
   // node:test has no per-test timeout by default, so without the flag a case upstream fails
   // for hanging would run until the whole-suite cap and pass. Two cases, one grade each: as one

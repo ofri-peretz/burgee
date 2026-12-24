@@ -139,13 +139,6 @@ describe('a row names the runner its suite is written for', () => {
   });
 });
 
-describe('ink runs two files at once against ink itself only (D-20261224-real-package-shards)', () => {
-  it('keeps one for controlroom/ink', () => {
-    const ink = HOSTS.find((h) => h.name === 'ink');
-    expect([ink?.testConcurrency, ink?.controlConcurrency]).toEqual([1, 2]);
-  });
-});
-
 /** `import x from '<shim>'` or `import x, { y } from '<shim>'`, for the shim of import `i`. */
 const defaultImportOf = (i: number): RegExp => new RegExp(`import\\s+[\\w$]+\\s*(?:,[^;]*?)?from\\s*['"][./]*shim${i === 0 ? '' : `-${String(i)}`}\\.(?:m?js|cjs)['"]`);
 

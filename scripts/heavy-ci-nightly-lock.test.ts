@@ -537,6 +537,14 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     for (const p of PARTS) expect(hostsOf(p).length, `${p} names no host, so bin.js would grade them all`).toBeGreaterThan(0);
   });
 
+  it('a real part builds what the oracle imports, not every package: it grades the real ones', () => {
+    const builds = (read('compat.yml').jobs['grade']?.steps ?? []).filter((s) => /turbo run build/u.test(s.run ?? ''));
+    expect(builds.map((s) => [s.if, s.run])).toEqual([
+      ["matrix.part == 'real previous majors' || (startsWith(matrix.part, 'burgee ') && steps.controls.outputs.burgee == 'true')", "npx turbo run build --filter='./packages/*'"],
+      ["startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors' && steps.controls.outputs.run == 'true'", "npx turbo run build --filter='compat-oracle...'"],
+    ]);
+  });
+
   it('every active host is graded against its real package by exactly one lane of one part', () => {
     const lanes = REAL_PARTS.flatMap((p) => lanesOf(p));
     expect(lanes.flat().sort()).toEqual(active().map((h) => h.name).sort());

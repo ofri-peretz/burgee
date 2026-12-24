@@ -420,8 +420,6 @@ export interface Host {
    * runs files in parallel, which is what every other `node:test` row has always had.
    */
   testConcurrency?: number;
-  /** `testConcurrency` for the run against the real package (`--control`) only. */
-  controlConcurrency?: number;
   /**
    * The whole-suite cap for one run, in ms, when a suite needs more than the oracle's 300 s
    * default. Declared per host so the default stays the bound every other row is held to.
@@ -2250,10 +2248,6 @@ export const HOSTS: Host[] = [
     // Upstream's own `npm test`: `FORCE_COLOR=true node --import=tsx --test --test-concurrency=1 'test/*.{ts,tsx}'`.
     tsLoader: 'tsx',
     testConcurrency: 1,
-    // Against ink itself only, two files at once, which is what fits CI's budget
-    // (D-20261224-real-package-shards): three runs on a 4-core Linux box took 130 to 144 s against
-    // 219 s at one, each 1304 / 1304. `controlroom/ink` keeps one: at two it once read 1303.
-    controlConcurrency: 2,
     // 95 files one after another, 78 of whose cases open a pseudo-terminal: 271 s against ink
     // itself on darwin (2026-10-06), the gated and informational runs together.
     suiteTimeoutMs: 600_000,
