@@ -35,6 +35,8 @@ describe('the builtin loaders (R6)', () => {
     expect(refused.hint).toBe('use Node 22.18 or later, or rename it to .mjs');
     const other = new Error('boom');
     expect(tsRefusal('/w/app.config.ts', other)).toBe(other);
+    // A file may throw anything, null included.
+    expect(tsRefusal('/w/app.config.ts', null)).toBeNull();
   });
 
   it('fails with the reason when a TypeScript file throws', async () => {
