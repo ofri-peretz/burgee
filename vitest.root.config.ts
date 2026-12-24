@@ -22,6 +22,7 @@ export const SHELL_DRIVING = [
   'scripts/auto-merge-spec-gate-lock.test.ts',
   'scripts/bot-merge-hold-lock.test.ts',
   'scripts/changelog-section.test.ts',
+  'scripts/ci-shards-lock.test.ts',
   'scripts/deploy-lock.test.ts',
   'scripts/heavy-ci-nightly-lock.test.ts',
   'scripts/mutation-changed-lock.test.ts',

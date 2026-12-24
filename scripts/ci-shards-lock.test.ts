@@ -13,7 +13,7 @@
  * (2026-12-23); the budget for a pull request job is 150 s.
  */
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { load as loadYaml } from 'js-yaml';
@@ -21,8 +21,10 @@ import { describe, expect, it } from 'vitest';
 
 import { affected } from './affected.mts';
 import { SHARDS, shard } from './ci-shards.mjs';
+import { scratchDirs } from './scratch-dir.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
+const scratchDir = scratchDirs();
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 
 interface Step {
@@ -76,6 +78,21 @@ describe.each(LANES)('the %s shards', (lane, names) => {
     const run = step(lane, /ci-shards\.mjs/u)?.run ?? '';
     expect(run).toMatch(new RegExp(`^\\s*names=\\$\\(node scripts/ci-shards\\.mjs ${lane} "\\$SHARD" <<<"\\$set_json"\\)$`, 'mu'));
     expect(step(lane, /ci-shards\.mjs/u)?.env?.['SHARD']).toBe('${{ matrix.shard }}');
+  });
+
+  it('exit 0 without calling turbo when a shard is empty', () => {
+    const stubs = `node() { if [ "$1" = scripts/affected.mts ]; then echo '{"workspaces":[],"packages":[]}'; else "$REAL_NODE" "$@"; fi; }
+npx() { echo CALLED-TURBO; exit 3; }
+`;
+    const script = join(scratchDir('ci-shard-step-'), 'step.sh');
+    writeFileSync(script, stubs + step(lane, /ci-shards\.mjs/u)!.run!);
+    for (const SHARD of shards) {
+      const env = { PATH: process.env['PATH'], REAL_NODE: process.execPath, SHARD, EVENT: 'push', BASE: '', FULL: 'false', PR_NUMBER: '' };
+      const r = spawnSync('bash', [script], { cwd: ROOT, env, encoding: 'utf8' });
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      expect(r.stdout).not.toContain('CALLED-TURBO');
+      expect(r.stdout).toContain(`of the ${SHARD} shard changed`);
+    }
   });
 
   it('each keep a Turbo cache of their own', () => {

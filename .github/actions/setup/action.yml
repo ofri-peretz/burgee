@@ -72,7 +72,8 @@ runs:
     # eight small ones stored their own ~300 MB copy of the cache they had restored. That kept the
     # repository over GitHub's 10 GB, which evicts, and a heavy job whose cache was gone took the
     # newest of any job: `test` once started from `deno`'s 10 MB and rebuilt for three minutes.
-    # `test`'s packages shard holds every package's build, so its cache is the fallback. scripts/turbo-cache-lock.test.ts.
+    # `build` builds every workspace, docs apps included, so its cache is the fallback.
+    # scripts/turbo-cache-lock.test.ts.
     - name: Restore Turbo cache, save it after the job
       if: inputs.turbo-cache == 'true' && (runner.os != 'Linux' || contains(fromJSON('["test","build","typecheck","coverage"]'), github.job))
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
@@ -81,7 +82,7 @@ runs:
         key: turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-${{ github.sha }}
         restore-keys: |
           turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-
-          turbo-${{ runner.os }}-test-
+          turbo-${{ runner.os }}-build-
           turbo-${{ runner.os }}-
 
     - name: Restore Turbo cache
@@ -92,7 +93,7 @@ runs:
         key: turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-${{ github.sha }}
         restore-keys: |
           turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-
-          turbo-${{ runner.os }}-test-
+          turbo-${{ runner.os }}-build-
           turbo-${{ runner.os }}-
 
     # Only main saves. A pull request's copy (about 300 MB) can be restored by that pull request
