@@ -37,7 +37,9 @@ import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // eslint-disable-next-line import-next/no-relative-packages -- by path, never by name: a bare `compat-oracle/*` resolves from another checkout's dist/ in an uninstalled worktree (compat-oracle R6)
-import { HOSTS, PREVIOUS_MAJORS } from '../packages/compat-oracle/src/hosts.js';
+import { active, HOSTS, PREVIOUS_MAJORS } from '../packages/compat-oracle/src/hosts.js';
+
+import { hostsOf, merge, PARTS } from './compat-shards.js';
 
 import {
   checkNames,
@@ -399,6 +401,9 @@ const manifest = (name: string): Record<string, Record<string, string> | undefin
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, Record<string, string>>) : undefined;
 };
 
+/** A shard's `results.json` holding these hosts. */
+const grades = (names: string[]) => ({ measured: '2026-12-24T00:00:00.000Z', planned: [], grades: names.map((host) => ({ host })) });
+
 describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves off a pull request (D-20261223-os-cells-and-controls-nightly)', () => {
   const set = { node: '{"full":true,"packages":["burgee"]}' };
   const cells = (env: Record<string, string>, stubs = {}): string => outputOf('affected', 'set', { FULL: 'false', HEAD_REF: 'fix/x', BASE: 'origin/main', ...env }, { ...set, ...stubs });
@@ -484,13 +489,50 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
 
   it('it grades burgee in both halves, and only the step that reads the paths may skip them', () => {
     const steps = (read('compat.yml').jobs['grade']?.steps ?? []).filter((s) => /bin\.js(?! .*--control)/u.test(s.run ?? ''));
-    expect(steps.map((s) => s.if)).toEqual(Array.from({ length: 2 }, () => "matrix.part == 'burgee' && steps.controls.outputs.burgee == 'true'"));
+    expect(steps.map((s) => s.if)).toEqual([
+      "startsWith(matrix.part, 'burgee ') && matrix.part != 'burgee majors' && steps.controls.outputs.burgee == 'true'",
+      "matrix.part == 'burgee majors' && steps.controls.outputs.burgee == 'true'",
+    ]);
+    expect(steps[1]?.run).toContain('bin.js --majors --progress');
   });
 
-  it('every part a grading step asks for is one the matrix runs', () => {
+  it('the matrix runs every burgee shard and both real parts, and no step asks for another', () => {
     const grade = read('compat.yml').jobs['grade'] as unknown as { strategy: { matrix: { part: string[] } }; steps: { if?: string }[] };
-    const asked = grade.steps.flatMap((s) => [...(s.if ?? '').matchAll(/matrix\.part [!=]= '([^']+)'/gu)].map((m) => m[1]));
-    expect([...new Set(asked)].sort()).toEqual([...grade.strategy.matrix.part].sort());
+    const { part } = grade.strategy.matrix;
+    expect([...part].sort()).toEqual([...PARTS, 'burgee majors', 'real packages', 'real previous majors'].sort());
+    const asked = grade.steps.flatMap((s) => [...(s.if ?? '').matchAll(/matrix\.part [!=]= '([^']+)'/gu)].map((m) => m[1]!));
+    for (const name of asked) expect(part, `a step asks for \`${name}\``).toContain(name);
+  });
+
+  it('every active host is graded by exactly one burgee shard', () => {
+    expect(PARTS.flatMap((p) => hostsOf(p)).sort()).toEqual(active().map((h) => h.name).sort());
+    for (const p of PARTS) expect(hostsOf(p).length, `${p} names no host, so bin.js would grade them all`).toBeGreaterThan(0);
+  });
+
+  const everyRow = [...active(), ...PREVIOUS_MAJORS].map((h) => h.name);
+
+  it('the shards merge to one row per host, and a missing or repeated host is refused', () => {
+    expect(merge([grades(everyRow.slice(0, 3)), grades(everyRow.slice(3))], 'linux').grades.map((g) => g.host).sort()).toEqual([...everyRow].sort());
+    expect(() => merge([grades(everyRow.slice(1))], 'linux')).toThrow(`no shard graded: ${everyRow[0]}`);
+    expect(() => merge([grades(everyRow), grades(everyRow.slice(0, 1))], 'linux')).toThrow(`graded twice: ${everyRow[0]}`);
+    expect(() => merge([], 'linux')).toThrow('no shard graded');
+  });
+
+  it('the required ratchet merges every shard and then checks the page, unless burgee was not graded', () => {
+    const wf = read('compat.yml');
+    const grade = wf.jobs['grade'] as unknown as { outputs: Record<string, string>; steps: { uses?: string; with?: Record<string, string> }[] };
+    expect(grade.outputs['burgee']).toBe('${{ steps.controls.outputs.burgee }}');
+    const upload = grade.steps.find((s) => /upload-artifact/u.test(s.uses ?? ''));
+    expect(upload?.with?.['name']).toBe('compat-shard-${{ matrix.part }}');
+    const steps = (wf.jobs['ratchet']?.steps ?? []) as { if?: string; uses?: string; run?: string; with?: Record<string, string> }[];
+    const at = (needle: RegExp): number => steps.findIndex((s) => needle.test(`${s.uses ?? ''} ${s.run ?? ''}`));
+    const order = [at(/\[ "\$GRADE" = success \]/u), at(/download-artifact/u), at(/compat-shards\.ts merge/u), at(/compat:page -- --check/u)];
+    expect(order[0]).toBe(0);
+    expect(order, 'a step is missing or out of order').toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
+    expect(steps[order[1]!]?.with?.['pattern']).toBe('compat-shard-burgee *');
+    // An empty output is not 'false': when unsure, the page is checked.
+    for (const i of order.slice(1)) expect(steps[i]?.if).toBe("needs.grade.outputs.burgee != 'false'");
   });
 
   it.each([['success', 0], ['failure', 1], ['cancelled', 1], ['skipped', 1], ['', 1]])('the required ratchet reads the grades: %s exits %i', (result, status) => {
