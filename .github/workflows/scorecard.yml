@@ -29,7 +29,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: scorecard-${{ github.ref }}
+  group: scorecard-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions: read-all

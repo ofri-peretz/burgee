@@ -132,12 +132,12 @@ describe('C1 — CI grades the older majors', () => {
     expect(grade).toContain('compat-oracle/dist/bin.js');
   });
 
-  it('grades them against burgee before the page is checked on that runner, and against the real packages', () => {
-    const target = grade.search(/matrix\.part == 'burgee' && steps\.controls\.outputs\.burgee == 'true'\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors(?! --control)/);
+  it('grades them against burgee in a shard the page check waits for, and against the real packages', () => {
+    const target = grade.search(/matrix\.part == 'burgee majors' && steps\.controls\.outputs\.burgee == 'true'\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors(?! --control)/);
     const control = grade.search(/matrix\.part == 'real previous majors' .*\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors --control/);
-    const page = grade.search(/matrix\.part == 'burgee' && steps\.controls\.outputs\.burgee == 'true'\n\s+run: npm run compat:page -- --check/);
-    expect(target, 'the burgee part grades no previous major').toBeGreaterThan(-1);
+    const ratchet = /^ {2}ratchet:\n([\s\S]*?)(?=^ {2}\w[\w-]*:\n)/m.exec(WORKFLOW)?.[1] ?? '';
+    expect(target, 'no burgee shard grades a previous major').toBeGreaterThan(-1);
     expect(control, 'no part grades a previous major against the real package').toBeGreaterThan(-1);
-    expect(page).toBeGreaterThan(target);
+    expect(ratchet).toMatch(/needs: grade\n[\s\S]*compat-shards\.ts merge[\s\S]*run: npm run compat:page -- --check/);
   });
 });

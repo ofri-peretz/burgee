@@ -28,7 +28,8 @@
 # on the affected packages (`scripts/affected.mts`, D-20261012-ci-affected-pr-lanes); the schedule,
 # the merge queue, a dispatch and the `run-full-ci` label run everything. The ratchet grades burgee
 # against every host whenever the pull request can move a grade, and every night
-# (D-20261223-ratchet-when-it-can-move).
+# (D-20261223-ratchet-when-it-can-move). Its grades run on four runners and `ratchet` merges them
+# (D-20261224-ratchet-shards).
 name: Compatibility
 
 on:
@@ -77,11 +78,11 @@ permissions:
   contents: read
 
 jobs:
-  # The ratchet's four grades on three runners at once (D-20261223-ratchet-in-parallel): one after
+  # The ratchet's grades on six runners at once (D-20261223-ratchet-in-parallel): one after
   # another they took 898 s (median) and finished last on every pull request. Runners, not
-  # processes on one runner: some vendored suites kill a case at a fixed 1000 ms. burgee's two
-  # grades stay together because the page check reads both from one `results.json`. `ratchet`
-  # below reads the result and reports the required context.
+  # processes on one runner: some vendored suites kill a case at a fixed 1000 ms. burgee's grades
+  # are split in four by measured time (scripts/compat-shards.ts, D-20261224-ratchet-shards);
+  # `ratchet` below merges their `results.json`, checks the page and reports the required context.
   grade:
     name: Grade · ${{ matrix.part }}
     # A dispatch that picks a cell is a measurement of that cell, not a grade.
@@ -89,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [burgee, real packages, real previous majors]
+        part: [burgee ink, burgee slow, burgee rest, burgee majors, real packages, real previous majors]
     runs-on: ubuntu-latest
     # 30, not 20: ink 8's suite is 1,309 cases run one file at a time with 78 of them in a
     # PTY, measured at 268 s for the control and 115 s for the drop-in on darwin, and ink 6.8
@@ -99,6 +100,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # the `run-full-ci` label, read back live
+    # Every part computes it from the same diff; `ratchet` reads it to know whether to merge.
+    outputs:
+      burgee: ${{ steps.controls.outputs.burgee }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,15 +138,21 @@ jobs:
           if [ "$run" = false ]; then echo "The real packages are not graded here: nothing in this pull request can move them. The nightly run grades them." | tee -a "$GITHUB_STEP_SUMMARY"; fi
           if [ "$burgee" = false ]; then echo "burgee is not graded here: nothing in this pull request can move its score. The nightly run grades it." | tee -a "$GITHUB_STEP_SUMMARY"; fi
       - uses: ./.github/actions/setup
-        if: matrix.part == 'real previous majors' || steps.controls.outputs[matrix.part == 'burgee' && 'burgee' || 'run'] == 'true'
+        if: matrix.part == 'real previous majors' || steps.controls.outputs[startsWith(matrix.part, 'burgee ') && 'burgee' || 'run'] == 'true'
       - name: Build
         id: build
-        if: matrix.part == 'real previous majors' || steps.controls.outputs[matrix.part == 'burgee' && 'burgee' || 'run'] == 'true'
+        if: matrix.part == 'real previous majors' || steps.controls.outputs[startsWith(matrix.part, 'burgee ') && 'burgee' || 'run'] == 'true'
         run: npx turbo run build --filter='./packages/*'
+      # `--progress` puts each host's seconds in the log, which is what the shards are balanced by.
       - name: Grade burgee (fails below baseline)
-        if: matrix.part == 'burgee' && steps.controls.outputs.burgee == 'true'
+        if: startsWith(matrix.part, 'burgee ') && matrix.part != 'burgee majors' && steps.controls.outputs.burgee == 'true'
         shell: bash
-        run: node packages/compat-oracle/dist/bin.js 2>&1 | tee compat.log
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          hosts=$(npx --no tsx scripts/compat-shards.ts hosts "$PART")
+          # Unquoted on purpose: one argument per host.
+          node packages/compat-oracle/dist/bin.js --progress $hosts 2>&1 | tee compat.log
       # The proof that the gate works: each host's suite against its own package. `compat:page
       # --check` compares no control column, so the burgee part holds without this result.
       - name: Grade the real packages
@@ -155,20 +165,13 @@ jobs:
       # `SUPPORTED_MAJORS` in burgee's compat.ts claims an older major only when this grades it
       # level; `scripts/supported-majors-lock.test.ts` holds that.
       - name: Grade burgee against the previous majors (C1, fails below baseline)
-        if: matrix.part == 'burgee' && steps.controls.outputs.burgee == 'true'
+        if: matrix.part == 'burgee majors' && steps.controls.outputs.burgee == 'true'
         shell: bash
-        run: node packages/compat-oracle/dist/bin.js --majors 2>&1 | tee -a compat.log
+        run: node packages/compat-oracle/dist/bin.js --majors --progress 2>&1 | tee compat.log
       - name: Grade the previous majors' real packages
         if: matrix.part == 'real previous majors' && steps.controls.outputs.run == 'true'
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --majors --control 2>&1 | tee -a compat.log
-      # The page went stale in silence once: `flagstaff/cli-table3` was graded 29 / 29 and
-      # the published table went on saying `flagstaff/table` 0 / 29, because the number was
-      # measured, merged, and never regenerated. `bench:page` has had this check since it
-      # was written; this is the same check on the other generated page.
-      - name: The published page is the one these results generate
-        if: matrix.part == 'burgee' && steps.controls.outputs.burgee == 'true'
-        run: npm run compat:page -- --check
       # The same check on /docs/weight, which is measured from this build's `dist/`. Its own
       # lock only asked that every subpath have a row, so #1139 added 5 B to every commander
       # entry and the page, and the `OVER_INCUMBENT` ratchet read from it, kept the old number.
@@ -182,12 +185,13 @@ jobs:
         run: |
           { echo '## Compatibility · ${{ matrix.part }}'; echo; echo '```'; cat compat.log || echo '(no output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always() && matrix.part == 'burgee'
+        if: always() && startsWith(matrix.part, 'burgee ')
         with:
-          name: compat-results
+          name: compat-shard-${{ matrix.part }}
           path: packages/compat-oracle/results.json
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 1
+          overwrite: true # a re-run of this job replaces its own
 
   ratchet:
     name: Ratchet · each host's suite against burgee
@@ -206,6 +210,36 @@ jobs:
         run: |
           echo "grade: $GRADE"
           [ "$GRADE" = success ]
+      # The page check reads every burgee grade, so it runs here, on the shards merged. An empty
+      # output is not 'false': when unsure, it is checked, and missing results fail the merge.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.grade.outputs.burgee != 'false'
+      - uses: ./.github/actions/setup
+        if: needs.grade.outputs.burgee != 'false'
+        with:
+          turbo-cache: "false"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.grade.outputs.burgee != 'false'
+        with:
+          pattern: compat-shard-burgee *
+          path: shards
+      - name: One results file from the shards (every host, once)
+        if: needs.grade.outputs.burgee != 'false'
+        run: npx --no tsx scripts/compat-shards.ts merge shards packages/compat-oracle/results.json
+      # The page went stale in silence once: `flagstaff/cli-table3` was graded 29 / 29 and
+      # the published table went on saying `flagstaff/table` 0 / 29, because the number was
+      # measured, merged, and never regenerated. `bench:page` has had this check since it
+      # was written; this is the same check on the other generated page.
+      - name: The published page is the one these results generate
+        if: needs.grade.outputs.burgee != 'false'
+        run: npm run compat:page -- --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: needs.grade.outputs.burgee != 'false'
+        with:
+          name: compat-results
+          path: packages/compat-oracle/results.json
+          retention-days: 30
+          overwrite: true
       # This job going red on main used to notify nobody. On 2026-09-10 it failed on the
       # #197 merge at 14:44 and main stayed red until #199 — noticed only because #191,
       # #195 and #198 all went red on a job none of them had touched, which reads as
