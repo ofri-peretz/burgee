@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: evals-${{ github.ref }}
+  group: evals-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
