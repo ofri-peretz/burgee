@@ -1,5 +1,17 @@
 # oxmutate
 
+## 2.19.8
+
+### Patch Changes
+
+- [#2170](https://github.com/ofri-peretz/burgee/pull/2170) [`babfb1a`](https://github.com/ofri-peretz/burgee/commit/babfb1a29fb7a1a2d1763d99117a12080733b177) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - The frozen oracle's `git diff --name-only` listing was split on `\n` only. A native Windows
+  build of git leaves a trailing `\r` on each line, so the path never matched a changed test file
+  built with `path.join`, and a test file edited on Windows was silently treated as unchanged.
+
+- [#2175](https://github.com/ofri-peretz/burgee/pull/2175) [`340fd44`](https://github.com/ofri-peretz/burgee/commit/340fd4429fff4b9bd00c89b168255bd894e2458e) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - The frozen oracle finds changed test files when git spells the repository's path differently from the project: a Windows
+  short name, or a linked directory such as macOS's temporary folder. It found none before, and scored the change as if no
+  test had changed. `changedTests` now lists paths with forward slashes on every platform.
+
 ## 2.19.7
 
 ### Patch Changes

@@ -2,7 +2,7 @@
  * Config discovery, in one fixed order (commander-env V6, V7), loaded only when a program
  * opts into config (K6):
  *
- *   --config <path>  >  MYTOOL_CONFIG  >  ./mytool.config.{json,mjs,js,cjs}  >  package.json#mytool  >  $XDG_CONFIG_HOME/mytool/config.json
+ *   --config <path>  >  MYTOOL_CONFIG  >  ./mytool.config.{json,mjs,js,cjs,ts,mts}  >  package.json#mytool  >  $XDG_CONFIG_HOME/mytool/config.json
  *
  * An explicit file that is missing is a CONFIG exit; a discovered one that is missing is
  * silence. `extends` is resolved relative to the extending file (or through node_modules),
@@ -25,7 +25,7 @@ export interface Discovery {
   explicit?: string;
   /** `--no-config`. */
   disabled?: boolean;
-  /** Extra loaders, by extension, merged over the four builtins (R6). */
+  /** Extra loaders, by extension, merged over the builtins (R6). */
   loaders?: Readonly<Record<string, Loader>>;
   /**
    * The extensions tried in the current directory, in order. Defaults to the four Node can
@@ -54,7 +54,7 @@ export interface LoadConfigOptions {
   loaders?: Readonly<Record<string, Loader>>;
 }
 
-const EXTENSIONS = ['.json', '.mjs', '.js', '.cjs'];
+const EXTENSIONS = ['.json', '.mjs', '.js', '.cjs', '.ts', '.mts'];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Objects merge recursively; anything else, the later value wins. */

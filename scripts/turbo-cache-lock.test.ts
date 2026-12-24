@@ -5,73 +5,165 @@
  */
 
 /**
- * Lock: on Linux only quality-full.yml's four heavy jobs save the Turbo cache, and a job without
- * a cache of its own starts from `test`'s packages shard, which holds every package's build.
+ * Lock: the Turbo cache is saved on main only, on Linux by quality-full.yml's four heavy jobs, and
+ * a job without a cache of its own starts from `build`'s, which holds every workspace's build.
+ *
+ * actions/cache tries the key and every restore-key among the pull request's own caches before
+ * main's, so a bare `turbo-<os>-` let a small cache the pull request had saved hide main's complete
+ * one, and the type check rebuilt everything (about 400 s).
  *
  * Every job used to save one, about 300 MB each per commit. The repository went over GitHub's
  * 10 GB, caches were evicted within two hours, and the heavy jobs restored whichever small cache
  * was newest and rebuilt for three to five minutes (2026-12-22: 3 of 10 runs).
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { load as loadYaml } from 'js-yaml';
-import { describe, expect, it } from 'vitest';
+import { load as loadYaml } from "js-yaml";
+import { describe, expect, it } from "vitest";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 interface Step {
   if?: string;
   uses?: string;
   with?: Record<string, string>;
 }
-const read = (path: string): unknown => loadYaml(readFileSync(join(ROOT, path), 'utf8'));
-const { steps } = (read('.github/actions/setup/action.yml') as { runs: { steps: Step[] } }).runs;
-const turbo = steps.filter((step) => step.with?.['path'] === '.turbo');
-const savers = turbo.filter((step) => step.uses?.startsWith('actions/cache@'));
-const readers = turbo.filter((step) => step.uses?.startsWith('actions/cache/restore@'));
+interface Yaml {
+  jobs?: Record<string, { steps?: Step[] }>;
+  runs?: { steps?: Step[] };
+}
+const read = (path: string): unknown =>
+  loadYaml(readFileSync(join(ROOT, path), "utf8"));
+const { steps } = (
+  read(".github/actions/setup/action.yml") as { runs: { steps: Step[] } }
+).runs;
+const turbo = steps.filter((step) => step.with?.["path"] === ".turbo");
+const savers = turbo.filter((step) => step.uses?.startsWith("actions/cache@"));
+const readers = turbo.filter((step) =>
+  step.uses?.startsWith("actions/cache/restore@"),
+);
+
+/** Every step of every workflow and composite action. */
+const everyStep = readdirSync(join(ROOT, ".github"), {
+  recursive: true,
+  encoding: "utf8",
+})
+  .map((file) => file.replaceAll("\\", "/"))
+  .filter((file) => /^(?:workflows|actions)\/.*\.ya?ml$/u.test(file))
+  .flatMap((file) => {
+    const yaml = read(join(".github", file)) as Yaml;
+    const all = [...Object.values(yaml.jobs ?? {}), yaml.runs ?? {}].flatMap(
+      (job) => job.steps ?? [],
+    );
+    return all.map((step) => ({ file, ...step }));
+  });
 
 const LIST = `contains(fromJSON('["test","build","typecheck","coverage"]'), github.job)`;
+const SAVING_JOB = `(runner.os != 'Linux' || ${LIST})`;
+const OWN =
+  "turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-";
+const BUILD = "turbo-${{ runner.os }}-build-";
+const keys = (step: Step | undefined): string[] | undefined =>
+  step?.with?.["restore-keys"]?.trim().split("\n");
 
-describe('the Turbo cache in the setup action', () => {
-  it('is saved on Linux by the four heavy jobs only', () => {
-    expect(savers.map((step) => step.if)).toEqual([`inputs.turbo-cache == 'true' && (runner.os != 'Linux' || ${LIST})`]);
+describe("the Turbo cache in the setup action", () => {
+  it("is saved on main only, on Linux by the four heavy jobs only", () => {
+    expect(savers.map((step) => step.if)).toEqual([
+      `inputs.turbo-cache == 'true' && github.ref == 'refs/heads/main' && ${SAVING_JOB}`,
+    ]);
   });
 
-  it('is restored, not saved, by every other Linux job', () => {
-    expect(readers.map((step) => step.if)).toEqual([`inputs.turbo-cache == 'true' && runner.os == 'Linux' && !${LIST}`]);
+  it("is restored, not saved, off main and by every other Linux job", () => {
+    expect(readers.map((step) => step.if)).toEqual([
+      `inputs.turbo-cache == 'true' && github.ref != 'refs/heads/main' && ${SAVING_JOB}`,
+      `inputs.turbo-cache == 'true' && runner.os == 'Linux' && !${LIST}`,
+    ]);
   });
 
-  it('falls back to the cache of `test` before that of any other job', () => {
+  it("gives a job that saves its own cache first, then that of `build`", () => {
+    const [offMain] = readers;
+    expect(keys(savers[0])).toEqual([OWN, BUILD]);
+    expect(offMain?.with).toEqual(savers[0]?.with);
+  });
+
+  it("gives a Linux job that never saves the cache of `build` alone", () => {
+    // main still holds old caches named after such jobs, a few MB each, which nothing replaces.
+    expect(keys(readers[1])).toEqual([BUILD]);
+  });
+
+  it("is saved off main by no workflow or action", () => {
+    const offMain = everyStep.filter(
+      (step) =>
+        /^actions\/cache(?:\/save)?@/u.test(step.uses ?? "") &&
+        step.with?.["path"]?.includes(".turbo") &&
+        !step.if?.includes("github.ref == 'refs/heads/main' &&"),
+    );
+    expect(offMain.map((step) => step.file)).toEqual([]);
+  });
+
+  it("is never restored by the operating system alone", () => {
+    const lines = everyStep.flatMap((step) =>
+      (keys(step) ?? []).map((key) => `${step.file}: ${key.trim()}`),
+    );
+    expect(lines.length).toBeGreaterThan(0);
+    expect(
+      lines.filter((line) =>
+        /: turbo-(?:\$\{\{[^}]*\}\}|Linux|macOS|Windows)-$/u.test(line),
+      ),
+    ).toEqual([]);
+  });
+
+  it("is left alone by release.yml, whose `build` job builds the packages only", () => {
+    const { jobs } = read(".github/workflows/release.yml") as Required<
+      Pick<Yaml, "jobs">
+    >;
+    const setup = jobs["build"]?.steps?.find(
+      (step) => step.uses === "./.github/actions/setup",
+    );
+    expect(setup?.with?.["turbo-cache"]).toBe("false");
+  });
+
+  it("saves and looks up each shard under a key of its own", () => {
     expect(turbo.length).toBeGreaterThan(0);
     for (const step of turbo) {
-      expect(step.with?.['restore-keys']?.trim().split('\n')).toEqual([
-        'turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-',
-        'turbo-${{ runner.os }}-test-',
-        'turbo-${{ runner.os }}-',
-      ]);
+      expect(step.with?.["key"]).toContain(
+        "-${{ github.job }}${{ inputs.turbo-cache-shard }}-",
+      );
     }
   });
 
-  it('names jobs quality-full.yml has', () => {
-    const { jobs } = read('.github/workflows/quality-full.yml') as { jobs: Record<string, unknown> };
-    expect(Object.keys(jobs)).toEqual(expect.arrayContaining(['test', 'build', 'typecheck', 'coverage']));
+  it("names jobs quality-full.yml has", () => {
+    const { jobs } = read(".github/workflows/quality-full.yml") as {
+      jobs: Record<string, unknown>;
+    };
+    expect(Object.keys(jobs)).toEqual(
+      expect.arrayContaining(["test", "build", "typecheck", "coverage"]),
+    );
   });
 });
 
 /** A pull request's copy serves that pull request alone; those copies were 883 MB on 2026-12-23. */
-describe('the Next.js cache in the setup action', () => {
-  const next = steps.filter((step) => step.with?.['path'] === 'apps/*/.next/cache');
+describe("the Next.js cache in the setup action", () => {
+  const next = steps.filter(
+    (step) => step.with?.["path"] === "apps/*/.next/cache",
+  );
 
-  it('is saved on main only, and restored everywhere else', () => {
-    expect(next.map((step) => [step.uses?.split('@')[0], step.if])).toEqual([
-      ['actions/cache', `inputs.next-cache == 'true' && github.ref == 'refs/heads/main'`],
-      ['actions/cache/restore', `inputs.next-cache == 'true' && github.ref != 'refs/heads/main'`],
+  it("is saved on main only, and restored everywhere else", () => {
+    expect(next.map((step) => [step.uses?.split("@")[0], step.if])).toEqual([
+      [
+        "actions/cache",
+        `inputs.next-cache == 'true' && github.ref == 'refs/heads/main'`,
+      ],
+      [
+        "actions/cache/restore",
+        `inputs.next-cache == 'true' && github.ref != 'refs/heads/main'`,
+      ],
     ]);
   });
 
-  it('is restored under the keys main saves it with', () => {
+  it("is restored under the keys main saves it with", () => {
     const [saver, reader] = next;
     expect(reader?.with).toEqual(saver?.with);
   });

@@ -85,6 +85,9 @@ const MAIN: Readonly<Record<string, string>> = {
   '.nvmrc': '24\n',
   'README.md': '# root\n',
   '.github/workflows/compat.yml': 'name: Compatibility\n',
+  '.github/workflows/nightly-report.yml': 'name: Nightly report\n',
+  '.github/vercel-apps.json': '{}\n',
+  'scripts/a.test.ts': 'export {};\n',
   'scripts/build-helper.ts': 'export {};\n',
   '.sdlc/research/notes.md': 'decided\n',
   '.sdlc/intents/x/intent.md': 'intent\n',
@@ -222,7 +225,7 @@ describe('scripts/affected.mts — the one affected set', () => {
     expect(got.workspaces).toEqual(['burgee', 'compat-oracle', 'docs', 'linegauge']);
   });
 
-  for (const file of ['package-lock.json', '.github/workflows/compat.yml', 'turbo.json', 'tsconfig.base.json', 'vitest.root.config.ts', '.nvmrc', 'scripts/build-helper.ts', 'package.json', 'README.md', 'packages/seniority/package.json', '.sdlc/bands/foundation-ceilings.json', '.github/actions/setup/action.yml']) {
+  for (const file of ['package-lock.json', '.github/workflows/compat.yml', '.github/workflows/quality-full.yml', 'turbo.json', 'tsconfig.base.json', 'vitest.root.config.ts', '.nvmrc', 'scripts/build-helper.ts', 'package.json', 'README.md', 'packages/seniority/package.json', '.sdlc/bands/foundation-ceilings.json', '.github/actions/setup/action.yml']) {
     const pr = pullRequest(file);
     it(`a change to ${file} selects everything`, () => {
       const got = opened(pr);
@@ -231,6 +234,15 @@ describe('scripts/affected.mts — the one affected set', () => {
       expect(got.workspaces).toEqual(['benchmarks', ...ALL.slice(0, 2), 'docs', ...ALL.slice(2)]);
     });
   }
+
+  const lockTest = pullRequest('scripts/a.test.ts');
+  const otherWorkflow = pullRequest('.github/workflows/nightly-report.yml', '.github/workflows/README.md');
+  const sites = pullRequest('.github/vercel-apps.json');
+  it('a lock test or a workflow no package reads selects no package', () => {
+    expect(opened(lockTest)).toEqual({ full: false, packages: [], workspaces: [] });
+    expect(opened(otherWorkflow)).toEqual({ full: false, packages: [], workspaces: ['benchmarks'] });
+    expect(opened(sites)).toEqual({ full: false, packages: ['compat-oracle'], workspaces: ['benchmarks', 'compat-oracle', 'docs'] });
+  });
 
   const rootAndDocs = pullRequest('.sdlc/research/wave-4.md', 'package-lock.json');
   it('a root change wins over a docs change in the same pull request', () => {

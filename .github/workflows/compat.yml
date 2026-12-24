@@ -127,11 +127,11 @@ jobs:
           burgee=true
           if [ "$EVENT" = pull_request ] && [ "$FULL" != true ]; then
             changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            moves=$(grep -vE '^(packages/|apps/|scripts/|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
-            oracle=$(grep -E '^(packages/compat-oracle/|scripts/compat-shards\.ts$)' <<<"$changed" || true)
+            moves=$(grep -vE '^(\.github/|packages/|apps/|scripts/|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
+            oracle=$(grep -E '^(packages/compat-oracle/|scripts/compat-shards\.ts$|\.github/(workflows/compat\.yml$|actions/setup/))' <<<"$changed" || true)
             if [ -z "$moves$oracle" ]; then run=false; fi
-            ours=$(grep -vE '^(packages/(contractdiff|hookset|oxmutate|provedone|replz|triggerlist|truefit|truepass)/|apps/|scripts/[^/]+\.test\.ts$|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
-            page=$(grep -E '^(packages/[^/]+/package\.json$|apps/docs-chassis/|apps/[^/]+/content/docs/(compatibility\.mdx$|vs/|coming-from/))' <<<"$changed" || true)
+            ours=$(grep -vE '^(\.github/|packages/(contractdiff|hookset|oxmutate|provedone|replz|triggerlist|truefit|truepass)/|apps/|scripts/[^/]+\.test\.ts$|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
+            page=$(grep -E '^(\.github/([^/]+\.json$|workflows/compat\.yml$|actions/setup/)|packages/[^/]+/package\.json$|apps/docs-chassis/|apps/[^/]+/content/docs/(compatibility\.mdx$|vs/|coming-from/))' <<<"$changed" || true)
             if [ -z "$ours$page" ]; then burgee=false; fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"

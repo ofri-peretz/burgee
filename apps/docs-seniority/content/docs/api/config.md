@@ -121,7 +121,7 @@ interface Discovery {
     explicit?: string;
     /** `--no-config`. */
     disabled?: boolean;
-    /** Extra loaders, by extension, merged over the four builtins (R6). */
+    /** Extra loaders, by extension, merged over the builtins (R6). */
     loaders?: Readonly<Record<string, Loader>>;
     /**
      * The extensions tried in the current directory, in order. Defaults to the four Node can

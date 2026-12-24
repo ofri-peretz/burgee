@@ -223,6 +223,12 @@ describe('the heavy work runs over night, and a failed night is loud', () => {
     expect(runs(wf, 'cheap', { event_name: 'schedule', schedule: daily })).toBe(true);
     expect(runs(wf, 'cheap', { event_name: 'schedule', schedule: weekly }), 'the weekly B1 cron would land a second observation that day').toBe(false);
   });
+
+  // Its tools run one after another and the summary comes after the last, so a job stopped at its
+  // limit reports nothing: at 120 minutes no weekly run finished (#2153). About 200 are needed.
+  it('the weekly contractdiff reading has time for every tool', () => {
+    expect(read('bench.yml').jobs['contractdiff']?.['timeout-minutes']).toBeGreaterThanOrEqual(240);
+  });
 });
 
 const scratchDir = scratchDirs();
@@ -461,10 +467,10 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
   });
 
   it('the ratchet skips the real packages when nothing in the pull request can move them', () => {
-    expect(controls(['packages/burgee/src/run.ts', 'apps/docs/x.mdx', '.changeset/a.md', 'README.md'])).toContain('run=false');
+    expect(controls(['packages/burgee/src/run.ts', 'apps/docs/x.mdx', '.changeset/a.md', 'README.md', '.github/workflows/nightly-report.yml'])).toContain('run=false');
   });
 
-  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'scripts/compat-shards.ts', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
+  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'scripts/compat-shards.ts', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', '.github/actions/setup/action.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
     expect(controls(['packages/burgee/src/run.ts', path])).toContain('run=true');
   });
 
@@ -475,7 +481,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
 
   // Paths no grade and no published row reads. The weight page has its own part, which always runs.
   it('it skips burgee when nothing in the pull request can move a score or the page', () => {
-    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
+    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', '.github/workflows/nightly-report.yml', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
   });
 
   it.each([
@@ -492,6 +498,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     'apps/docs-chassis/src/config.ts',
     '.github/vercel-apps.json',
     '.github/workflows/compat.yml',
+    '.github/actions/setup/action.yml',
   ])('it grades burgee when %s changes', (path) => {
     expect(controls(['README.md', path])).toContain('burgee=true');
   });

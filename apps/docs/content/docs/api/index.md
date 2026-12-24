@@ -643,7 +643,7 @@ interface Program {
     /** Characters of `--schema` output above which it is summarised (N13); 48,000 by default. */
     schemaBudget?: number;
     /**
-     * Opt into config discovery (V6): `--config <path>` > `NAME_CONFIG` > `./name.config.{json,mjs,js,cjs}`
+     * Opt into config discovery (V6): `--config <path>` > `NAME_CONFIG` > `./name.config.{json,mjs,js,cjs,ts,mts}`
      * > `package.json#name` > the user config directory; `true` uses the program's name.
      */
     config?: boolean | {
