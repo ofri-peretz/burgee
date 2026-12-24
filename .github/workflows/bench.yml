@@ -6,7 +6,7 @@ name: Benchmarks
 # during CI/CD (D-20261101-heavy-ci-runs-nightly): nothing here runs on a push to `main`, and a
 # pull request gets only the byte-exact gates.
 #
-#   gate   — pull requests only: B4 weight, the reliability axis (bytes and exit codes, no clock)
+#   gate   — pull requests that ask with a label only: B4 weight, the reliability axis (bytes and exit codes, no clock)
 #            and the N10 floor, each `--check`ed. Deterministic, so a PR can be held to them; about
 #            five minutes, most of it the build. Nothing is landed from a pull request.
 #   cheap  — nightly (`0 3 * * *`): B2 cold start, B3 compatibility, B4 weight, B5 runtime against
@@ -101,7 +101,10 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
-  # The pull request's share of this file: the axes whose numbers do not move with the machine.
+  # On a pull request only when a label asks (`run-full-ci`, `bench:agent`): 203 s on every one, and
+  # `cheap` and `floor` hold the same gates at night, where a red one opens an issue. The bytes of
+  # each entry point still gate: compat.yml checks the weight page (D-20261224-real-grades-nightly).
+  # The axes whose numbers do not move with the machine.
   # B4 weight is bytes (a bundle and an install, against the package each entry point replaces),
   # reliability is bytes and exit codes, the floor is a checklist score — each a ratchet a PR can
   # be held to. The cold-start, runtime and compat-suite axes are timings or the oracle's long run
@@ -109,7 +112,7 @@ jobs:
   # same `<date>-<sha>-ci.json` names, which is harmless here because a pull request lands nothing.
   gate:
     name: B4 weight · reliability · N10 floor (pull request gate)
-    if: github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'bench:agent')
+    if: github.event_name == 'pull_request' && ((github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'run-full-ci')) || github.event.label.name == 'bench:agent')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

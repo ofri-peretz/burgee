@@ -134,7 +134,7 @@ describe('C1 — CI grades the older majors', () => {
 
   it('grades them against burgee in a shard the page check waits for, and against the real packages', () => {
     const target = grade.search(/matrix\.part == 'burgee majors' && steps\.controls\.outputs\.burgee == 'true'\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors(?! --control)/);
-    const control = grade.search(/matrix\.part == 'real previous majors' .*\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors --control/);
+    const control = grade.search(/matrix\.part == 'real previous majors'\n\s+shell: bash\n\s+run: node packages\/compat-oracle\/dist\/bin\.js --majors --control/);
     const ratchet = /^ {2}ratchet:\n([\s\S]*?)(?=^ {2}\w[\w-]*:\n)/m.exec(WORKFLOW)?.[1] ?? '';
     expect(target, 'no burgee shard grades a previous major').toBeGreaterThan(-1);
     expect(control, 'no part grades a previous major against the real package').toBeGreaterThan(-1);

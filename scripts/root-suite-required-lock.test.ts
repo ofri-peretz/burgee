@@ -15,4 +15,12 @@ describe('the root lock suite runs where a PR cannot merge past it', () => {
     expect(workflow).toContain('R_LOCKS: ${{ needs.locks.result }}');
     expect(workflow).toMatch(/for r in [^;]*"\$R_LOCKS"/u);
   });
+
+  // No lock reads a docs site, and building all 18 took over 200 s of this job on an empty cache.
+  it('builds the packages and the demo first, and no docs site', () => {
+    const job = workflow.slice(workflow.indexOf('\n  locks:\n'), workflow.indexOf('\n  build:\n'));
+    const builds = job.split('\n').filter((line) => line.includes('turbo run build'));
+    expect(builds).toHaveLength(1);
+    expect(builds[0]).toContain("--filter='./packages/*' --filter=demo-cli-burgee");
+  });
 });

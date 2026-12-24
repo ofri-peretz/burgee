@@ -13,7 +13,7 @@
 # merge-queue entry get the ratchet and the three Node 24 `matrix` cells — all four are REQUIRED
 # checks on `main` (2026-11-01), so they must report on every PR. Since
 # D-20261223-os-cells-and-controls-nightly a PR's `matrix` cells report without running a suite, and
-# its ratchet grades the real packages only when the PR can move them. The off-Linux controls
+# the real packages are graded at night only (D-20261224-real-grades-nightly). The off-Linux controls
 # (informational) and the `floor` cells (the published suites on Node 22.13 and 26) run
 # nightly at 03:30 UTC, on a dispatch, and on a PR labelled `run-full-ci`. Measured over the last
 # runs before the change: a PR started 13 jobs, about 92 job-minutes; a push to `main` 13 jobs,
@@ -91,7 +91,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [burgee ink, burgee slow, burgee rest, burgee majors, real ink, real slow, real packages, real previous majors]
+        # The real packages' grade (each suite against its own package) proves the oracle, not the
+        # change, so it runs at night and `ratchet` opens the issue; on a pull request only with
+        # `run-full-ci`, read when the run starts (D-20261224-real-grades-nightly).
+        part: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-full-ci')) && '["burgee ink", "burgee slow", "burgee rest", "burgee majors", "real ink", "real slow", "real packages", "real previous majors"]' || '["burgee ink", "burgee slow", "burgee rest", "burgee majors"]') }}
     runs-on: ubuntu-latest
     # 30, not 20: ink 8's suite is 1,309 cases run one file at a time with 78 of them in a
     # PTY, measured at 268 s for the control and 115 s for the drop-in on darwin, and ink 6.8
@@ -108,12 +111,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2 # a pull request's merge commit and its first parent, the base
-      # The real packages' grade moves with the oracle, its vendored suites, the installed versions,
-      # the split into parts and this job, not with our packages' source; burgee's moves with those,
-      # with the packages it grades and with what the published page is made from. Paths that cannot move a grade are
+      # Burgee's grade moves with the oracle, its vendored suites, the installed versions, this job,
+      # the packages it grades and what the published page is made from. Paths that cannot move a grade are
       # listed, so a new kind of file, or a new package, grades. A failed diff fails the step, never
       # skips the grade. `scripts/heavy-ci-nightly-lock.test.ts` holds the package list to `HOSTS`.
-      - name: Which grades can this change move?
+      - name: Can this change move burgee's grade?
         id: controls
         env:
           EVENT: ${{ github.event_name }}
@@ -123,30 +125,24 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "$PR_NUMBER" ] && live=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq 'any(.labels[]; .name == "run-full-ci")'); then FULL=$live; fi
-          run=true
           burgee=true
           if [ "$EVENT" = pull_request ] && [ "$FULL" != true ]; then
             changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            moves=$(grep -vE '^(\.github/|packages/|apps/|scripts/|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
-            oracle=$(grep -E '^(packages/compat-oracle/|scripts/compat-shards\.ts$|\.github/(workflows/compat\.yml$|actions/setup/))' <<<"$changed" || true)
-            if [ -z "$moves$oracle" ]; then run=false; fi
             ours=$(grep -vE '^(\.github/|packages/(contractdiff|hookset|oxmutate|provedone|replz|triggerlist|truefit|truepass)/|apps/|scripts/[^/]+\.test\.ts$|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
             page=$(grep -E '^(\.github/([^/]+\.json$|workflows/compat\.yml$|actions/setup/)|packages/[^/]+/package\.json$|apps/docs-chassis/|apps/[^/]+/content/docs/(compatibility\.mdx$|vs/|coming-from/))' <<<"$changed" || true)
             if [ -z "$ours$page" ]; then burgee=false; fi
           fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "burgee=$burgee" >> "$GITHUB_OUTPUT"
-          if [ "$run" = false ]; then echo "The real packages are not graded here: nothing in this pull request can move them. The nightly run grades them." | tee -a "$GITHUB_STEP_SUMMARY"; fi
           if [ "$burgee" = false ]; then echo "burgee is not graded here: nothing in this pull request can move its score. The nightly run grades it." | tee -a "$GITHUB_STEP_SUMMARY"; fi
       - uses: ./.github/actions/setup
-        if: matrix.part == 'real previous majors' || steps.controls.outputs[startsWith(matrix.part, 'burgee ') && 'burgee' || 'run'] == 'true'
+        if: matrix.part == 'burgee rest' || startsWith(matrix.part, 'real ') || steps.controls.outputs.burgee == 'true'
       - name: Build
         id: build
-        if: matrix.part == 'real previous majors' || (startsWith(matrix.part, 'burgee ') && steps.controls.outputs.burgee == 'true')
+        if: matrix.part == 'burgee rest' || matrix.part == 'real previous majors' || (startsWith(matrix.part, 'burgee ') && steps.controls.outputs.burgee == 'true')
         run: npx turbo run build --filter='./packages/*'
       # The other real parts grade the real packages, so they build the oracle and what it imports.
       - name: Build the oracle
-        if: startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors' && steps.controls.outputs.run == 'true'
+        if: startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors'
         run: npx turbo run build --filter='compat-oracle...'
       # `--progress` puts each host's seconds in the log, which is what the shards are balanced by.
       - name: Grade burgee (fails below baseline)
@@ -163,7 +159,7 @@ jobs:
       # A part's lanes run at once, each a process with its own hosts; the step waits for every
       # one and fails if any did.
       - name: Grade the real packages
-        if: startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors' && steps.controls.outputs.run == 'true'
+        if: startsWith(matrix.part, 'real ') && matrix.part != 'real previous majors'
         shell: bash
         env:
           PART: ${{ matrix.part }}
@@ -189,16 +185,16 @@ jobs:
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --majors --progress 2>&1 | tee compat.log
       - name: Grade the previous majors' real packages
-        if: matrix.part == 'real previous majors' && steps.controls.outputs.run == 'true'
+        if: matrix.part == 'real previous majors'
         shell: bash
         run: node packages/compat-oracle/dist/bin.js --majors --control 2>&1 | tee -a compat.log
       # The same check on /docs/weight, which is measured from this build's `dist/`. Its own
       # lock only asked that every subpath have a row, so #1139 added 5 B to every commander
       # entry and the page, and the `OVER_INCUMBENT` ratchet read from it, kept the old number.
-      # It compares every line but the generation stamp. About 40 s of esbuild, on the part with
-      # the least to grade.
+      # It compares every line but the generation stamp. About 40 s of esbuild, on the burgee
+      # part with the least to grade, which is why that part always builds.
       - name: The published weight page is the one this build generates
-        if: ${{ !cancelled() && matrix.part == 'real previous majors' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'burgee rest' && steps.build.outcome == 'success' }}
         run: npm run weight:page -- --check
       - name: Summary
         if: always()
