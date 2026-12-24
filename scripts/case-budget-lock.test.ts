@@ -134,7 +134,7 @@ describe('the required check and the pre-push hook run it', () => {
 
   it("Quality (Full)'s Unit Tests job defers the package suites' candidates, then judges them; the locks job runs the root suite with the gate on", () => {
     const job = readWorkflow('quality-full.yml').jobs['test'];
-    expect(job?.name).toBe('Unit Tests (Turbo)');
+    expect(job?.name).toBe("${{ matrix.shard == 'packages' && 'Unit Tests (Turbo)' || format('Unit Tests · {0}', matrix.shard) }}");
     expect(JSON.stringify(job)).not.toMatch(turnsOff);
     const steps = (job?.steps ?? []) as (Step & { env?: Record<string, string> })[];
     const at = (pattern: RegExp): number => steps.findIndex((s) => pattern.test(s.run ?? ''));
