@@ -90,6 +90,19 @@ describe('a run of another event does not cancel a scheduled run', () => {
   });
 });
 
+// D-20261224-runtime-smoke-nightly
+describe('bun and deno run at night, where they can fail, and take no runner on a pull request', () => {
+  const smoke = readWorkflow('runtime-smoke.yml');
+
+  it.each(['bun', 'deno'])('%s', (key) => {
+    const own = smoke.jobs[key] as unknown as { if?: string; name: string; 'continue-on-error'?: boolean };
+    expect(own.name, 'the required check reports under this name').toBe(`${key} runs the demos`);
+    expect(own.if).toBe("github.event_name != 'pull_request'");
+    expect(own['continue-on-error'], 'a red night must fail the run, or nothing opens the issue').toBeUndefined();
+    expect(triggers(smoke)).toEqual(expect.arrayContaining(['schedule', 'pull_request']));
+  });
+});
+
 const scratchDir = scratchDirs();
 
 interface RunJob {
