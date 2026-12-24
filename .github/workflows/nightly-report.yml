@@ -17,12 +17,30 @@
 # A watched job GitHub concluded `cancelled` (it hit its time limit, or never got a runner) is
 # reported by name as not finished: it has no result, so it is neither a pass nor a regression.
 # `scripts/heavy-ci-nightly-lock.test.ts` holds each pattern to exactly its job's names.
+#
+# Every other scheduled workflow is reported by `scheduled`: one issue per workflow, labelled
+# `ci-failure`, for a run that failed, was cancelled or timed out. It reads the run's jobs through
+# the API and checks out nothing. `control-bands.yml` and `evals.yml` report themselves.
+# `scripts/scheduled-failure-report-lock.test.ts` fails on a scheduled workflow nothing reports.
 name: Nightly failure report
 
 on:
   workflow_run:
     # By `name:`, which is what `workflow_run` matches on.
-    workflows: [Compatibility, Benchmarks]
+    workflows:
+      - Compatibility
+      - Benchmarks
+      - AI Citation Probe
+      - CodeQL
+      - Compatibility · upstream releases
+      - Compatibility · vendor refresh
+      - Coverage
+      - Intent evidence
+      - OSV · lockfile vulnerabilities
+      - OpenSSF Scorecard
+      - Quality (Full)
+      - Scheduled Release
+      - Verification Scorecard
     types: [completed]
     branches: [main]
 
@@ -139,3 +157,41 @@ jobs:
           BODY+=$(printf '\n\n[Run](%s)' "$RUN_URL")
           EXISTING=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
           if [ -n "$EXISTING" ]; then gh issue comment "$EXISTING" --body "$BODY"; else gh issue create --title "$TITLE" --body "$BODY"; fi
+
+  scheduled:
+    name: Report a failed scheduled run
+    # Compatibility and Benchmarks have their own jobs above.
+    if: >-
+      github.event.workflow_run.name != 'Compatibility' &&
+      github.event.workflow_run.name != 'Benchmarks' &&
+      github.event.workflow_run.event == 'schedule' &&
+      contains(fromJSON('["failure","cancelled","timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the run's jobs
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]' > jobs.json
+          FAILED=$(jq -rs '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- `\(.name)`: \(.conclusion)"] | join("\n")' jobs.json)
+          export TITLE="Scheduled run failed: $WORKFLOW"
+          BODY=$(printf 'A scheduled run on `%s` ended `%s`.\n\nFailed jobs:\n\n%s\n\n[Run](%s)' "$SHA" "$CONCLUSION" "${FAILED:-- none reported by name}" "$RUN_URL")
+          # The search is by words, and two titles can share all of them: only the exact one counts.
+          EXISTING=$(gh issue list --state open --search "\"$TITLE\" in:title" --limit 100 --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh label create ci-failure --color B60205 --description "A scheduled workflow run failed on main" --force
+            gh issue create --title "$TITLE" --label ci-failure --body "$BODY"
+          fi
