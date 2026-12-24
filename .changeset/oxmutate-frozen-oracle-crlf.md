@@ -2,6 +2,8 @@
 "oxmutate": patch
 ---
 
-The frozen oracle's `git diff --name-only` listing was split on `\n` only. A native Windows
-build of git leaves a trailing `\r` on each line, so the path never matched a changed test file
-built with `path.join`, and a test file edited on Windows was silently treated as unchanged.
+The frozen oracle found no changed test files when git spells the repository root differently
+from the project path it was given: a Windows short name, or a linked directory such as macOS's
+temp folder. A changed test file was then silently treated as unchanged. It now asks git for the
+relative way up to the root. It also accepts a CRLF-terminated `git diff` listing, and reports
+`changedTests` with `/` on every platform.
