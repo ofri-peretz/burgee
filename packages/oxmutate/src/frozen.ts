@@ -45,7 +45,7 @@ export async function frozenOracle(head: RunResult, base: string): Promise<Froze
   const top = (await git(root, ['rev-parse', '--show-toplevel'])).out.trim() || root;
   const diff = await git(root, ['diff', '--name-only', '--no-relative', base, '--']);
   if (!diff.ok) throw new Error(`git diff ${base} failed. fix: pass a ref this checkout has (fetch it first in CI)`);
-  const changed = new Set(diff.out.split('\n').filter(Boolean).map((f) => path.join(top, f)));
+  const changed = new Set(diff.out.split(/\r?\n/).filter(Boolean).map((f) => path.join(top, f)));
   const testFiles = [...new Set(head.tests.map((t) => t.file))].filter((f) => changed.has(f));
   const result: FrozenOracle = { base, changedTests: testFiles.map((f) => path.relative(root, f)), baseScore: head.score.mutationScore, headScore: head.score.mutationScore, delta: 0, weakened: [] };
   if (testFiles.length === 0) return result;
