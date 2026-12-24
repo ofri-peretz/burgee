@@ -1,6 +1,6 @@
 /** Which tests the frozen oracle takes from the base ref. The runs are stubbed: whole ones are in e2e.test.ts. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -15,8 +15,9 @@ vi.mock('./coordinator.js', () => ({ run: vi.fn() }));
 /** The environment without git's own variables: lefthook's pre-push exports `GIT_DIR`, and a scratch `git init` must not inherit it (scripts/git-env-lock.test.ts). */
 const withoutGit = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 
-// git prints the real path of the top level; macOS's tmpdir is a link.
-const repo = realpathSync(mkdtempSync(path.join(tmpdir(), 'oxmutate-frozen-')));
+// Not the real path, on purpose: git spells the top level its own way (macOS's tmpdir is a link, a
+// Windows runner's is a short 8.3 name), and the oracle has to match the caller's spelling.
+const repo = mkdtempSync(path.join(tmpdir(), 'oxmutate-frozen-'));
 afterAll(() => discard(repo));
 const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8', env: withoutGit() });
 
