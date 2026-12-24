@@ -127,7 +127,11 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+      # No Turbo cache: this job is `build` too, and on main it would save its packages-only cache
+      # under the key quality-full.yml's full build uses.
       - uses: ./.github/actions/setup
+        with:
+          turbo-cache: "false"
       - run: npx turbo run build --filter='./packages/*'
       # Turbo may have restored burgee's dist from a build that ran in a shallow, tagless
       # checkout, where every floor is the current version. Rewrite the table from this one,

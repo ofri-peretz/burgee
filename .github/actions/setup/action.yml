@@ -14,7 +14,7 @@ description: Install Node from .nvmrc, hydrate npm + Turbo caches, run `npm ci` 
 
 inputs:
   turbo-cache:
-    description: Restore + save the Turborepo task cache. "false" for jobs that don't run turbo.
+    description: Restore the Turborepo task cache, and save it on main. "false" turns both off.
     required: false
     default: "true"
   turbo-cache-shard:
@@ -68,14 +68,13 @@ runs:
       shell: bash
       run: npm ci --prefer-offline --no-audit --fund=false
 
-    # On Linux only quality-full.yml's four heavy jobs save. Each job used to, so on every commit
-    # eight small ones stored their own ~300 MB copy of the cache they had restored. That kept the
-    # repository over GitHub's 10 GB, which evicts, and a heavy job whose cache was gone took the
-    # newest of any job: `test` once started from `deno`'s 10 MB and rebuilt for three minutes.
-    # `build` builds every workspace, docs apps included, so its cache is the fallback.
+    # Only main saves. actions/cache tries the key and every restore-key among the pull request's own
+    # caches before main's, so a small one saved there could hide main's complete one. For the same
+    # reason no key is the OS alone. On Linux only quality-full.yml's four heavy jobs save, to stay
+    # under GitHub's 10 GB. `build` builds every workspace, so its cache is the fallback.
     # scripts/turbo-cache-lock.test.ts.
     - name: Restore Turbo cache, save it after the job
-      if: inputs.turbo-cache == 'true' && (runner.os != 'Linux' || contains(fromJSON('["test","build","typecheck","coverage"]'), github.job))
+      if: inputs.turbo-cache == 'true' && github.ref == 'refs/heads/main' && (runner.os != 'Linux' || contains(fromJSON('["test","build","typecheck","coverage"]'), github.job))
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: .turbo
@@ -83,10 +82,9 @@ runs:
         restore-keys: |
           turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-
           turbo-${{ runner.os }}-build-
-          turbo-${{ runner.os }}-
 
     - name: Restore Turbo cache
-      if: inputs.turbo-cache == 'true' && runner.os == 'Linux' && !contains(fromJSON('["test","build","typecheck","coverage"]'), github.job)
+      if: inputs.turbo-cache == 'true' && github.ref != 'refs/heads/main' && (runner.os != 'Linux' || contains(fromJSON('["test","build","typecheck","coverage"]'), github.job))
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: .turbo
@@ -94,7 +92,16 @@ runs:
         restore-keys: |
           turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-
           turbo-${{ runner.os }}-build-
-          turbo-${{ runner.os }}-
+
+    # These never save. main still holds old, small caches under their names, so they skip their own.
+    - name: Restore the build job's Turbo cache
+      if: inputs.turbo-cache == 'true' && runner.os == 'Linux' && !contains(fromJSON('["test","build","typecheck","coverage"]'), github.job)
+      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      with:
+        path: .turbo
+        key: turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ runner.os }}-build-
 
     # Only main saves. A pull request's copy (about 300 MB) can be restored by that pull request
     # alone, and those copies helped keep the repository over GitHub's 10 GB, which evicts the
