@@ -43,7 +43,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: osv-${{ github.ref }}
+  group: osv-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:

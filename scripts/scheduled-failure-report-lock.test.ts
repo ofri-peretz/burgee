@@ -62,6 +62,32 @@ describe('a failed scheduled run opens an issue', () => {
   });
 });
 
+interface Concurrency {
+  group?: string;
+  'cancel-in-progress'?: boolean | string;
+}
+
+/** Events whose runs are never on the default branch, so never in a scheduled run's per-ref group. */
+const OFF_MAIN = ['pull_request', 'merge_group'];
+
+/** The `cancel-in-progress` values that are false for every event on the default branch. */
+const KEEPS_MAIN = [undefined, false, "${{ github.event_name == 'pull_request' }}"];
+
+describe('a run of another event does not cancel a scheduled run', () => {
+  it.each(scheduled)('%s', (file) => {
+    const wf = readWorkflow(file) as Workflow & { concurrency?: Concurrency };
+    if (triggers(wf).every((t) => t === 'schedule' || OFF_MAIN.includes(t))) return;
+    const blocks = [wf, ...Object.values(wf.jobs)].map((b) => (b as { concurrency?: Concurrency }).concurrency);
+    for (const c of blocks) {
+      if (c === undefined || KEEPS_MAIN.includes(c['cancel-in-progress'])) continue;
+      expect(
+        c.group,
+        `${file}: another event's run cancels the scheduled one. fix: add \`\${{ github.event_name }}\` to its concurrency group`,
+      ).toContain('${{ github.event_name }}');
+    }
+  });
+});
+
 const scratchDir = scratchDirs();
 
 /** The `gh` writes the step makes; `gh issue list` answers with `open`, filtered by the step's own `--jq`. */
