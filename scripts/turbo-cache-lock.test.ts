@@ -6,7 +6,7 @@
 
 /**
  * Lock: on Linux only quality-full.yml's four heavy jobs save the Turbo cache, and a job without
- * a cache of its own starts from `test`'s, which holds every build.
+ * a cache of its own starts from `test`'s packages shard, which holds every package's build.
  *
  * Every job used to save one, about 300 MB each per commit. The repository went over GitHub's
  * 10 GB, caches were evicted within two hours, and the heavy jobs restored whichever small cache
@@ -47,7 +47,7 @@ describe('the Turbo cache in the setup action', () => {
     expect(turbo.length).toBeGreaterThan(0);
     for (const step of turbo) {
       expect(step.with?.['restore-keys']?.trim().split('\n')).toEqual([
-        'turbo-${{ runner.os }}-${{ github.job }}-',
+        'turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-',
         'turbo-${{ runner.os }}-test-',
         'turbo-${{ runner.os }}-',
       ]);

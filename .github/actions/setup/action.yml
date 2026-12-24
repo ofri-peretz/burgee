@@ -17,6 +17,10 @@ inputs:
     description: Restore + save the Turborepo task cache. "false" for jobs that don't run turbo.
     required: false
     default: "true"
+  turbo-cache-shard:
+    description: A suffix for the Turbo cache key, so a job's matrix shards do not overwrite each other's.
+    required: false
+    default: ""
   next-cache:
     description: Restore every docs app's .next/cache, and save it on main. "true" for jobs that build the docs.
     required: false
@@ -68,15 +72,15 @@ runs:
     # eight small ones stored their own ~300 MB copy of the cache they had restored. That kept the
     # repository over GitHub's 10 GB, which evicts, and a heavy job whose cache was gone took the
     # newest of any job: `test` once started from `deno`'s 10 MB and rebuilt for three minutes.
-    # `test` builds every workspace, so its cache is the fallback. scripts/turbo-cache-lock.test.ts.
+    # `test`'s packages shard holds every package's build, so its cache is the fallback. scripts/turbo-cache-lock.test.ts.
     - name: Restore Turbo cache, save it after the job
       if: inputs.turbo-cache == 'true' && (runner.os != 'Linux' || contains(fromJSON('["test","build","typecheck","coverage"]'), github.job))
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: .turbo
-        key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+        key: turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-${{ github.sha }}
         restore-keys: |
-          turbo-${{ runner.os }}-${{ github.job }}-
+          turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-
           turbo-${{ runner.os }}-test-
           turbo-${{ runner.os }}-
 
@@ -85,9 +89,9 @@ runs:
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: .turbo
-        key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+        key: turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-${{ github.sha }}
         restore-keys: |
-          turbo-${{ runner.os }}-${{ github.job }}-
+          turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-
           turbo-${{ runner.os }}-test-
           turbo-${{ runner.os }}-
 
