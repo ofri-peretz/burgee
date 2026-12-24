@@ -108,9 +108,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2 # a pull request's merge commit and its first parent, the base
-      # The real packages' grade moves with the oracle, its vendored suites, the installed versions
-      # and this job, not with our packages' source; burgee's moves with those, with the packages it
-      # grades and with what the published page is made from. Paths that cannot move a grade are
+      # The real packages' grade moves with the oracle, its vendored suites, the installed versions,
+      # the split into parts and this job, not with our packages' source; burgee's moves with those,
+      # with the packages it grades and with what the published page is made from. Paths that cannot move a grade are
       # listed, so a new kind of file, or a new package, grades. A failed diff fails the step, never
       # skips the grade. `scripts/heavy-ci-nightly-lock.test.ts` holds the package list to `HOSTS`.
       - name: Which grades can this change move?
@@ -128,7 +128,7 @@ jobs:
           if [ "$EVENT" = pull_request ] && [ "$FULL" != true ]; then
             changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
             moves=$(grep -vE '^(packages/|apps/|scripts/|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
-            oracle=$(grep -E '^packages/compat-oracle/' <<<"$changed" || true)
+            oracle=$(grep -E '^(packages/compat-oracle/|scripts/compat-shards\.ts$)' <<<"$changed" || true)
             if [ -z "$moves$oracle" ]; then run=false; fi
             ours=$(grep -vE '^(packages/(contractdiff|hookset|oxmutate|provedone|replz|triggerlist|truefit|truepass)/|apps/|scripts/[^/]+\.test\.ts$|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
             page=$(grep -E '^(packages/[^/]+/package\.json$|apps/docs-chassis/|apps/[^/]+/content/docs/(compatibility\.mdx$|vs/|coming-from/))' <<<"$changed" || true)

@@ -464,7 +464,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     expect(controls(['packages/burgee/src/run.ts', 'apps/docs/x.mdx', '.changeset/a.md', 'README.md'])).toContain('run=false');
   });
 
-  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
+  it.each(['packages/compat-oracle/vendor/yargs/test/a.mjs', 'scripts/compat-shards.ts', 'package-lock.json', '.nvmrc', '.github/workflows/compat.yml', 'a-new-kind-of-file.json'])('it grades them when %s changes', (path) => {
     expect(controls(['packages/burgee/src/run.ts', path])).toContain('run=true');
   });
 
