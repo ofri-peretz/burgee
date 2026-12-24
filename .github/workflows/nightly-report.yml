@@ -9,7 +9,8 @@
 # pull request's run and a queue entry's are on their own branches and never start it.
 #
 # What each reports is what the jobs it replaced reported: compat.yml's Node 24 `matrix` cells and
-# its Node-floor `floor` cells (the ratchet reports its own red main from its own step), and
+# its Node-floor `floor` cells; `affected`, which every cell needs, so its failure skips them all;
+# and the ratchet only when it did not finish (it reports its own red main from its own step). Then
 # bench.yml's `cheap`, `floor`, `props` and `contractdiff` (the weekly B1 run says so from its own
 # step). A night red for another reason opens nothing here, as before. Each job's result is read
 # from the run's jobs by the names they report, the way `needs.<job>.result` read it: any cell
@@ -20,7 +21,9 @@
 #
 # Every other scheduled workflow is reported by `scheduled`: one issue per workflow, labelled
 # `ci-failure`, for a run that failed, was cancelled or timed out. It reads the run's jobs through
-# the API and checks out nothing. `control-bands.yml` and `evals.yml` report themselves.
+# the API and checks out nothing. `control-bands.yml` and `evals.yml` also report from a step of
+# their own, which a job that timed out or was cancelled never reaches, and `evals.yml` → `record`
+# has none: here a job is left out only when that step ran and succeeded.
 # `scripts/scheduled-failure-report-lock.test.ts` fails on a scheduled workflow nothing reports.
 name: Nightly failure report
 
@@ -30,10 +33,12 @@ on:
     workflows:
       - Compatibility
       - Benchmarks
+      - Agent Evals
       - AI Citation Probe
       - CodeQL
       - Compatibility · upstream releases
       - Compatibility · vendor refresh
+      - Control Bands
       - Coverage
       - Intent evidence
       - OSV · lockfile vulnerabilities
@@ -62,6 +67,8 @@ jobs:
     env:
       MATRIX_JOBS: '^Node 24 · [a-z]+-latest$'
       FLOOR_JOBS: ' · published suites$'
+      AFFECTED_JOBS: '^Affected packages$'
+      RATCHET_JOBS: '^Ratchet · '
     steps:
       - name: Open or update the issue
         env:
@@ -82,10 +89,11 @@ jobs:
                 else "skipped" end' jobs.json
           }
           # The watched jobs that never finished, by name.
-          UNFINISHED=$(jq -rs --arg re "$MATRIX_JOBS|$FLOOR_JOBS" '[.[] | select((.name | test($re)) and .conclusion == "cancelled") | "`\(.name)`"] | join(", ")' jobs.json)
+          UNFINISHED=$(jq -rs --arg re "$MATRIX_JOBS|$FLOOR_JOBS|$AFFECTED_JOBS|$RATCHET_JOBS" '[.[] | select((.name | test($re)) and .conclusion == "cancelled") | "`\(.name)`"] | join(", ")' jobs.json)
           MATRIX=$(result "$MATRIX_JOBS")
           FLOOR=$(result "$FLOOR_JOBS")
-          if [ "$MATRIX" != failure ] && [ "$FLOOR" != failure ] && [ -z "$UNFINISHED" ]; then
+          AFFECTED=$(result "$AFFECTED_JOBS")
+          if [ "$MATRIX" != failure ] && [ "$FLOOR" != failure ] && [ "$AFFECTED" != failure ] && [ -z "$UNFINISHED" ]; then
             echo "Node 24 cells $MATRIX, Node-floor cells $FLOOR: not a failed matrix night (the ratchet reports its own)."
             exit 0
           fi
@@ -93,6 +101,9 @@ jobs:
           BODY=""
           if [ "$MATRIX" = failure ] || [ "$FLOOR" = failure ]; then
             BODY=$(printf 'The nightly OS × Node run on `%s` failed: Node 24 cells `%s`, Node-floor published suites `%s`. The Node-floor cells no longer run on a pull request, so this is where a Node 22.13 or 26 regression shows; a red Node 24 cell here is main drifting under green PRs. A PR labelled `run-full-ci` re-runs them all.' "$SHA" "$MATRIX" "$FLOOR")
+          fi
+          if [ "$AFFECTED" = failure ]; then
+            BODY+="${BODY:+$'\n\n'}"$(printf '`Affected packages` failed on `%s`. Every Node 24 and Node-floor cell needs it, so none of them ran.' "$SHA")
           fi
           if [ -n "$UNFINISHED" ]; then
             BODY+="${BODY:+$'\n\n'}"$(printf 'Part of the nightly OS × Node run on `%s` has no result. Did not finish: %s. GitHub reports these jobs as cancelled, usually because they hit their time limit or never got a runner, so this is a missing reading, not a regression; the run says which.' "$SHA" "$UNFINISHED")
@@ -174,6 +185,8 @@ jobs:
     steps:
       - name: Open or update the issue
         env:
+          # The steps that open a workflow's own issue. A job where one succeeded is already told.
+          SELF_REPORTS: '["Open an issue if the watcher itself broke","Open an issue on a scheduled failure"]'
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           WORKFLOW: ${{ github.event.workflow_run.name }}
@@ -184,7 +197,14 @@ jobs:
         run: |
           set -euo pipefail
           gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]' > jobs.json
-          FAILED=$(jq -rs '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- `\(.name)`: \(.conclusion)"] | join("\n")' jobs.json)
+          jq -s '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")]' jobs.json > bad.json
+          jq --argjson own "$SELF_REPORTS" '[.[] | select(any(.steps[]?; .conclusion == "success" and (.name | IN($own[]))) | not)]' bad.json > untold.json
+          # No job at all (a run cancelled before one started) is still reported.
+          if [ "$(jq length bad.json)" != 0 ] && [ "$(jq length untold.json)" = 0 ]; then
+            echo "Every failed job opened its own issue."
+            exit 0
+          fi
+          FAILED=$(jq -r '[.[] | "- `\(.name)`: \(.conclusion)"] | join("\n")' untold.json)
           export TITLE="Scheduled run failed: $WORKFLOW"
           BODY=$(printf 'A scheduled run on `%s` ended `%s`.\n\nFailed jobs:\n\n%s\n\n[Run](%s)' "$SHA" "$CONCLUSION" "${FAILED:-- none reported by name}" "$RUN_URL")
           # The search is by words, and two titles can share all of them: only the exact one counts.
