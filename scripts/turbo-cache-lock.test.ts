@@ -168,3 +168,31 @@ describe("the Next.js cache in the setup action", () => {
     expect(reader?.with).toEqual(saver?.with);
   });
 });
+
+const manifest = (path: string): Record<string, unknown> =>
+  JSON.parse(readFileSync(join(ROOT, path), "utf8")) as Record<string, unknown>;
+
+/**
+ * Turbo hashes every workspace the root manifest lists, with all its dependencies, into the global
+ * hash. Six entries there reached 13 packages, so one edit to any of them rebuilt all the others
+ * (2026-12-24: 0 of 42 builds reused on main). npm links every workspace into the root
+ * node_modules without them.
+ */
+it("lists no workspace package in the root manifest, which would key every cached task on it", () => {
+  const lock = manifest("package-lock.json") as {
+    packages: Record<string, { link?: boolean }>;
+  };
+  const workspaces = Object.entries(lock.packages)
+    .filter(([, entry]) => entry.link === true)
+    .map(([path]) => path.replace(/^.*node_modules\//u, ""));
+  expect(workspaces).toContain("burgee");
+
+  const root = manifest("package.json");
+  const listed = [
+    "dependencies",
+    "devDependencies",
+    "optionalDependencies",
+    "peerDependencies",
+  ].flatMap((field) => Object.keys((root[field] ?? {}) as object));
+  expect(listed.filter((name) => workspaces.includes(name))).toEqual([]);
+});

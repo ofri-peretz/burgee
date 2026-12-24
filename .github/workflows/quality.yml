@@ -65,7 +65,7 @@ jobs:
       # hookset's devDependency; npm hoists it to the root while it is the only version.
       - run: node_modules/.bin/oxlint --deny-warnings
       - run: npm run lint:prereq
-      - run: npx eslint . --max-warnings 0
+      - run: npx eslint . --max-warnings 0 --concurrency 4
       # CLAUDE.md, AGENTS.md and skills: the conventions plugin's guidance preset holds their
       # size and keeps enforceable rules out of prose (eslint.guidance.config.mjs).
       - run: npm run lint:guidance
