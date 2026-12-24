@@ -50,6 +50,7 @@ const everyStep = readdirSync(join(ROOT, ".github"), {
   recursive: true,
   encoding: "utf8",
 })
+  .map((file) => file.replaceAll("\\", "/"))
   .filter((file) => /^(?:workflows|actions)\/.*\.ya?ml$/u.test(file))
   .flatMap((file) => {
     const yaml = read(join(".github", file)) as Yaml;
