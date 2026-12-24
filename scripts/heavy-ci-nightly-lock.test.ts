@@ -127,7 +127,7 @@ const minuteOfDay = (cron: string): number => {
  */
 const REPORTER = 'nightly-report.yml';
 const REPORTED: { file: string; reporter: string; title: string; jobs: Record<string, string> }[] = [
-  { file: 'compat.yml', reporter: 'compat', title: 'Nightly compatibility matrix failed', jobs: { MATRIX_JOBS: 'matrix', FLOOR_JOBS: 'floor' } },
+  { file: 'compat.yml', reporter: 'compat', title: 'Nightly compatibility matrix failed', jobs: { MATRIX_JOBS: 'matrix', FLOOR_JOBS: 'floor', AFFECTED_JOBS: 'affected', RATCHET_JOBS: 'ratchet' } },
   { file: 'bench.yml', reporter: 'bench', title: 'Nightly benchmarks failed', jobs: { CHEAP_JOBS: 'cheap', FLOOR_JOBS: 'floor', PROPS_JOBS: 'props', DIFF_JOBS: 'contractdiff' } },
 ];
 const nameOf = (file: string): string => (read(file) as Workflow & { name?: string }).name ?? file;
@@ -280,6 +280,8 @@ describe.skipIf(process.platform === 'win32')('what a night opens', () => {
   it.each([
     { reporter: 'compat', night: COMPAT, job: 'Node 24 · macos-latest', title: 'Nightly compatibility matrix failed' },
     { reporter: 'compat', night: COMPAT, job: FLOOR_CELL, title: 'Nightly compatibility matrix failed' },
+    { reporter: 'compat', night: COMPAT, job: 'Affected packages', title: 'Nightly compatibility matrix failed' },
+    { reporter: 'compat', night: COMPAT, job: "Ratchet · each host's suite against burgee", title: 'Nightly compatibility matrix failed' },
     ...Object.keys(BENCH).map((job) => ({ reporter: 'bench', night: BENCH, job, title: 'Nightly benchmarks failed' })),
   ])('a nightly job that never finished is reported: $job', ({ reporter, night, job, title }) => {
     const opened = reported(reporter, { ...night, [job]: 'cancelled' });
@@ -297,6 +299,16 @@ describe.skipIf(process.platform === 'win32')('what a night opens', () => {
     const body = reported('compat', { ...COMPAT, 'Node 24 · macos-latest': 'failure', [FLOOR_CELL]: 'cancelled' });
     expect(body).toContain('` failed: Node 24 cells `failure`');
     expect(body).toContain(`Did not finish: \`${FLOOR_CELL}\`.`);
+  });
+
+  it('a night where only `affected` failed, so no cell ran, is reported', () => {
+    const body = reported('compat', { 'Affected packages': 'failure', "Ratchet · each host's suite against burgee": 'success' });
+    expect(body).toContain('issue create --title Nightly compatibility matrix failed');
+    expect(body).toContain('`Affected packages` failed');
+  });
+
+  it('a failed ratchet is left to its own step, so one failure opens one issue', () => {
+    expect(reported('compat', { ...COMPAT, "Ratchet · each host's suite against burgee": 'failure' })).toBe('');
   });
 
   it('a failed competitors job is reported, and nothing is said to be unfinished', () => {

@@ -55,8 +55,10 @@ a runner is reported too, as not finished.
 
 Every other scheduled workflow that fails on `main`, is cancelled or times out gets one open issue,
 `Scheduled run failed: <workflow name>`, labelled `ci-failure`, from the same file.
-`control-bands.yml` and `evals.yml` open their own.
-`scripts/scheduled-failure-report-lock.test.ts` fails when a new schedule has neither.
+`control-bands.yml` and `evals.yml` also open their own when a step fails; the same file covers what
+that step cannot (a job that timed out or was cancelled, and `evals.yml`'s `record` job) and skips a
+job that already told. `scripts/scheduled-failure-report-lock.test.ts` fails when a schedule is not
+followed.
 
 | UTC         | Workflow                     | What                                                                                                                                     | On a pull request instead                                                       |
 | :---------- | :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
