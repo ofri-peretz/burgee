@@ -35,6 +35,8 @@ const undetected = (m: MutantResult | undefined): boolean => m?.status === 'Surv
  */
 const ABSENT_AT_BASE = "import { it } from 'vitest';\nit.skip('absent at the base ref (oxmutate frozen oracle)', () => {});\n";
 
+const slashed = (p: string): string => p.split(path.sep).join('/');
+
 async function git(root: string, args: string[]): Promise<{ ok: boolean; out: string }> {
   const r = await spawn('git', args, { cwd: root, runtime: ambientRuntime() });
   return { ok: r.ok, out: r.stdout };
@@ -42,15 +44,17 @@ async function git(root: string, args: string[]): Promise<{ ok: boolean; out: st
 
 export async function frozenOracle(head: RunResult, base: string): Promise<FrozenOracle> {
   const root = head.root;
-  const top = (await git(root, ['rev-parse', '--show-toplevel'])).out.trim() || root;
+  // The way up from `root` ('../../'), not `--show-toplevel`: git spells that path its own way (links
+  // resolved, Windows short names expanded), and it would match no file path built from `root`.
+  const top = path.join(root, (await git(root, ['rev-parse', '--show-cdup'])).out.trim());
   const diff = await git(root, ['diff', '--name-only', '--no-relative', base, '--']);
   if (!diff.ok) throw new Error(`git diff ${base} failed. fix: pass a ref this checkout has (fetch it first in CI)`);
   const changed = new Set(diff.out.split(/\r?\n/).filter(Boolean).map((f) => path.join(top, f)));
   const testFiles = [...new Set(head.tests.map((t) => t.file))].filter((f) => changed.has(f));
-  const result: FrozenOracle = { base, changedTests: testFiles.map((f) => path.relative(root, f)), baseScore: head.score.mutationScore, headScore: head.score.mutationScore, delta: 0, weakened: [] };
+  const result: FrozenOracle = { base, changedTests: testFiles.map((f) => slashed(path.relative(root, f))), baseScore: head.score.mutationScore, headScore: head.score.mutationScore, delta: 0, weakened: [] };
   if (testFiles.length === 0) return result;
 
-  const shown = await Promise.all(testFiles.map((f) => git(root, ['show', `${base}:${path.relative(top, f).split(path.sep).join('/')}`])));
+  const shown = await Promise.all(testFiles.map((f) => git(root, ['show', `${base}:${slashed(path.relative(top, f))}`])));
   const testOverrides = Object.fromEntries(testFiles.map((f, i) => [f, shown[i]?.ok ? shown[i].out : ABSENT_AT_BASE]));
   const frozen = await run({ ...head.options, testOverrides, incremental: false });
   const byId = new Map(frozen.mutants.map((m) => [m.id, m]));
