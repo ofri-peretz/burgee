@@ -490,7 +490,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
   it('it grades burgee in both halves, and only the step that reads the paths may skip them', () => {
     const steps = (read('compat.yml').jobs['grade']?.steps ?? []).filter((s) => /bin\.js(?! .*--control)/u.test(s.run ?? ''));
     expect(steps.map((s) => s.if)).toEqual([
-      "(matrix.part == 'burgee ink' || matrix.part == 'burgee rest') && steps.controls.outputs.burgee == 'true'",
+      "startsWith(matrix.part, 'burgee ') && matrix.part != 'burgee majors' && steps.controls.outputs.burgee == 'true'",
       "matrix.part == 'burgee majors' && steps.controls.outputs.burgee == 'true'",
     ]);
     expect(steps[1]?.run).toContain('bin.js --majors --progress');

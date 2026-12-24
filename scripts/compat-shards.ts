@@ -13,11 +13,12 @@ import { pathToFileURL } from 'node:url';
 import { active, PREVIOUS_MAJORS } from '../packages/compat-oracle/src/hosts.js';
 
 /**
- * The current hosts' two shards, balanced by measured seconds (2026-12-24, `bin.js --progress`):
- * `ink` alone 136, every other one 158; `--majors`, a third part of its own, 89. `REST` is
- * computed, so a new host is graded without an edit here.
+ * The current hosts' three shards, balanced by the seconds CI logged (run of #2168, 2026-12-24,
+ * `bin.js --progress`): `ink` alone 136, the four in `burgee slow` 83, every other one 67.
+ * `--majors`, a part of its own, 102. `REST` is computed, so a new host is graded without an edit
+ * here.
  */
-const NAMED: Record<string, readonly string[]> = { 'burgee ink': ['ink'] };
+const NAMED: Record<string, readonly string[]> = { 'burgee ink': ['ink'], 'burgee slow': ['clack', 'signal-exit', 'dotenv', 'inkjs-ui'] };
 const REST = 'burgee rest';
 export const PARTS: readonly string[] = [...Object.keys(NAMED), REST];
 
