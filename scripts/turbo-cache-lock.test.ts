@@ -115,15 +115,23 @@ describe("the Turbo cache in the setup action", () => {
     ).toEqual([]);
   });
 
-  it("is left alone by release.yml, whose `build` job builds the packages only", () => {
-    const { jobs } = read(".github/workflows/release.yml") as Required<
-      Pick<Yaml, "jobs">
-    >;
-    const setup = jobs["build"]?.steps?.find(
-      (step) => step.uses === "./.github/actions/setup",
-    );
-    expect(setup?.with?.["turbo-cache"]).toBe("false");
-  });
+  it.each(["release.yml", "oxmutate-native.yml"])(
+    "is never restored by %s, which builds what is published",
+    (file) => {
+      const { jobs } = read(`.github/workflows/${file}`) as Required<
+        Pick<Yaml, "jobs">
+      >;
+      const used = Object.values(jobs).flatMap((job) =>
+        (job.steps ?? []).map((step) => step.uses ?? ""),
+      );
+      expect(used.length).toBeGreaterThan(0);
+      expect(
+        used.filter((uses) =>
+          /^\.\/\.github\/actions\/setup|ts-monorepo-ci|^actions\/cache/.test(uses),
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it("saves and looks up each shard under a key of its own", () => {
     expect(turbo.length).toBeGreaterThan(0);

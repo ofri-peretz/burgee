@@ -76,9 +76,12 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
+      # What gets published is installed from the registry: no shared action, no restored cache.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          turbo-cache: "false"
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
 
       # The runner images ship rustup and a stable toolchain (quality-full.yml's `test` builds the
       # same crate on it). No toolchain action: nothing unpinned is installed.
