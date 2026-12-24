@@ -27,7 +27,7 @@ import { describe, expect, it } from 'vitest';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-/** `npm pack` on four packages, each a real pack of a real tree. */
+/** One `npm pack` over every published package, each a real pack of a real tree. */
 const PACK_TIMEOUT_MS = 120000;
 
 interface Pkg {
@@ -72,15 +72,25 @@ const NPM_CLI = process.env['npm_execpath'];
 const NPM_IS_JS = NPM_CLI !== undefined && NPM_CLI.endsWith('.js');
 const PACK_ARGS = ['pack', '--dry-run', '--json'];
 
-/** Every package-relative path npm would put in the tarball. */
-function packedPaths(dir: string): Set<string> {
-  const cwd = join(root, 'packages', dir);
-  const io = { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] } as const;
+/** Every published package's packed paths, by package name: npm is started once for all of them. */
+let packs: Map<string, Set<string>> | undefined;
+
+function packAll(): Map<string, Set<string>> {
+  const args = [...PACK_ARGS, ...published.map(({ dir }) => `./packages/${dir}`)];
+  const io = { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 } as const;
   const out = NPM_IS_JS
-    ? execFileSync(process.execPath, [NPM_CLI, ...PACK_ARGS], io)
-    : execFileSync('npm', PACK_ARGS, { ...io, shell: process.platform === 'win32' });
-  const parsed = JSON.parse(out) as { files: { path: string }[] }[];
-  return new Set((parsed[0]?.files ?? []).map((f) => f.path));
+    ? execFileSync(process.execPath, [NPM_CLI, ...args], io)
+    : execFileSync('npm', args, { ...io, shell: process.platform === 'win32' });
+  const parsed = JSON.parse(out) as { name: string; files: { path: string }[] }[];
+  return new Map(parsed.map(({ name, files }) => [name, new Set(files.map((f) => f.path))]));
+}
+
+/** Every package-relative path npm would put in the package's tarball. */
+function packedPaths(name: string): Set<string> {
+  packs ??= packAll();
+  const packed = packs.get(name);
+  if (packed === undefined) throw new Error(`npm pack listed nothing for ${name}`);
+  return packed;
 }
 
 /** The files one `exports` target names: a plain path, or every string in a conditions object. */
@@ -212,7 +222,7 @@ describe.each(published)('published package $pkg.name', ({ dir, pkg }) => {
   it(
     'ships every file its `exports` promises',
     () => {
-      expect(missingFromPack(pkg.exports, packedPaths(dir))).toEqual([]);
+      expect(missingFromPack(pkg.exports, packedPaths(pkg.name))).toEqual([]);
     },
     PACK_TIMEOUT_MS,
   );
@@ -222,7 +232,7 @@ describe.each(published)('published package $pkg.name', ({ dir, pkg }) => {
     () => {
       const expected = RUNTIME_DATA[pkg.name] ?? [];
       if (expected.length === 0) return;
-      const packed = packedPaths(dir);
+      const packed = packedPaths(pkg.name);
       expect(expected.filter((p) => !packed.has(p))).toEqual([]);
     },
     PACK_TIMEOUT_MS,
@@ -232,7 +242,7 @@ describe.each(published)('published package $pkg.name', ({ dir, pkg }) => {
     'ships every declaration file its shipped declarations import',
     () => {
       const at = join(root, 'packages', dir);
-      expect(danglingDeclarationImports(packedPaths(dir), (file) => readFileSync(join(at, file), 'utf8'))).toEqual([]);
+      expect(danglingDeclarationImports(packedPaths(pkg.name), (file) => readFileSync(join(at, file), 'utf8'))).toEqual([]);
     },
     PACK_TIMEOUT_MS,
   );

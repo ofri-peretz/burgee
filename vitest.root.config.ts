@@ -17,6 +17,7 @@ const SKIP = process.env.ROOT_SUITE_SKIP?.split(',').filter(Boolean) ?? [];
  * `changelog-section.test.ts`'s first `bash` call took 19.0 s, then 96.6 s, on #1755, where its
  * other cases take 0.1 s. `packages/burgee/vitest.config.ts` measured the same for `pwsh`
  * (windows-lane-holds R3c), and this is its fix: these files run after the pool, one at a time.
+ * On Linux they run beside the pool (BESIDE_POOL).
  */
 export const SHELL_DRIVING = [
   'scripts/auto-merge-spec-gate-lock.test.ts',
@@ -36,6 +37,9 @@ export const SHELL_DRIVING = [
   'scripts/vercel-apps-lock.test.ts',
 ];
 
+/** Where the shell-driving files join the pool: the slow shells were measured on Windows only. */
+const BESIDE_POOL = process.platform === 'linux';
+
 /** Root project: the SDLC locks and the evals. Package suites run through turbo. */
 export default defineConfig({
   // Same pinning as every package: a root lock that renders colour must not depend on the
@@ -47,7 +51,7 @@ export default defineConfig({
     // each project, since `extends: true` concatenates arrays.
     projects: [
       { extends: true, test: { name: 'pool', include: ['scripts/**/*.test.ts'], exclude: [...SHELL_DRIVING, ...SKIP], sequence: { groupOrder: 0 } } },
-      { extends: true, test: { name: 'shells', include: [...SHELL_DRIVING], exclude: SKIP, fileParallelism: false, sequence: { groupOrder: 1 } } },
+      { extends: true, test: { name: 'shells', include: [...SHELL_DRIVING], exclude: SKIP, fileParallelism: BESIDE_POOL, sequence: { groupOrder: BESIDE_POOL ? 0 : 1 } } },
     ],
   },
 });

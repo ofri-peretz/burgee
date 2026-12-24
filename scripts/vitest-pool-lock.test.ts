@@ -13,7 +13,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const PACKAGE = fileURLToPath(new URL('../packages/burgee/', import.meta.url));
 
@@ -63,18 +63,31 @@ describe('windows-lane-holds R3c — shell-driving files run outside the paralle
   });
 });
 
-describe('the root locks hold the same split: shell-driving files run after the pool, one at a time', () => {
-  it('finds the shell-driving root locks, and every one of them is in the `shells` group', async () => {
-    const driving = shellDriving(ROOT, 'scripts');
-    expect(driving).toContain('scripts/changelog-section.test.ts');
+/** The root config's projects as `platform` evaluates them. */
+async function rootProjects(platform: NodeJS.Platform): Promise<Project[]> {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  vi.resetModules();
+  Object.defineProperty(process, 'platform', { ...real, value: platform });
+  try {
     // eslint-disable-next-line node-security/no-dynamic-dependency-loading -- importing is the assertion: the evaluated config is what vitest reads, and the path is a fixed file in this repo
     const mod = (await import(pathToFileURL(join(ROOT, 'vitest.root.config.ts')).href)) as { default: { test?: { projects?: Project[] } } };
-    const all = mod.default.test?.projects ?? [];
+    return mod.default.test?.projects ?? [];
+  } finally {
+    Object.defineProperty(process, 'platform', real);
+  }
+}
+
+describe('the root locks hold the same split: off Linux, shell-driving files run after the pool, one at a time', () => {
+  it.each(['win32', 'darwin', 'linux'] as const)('%s: every shell-driving root lock is in the `shells` group and out of the pool', async (platform) => {
+    const driving = shellDriving(ROOT, 'scripts');
+    expect(driving).toContain('scripts/changelog-section.test.ts');
+    const all = await rootProjects(platform);
     const pool = all.find((p) => p.test?.name === 'pool');
     const shells = all.find((p) => p.test?.name === 'shells');
-    expect(shells?.test?.sequence?.groupOrder ?? 0).toBeGreaterThan(pool?.test?.sequence?.groupOrder ?? 0);
-    expect(shells?.test?.fileParallelism).toBe(false);
     expect([...(shells?.test?.include ?? [])].sort(), 'a root lock spawns a shell and is not in SHELL_DRIVING (vitest.root.config.ts)').toEqual(driving);
     expect(pool?.test?.exclude ?? []).toEqual(expect.arrayContaining(driving));
+    const beside = platform === 'linux';
+    expect(shells?.test?.fileParallelism).toBe(beside);
+    expect((shells?.test?.sequence?.groupOrder ?? 0) > (pool?.test?.sequence?.groupOrder ?? 0)).toBe(!beside);
   });
 });
