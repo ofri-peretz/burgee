@@ -1,6 +1,6 @@
 {
   "name": "burgee",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "A CLI framework built on one declaration: help, --json, --schema, MCP, completions and types are projected from it, with exit codes and fix: lines an agent acts on. No dependency outside the burgee family. Drop-in alternative to commander, yargs and meow.",
   "license": "MIT",
   "author": "Ofri Peretz <ofriperetzdev@gmail.com>",
@@ -199,7 +199,7 @@
     "closeout": "^2.0.2",
     "linegauge": "^2.3.0",
     "roundel": "^2.0.2",
-    "seniority": "^2.0.2"
+    "seniority": "^2.1.0"
   },
   "devDependencies": {
     "fast-check": "^5.0.1",

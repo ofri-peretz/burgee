@@ -1,5 +1,13 @@
 # seniority
 
+## 2.1.0
+
+### Minor Changes
+
+- [#2181](https://github.com/ofri-peretz/burgee/pull/2181) [`6858d58`](https://github.com/ofri-peretz/burgee/commit/6858d58f017fc9a533f7cc4644a43cbf1b0f3850) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - A config file can be TypeScript: `name.config.ts` and `name.config.mts` are discovered after the
+  JavaScript spellings and loaded by Node itself, which strips the types from 22.18 on. An older
+  Node is told which version it needs.
+
 ## 2.0.3
 
 ### Patch Changes
