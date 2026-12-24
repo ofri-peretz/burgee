@@ -71,6 +71,7 @@ export interface Job {
   if?: string;
   needs?: string | string[];
   permissions?: Record<string, string>;
+  'timeout-minutes'?: number;
   strategy?: { matrix?: Record<string, unknown> };
   steps?: Step[];
 }
