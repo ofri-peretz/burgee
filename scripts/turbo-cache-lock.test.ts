@@ -6,7 +6,7 @@
 
 /**
  * Lock: on Linux only quality-full.yml's four heavy jobs save the Turbo cache, and a job without
- * a cache of its own starts from `test`'s packages shard, which holds every package's build.
+ * a cache of its own starts from `build`'s, which holds every workspace's build, docs apps included.
  *
  * Every job used to save one, about 300 MB each per commit. The repository went over GitHub's
  * 10 GB, caches were evicted within two hours, and the heavy jobs restored whichever small cache
@@ -43,14 +43,21 @@ describe('the Turbo cache in the setup action', () => {
     expect(readers.map((step) => step.if)).toEqual([`inputs.turbo-cache == 'true' && runner.os == 'Linux' && !${LIST}`]);
   });
 
-  it('falls back to the cache of `test` before that of any other job', () => {
+  it('falls back to the cache of `build` before that of any other job', () => {
     expect(turbo.length).toBeGreaterThan(0);
     for (const step of turbo) {
       expect(step.with?.['restore-keys']?.trim().split('\n')).toEqual([
         'turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-',
-        'turbo-${{ runner.os }}-test-',
+        'turbo-${{ runner.os }}-build-',
         'turbo-${{ runner.os }}-',
       ]);
+    }
+  });
+
+  it('saves and looks up each shard under a key of its own', () => {
+    expect(turbo.length).toBeGreaterThan(0);
+    for (const step of turbo) {
+      expect(step.with?.['key']).toContain('-${{ github.job }}${{ inputs.turbo-cache-shard }}-');
     }
   });
 
