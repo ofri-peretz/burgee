@@ -143,9 +143,14 @@ describe('R17 and R22 — installed alone, each example runs its own checks on c
     mkdirSync(packs);
     const { stdout } = await npm(['pack', '--json', '--pack-destination', packs, ...FAMILY.map((name) => `--workspace=packages/${name}`)], root);
     const tarballs = new Map((JSON.parse(stdout) as { name: string; filename: string }[]).map((p) => [p.name, join(packs, p.filename)]));
-    // One after the other: two registry installs at once are what the endpoint scanner punishes.
+    const setUp = async ({ dir }: (typeof EXAMPLES)[number]): Promise<void> => {
+      outcomes.set(dir, await installAndTest(dir, tarballs, base));
+    };
+    // All at once on CI, where this file was the longest in the suite (60 s of a 138 s pool, 2026-12-24).
+    // One after the other elsewhere: two registry installs at once are what the endpoint scanner punishes.
+    if (process.env['CI']) await Promise.all(EXAMPLES.map(setUp));
     // eslint-disable-next-line reliability/no-await-in-loop -- sequential on purpose, for the reason above
-    for (const { dir } of EXAMPLES) outcomes.set(dir, await installAndTest(dir, tarballs, base));
+    else for (const example of EXAMPLES) await setUp(example);
   }, SETUP_TIMEOUT_MS);
 
   afterAll(() => discard(base));
