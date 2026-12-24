@@ -53,6 +53,11 @@ from [`nightly-report.yml`](./nightly-report.yml), which follows the nightly run
 a runner is reported too, as not finished.
 `scripts/heavy-ci-nightly-lock.test.ts` holds it.
 
+Every other scheduled workflow that fails on `main`, is cancelled or times out gets one open issue,
+`Scheduled run failed: <workflow name>`, labelled `ci-failure`, from the same file.
+`control-bands.yml` and `evals.yml` open their own.
+`scripts/scheduled-failure-report-lock.test.ts` fails when a new schedule has neither.
+
 | UTC         | Workflow                     | What                                                                                                                                     | On a pull request instead                                                       |
 | :---------- | :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
 | 03:00 daily | [`bench.yml`](./bench.yml)   | B2 cold start, B3 compat suite, B4 weight, B5 runtime, reliability, the N10 floor; lands the night's observation on `chore/bench-series` | `gate`: B4 weight, reliability and the floor ratchet, `--check`ed               |
