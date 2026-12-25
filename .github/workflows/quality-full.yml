@@ -169,8 +169,22 @@ jobs:
       # base merged into a stale API reference on main (#891 added a `renderHelp` option the
       # generated page lacked), and every PR after it, the release PR included, failed the lock.
       # Here it runs on the merge ref and feeds the required Quality (Full) Gate.
+      # On a pull request the four heaviest run only when it changes what they read
+      # (D-20261224-heavy-locks-by-change); everywhere else the whole suite runs.
       - name: The repository's own locks
-        run: npx vitest run --config vitest.root.config.ts
+        env:
+          # A re-run runs everything: pr-labels.yml re-runs this when `run-full-ci` is added, and a
+          # re-run keeps the old event's labels (pr-trigger-lock). The first run reads them live too.
+          BY_CHANGE: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$BY_CHANGE" = true ] && [ "$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq 'any(.labels[]; .name == "run-full-ci")')" != true ]; then
+            ROOT_SUITE_SKIP=$(node scripts/heavy-locks-skip.mjs)
+            export ROOT_SUITE_SKIP
+            echo "Heavy locks skipped, nothing they read changed: ${ROOT_SUITE_SKIP:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          npx vitest run --config vitest.root.config.ts
 
   build:
     name: Build (Turbo)

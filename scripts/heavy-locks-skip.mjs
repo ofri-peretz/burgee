@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// The heavy root locks a pull request cannot have moved, for `ROOT_SUITE_SKIP` (D-20261224-heavy-locks-by-change).
+// Prints a comma-separated list. When git cannot say what changed it prints nothing, so everything runs.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * Files every heavy lock depends on, beyond what turbo.json names as feeding every build
+ * (`globalDependencies`): the root's configuration, what the locks import, this rule, the job.
+ */
+const SHARED =
+  /^(?:package\.json|turbo\.json|\.nvmrc|\.npmrc|vitest[^/]*\.ts|scripts\/(?:scratch-dir|heavy-locks-skip)\..+|\.github\/workflows\/quality-full\.yml|\.github\/actions\/setup\/.+)$/;
+const globalDependencies = () => JSON.parse(readFileSync('turbo.json', 'utf8')).globalDependencies;
+
+/** `roots` and the family packages they depend on: what ink-alias-lock packs. */
+function family(roots) {
+  const seen = new Set();
+  const queue = [...roots];
+  for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+    const manifest = `packages/${name}/package.json`;
+    if (seen.has(name) || !existsSync(manifest)) continue;
+    seen.add(name);
+    queue.push(...Object.keys(JSON.parse(readFileSync(manifest, 'utf8')).dependencies ?? {}));
+  }
+  return [...seen];
+}
+
+/** Each heavy lock, and the directories beyond SHARED and its own file that can change its verdict. */
+export const heavyLocks = () => ({
+  'scripts/ink-alias-lock.test.ts': ['examples/', ...family(['controlroom']).map((name) => `packages/${name}/`)],
+  'scripts/typescript-matrix.test.ts': ['packages/'],
+  'scripts/declaration-reach.test.ts': ['packages/'],
+  'scripts/pack-list-lock.test.ts': ['packages/'],
+});
+
+/** The heavy locks none of `changed` can move. */
+export function skippable(changed, locks = heavyLocks(), builds = globalDependencies()) {
+  // A package's own tests reach neither its tarball nor its declarations.
+  const files = changed.filter((f) => !/^packages\/.+\.test\.tsx?$/.test(f));
+  return Object.entries(locks)
+    .filter(([lock, own]) => !files.some((f) => f === lock || builds.includes(f) || SHARED.test(f) || own.some((path) => f.startsWith(path))))
+    .map(([lock]) => lock);
+}
+
+if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
+  // CI checks out the merge of the pull request into main: its first parent is main.
+  const diff = spawnSync('git', ['diff', '--name-only', process.argv[2] ?? 'HEAD^1', 'HEAD'], { encoding: 'utf8' });
+  const changed = diff.status === 0 ? diff.stdout.split('\n').filter(Boolean) : [];
+  if (changed.length > 0) process.stdout.write(skippable(changed).join(','));
+}
