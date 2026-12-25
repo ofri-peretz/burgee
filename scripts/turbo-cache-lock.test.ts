@@ -21,7 +21,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,6 +29,8 @@ import { fileURLToPath } from "node:url";
 
 import { load as loadYaml } from "js-yaml";
 import { describe, expect, it } from "vitest";
+
+import { discard } from "./scratch-dir.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -190,7 +191,7 @@ const rebuild = (tasks: [string, string][] | null): string => {
     });
     return readFileSync(join(dir, "output"), "utf8").trim();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    discard(dir);
   }
 };
 
