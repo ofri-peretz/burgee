@@ -32,7 +32,7 @@ describe('truepass is dogfooded', () => {
   });
 
   it('CI and `npm run lint` build truepass before ESLint loads it', () => {
-    expect(read('.github/workflows/quality.yml')).toMatch(/- run: npm run lint:prereq\n\s+- run: npx eslint \. --max-warnings 0/);
+    expect(read('.github/workflows/quality.yml')).toMatch(/- run: npm run lint:prereq\n(?:\s+#.*\n)*\s+- run: node scripts\/lint-changed\.mjs /);
     const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
     expect(scripts['lint']).toMatch(/^npm run lint:prereq && eslint \./);
     expect(scripts['lint:prereq']).toContain('--filter=truepass');
