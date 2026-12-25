@@ -60,7 +60,7 @@ jobs:
   #   run  ⇔  event is not a pull request  ∨  the PR is not a draft  ∨  it carries `run-full-ci`
   #
   # Draft PRs without the label still skip every heavy job and the gate below, exactly as
-  # before. Keep the six copies of the condition identical.
+  # before. Keep the five copies of the condition identical.
   # Three runners (`scripts/ci-shards.mjs`): the docs apps, oxmutate, and everything else, which
   # keeps the name. On one, a run with nothing cached took about 390 s. `Quality (Full) Gate`
   # reads the three as one result.
@@ -182,22 +182,14 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           next-cache: "true"
-      - run: npx turbo run build --concurrency=4
+      # Both in one run: every workspace's typecheck waits for its build, so on a runner of its own
+      # it built the 18 docs sites a second time (261 to 394 s with nothing cached, 2026-12-24).
+      - run: npx turbo run build typecheck --concurrency=4
       # The published-artifact gate, on every PR. It ran only in the lint job, which is not
       # required, and at release: #828 grew seniority's tarball 14.6% and merged, and
       # release.yml then refused three main commits and held four 1.0.0s back. Here it feeds
       # Quality (Full) Gate, which is required.
       - run: npm run check:artifacts
-
-  typecheck:
-    name: Typecheck (Turbo)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - run: npx turbo run typecheck --concurrency=4
 
   # Every package's coverage thresholds (100%, or the few its own vitest config lowers), on
   # every PR, so a suite that stops covering its source cannot merge. Until 2026-09-30 they
@@ -298,7 +290,7 @@ jobs:
     name: Quality (Full) Gate
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    needs: [test, locks, build, typecheck, coverage]
+    needs: [test, locks, build, coverage]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci'))
     steps:
       - name: Render gate report
@@ -306,13 +298,12 @@ jobs:
           R_TEST: ${{ needs.test.result }}
           R_LOCKS: ${{ needs.locks.result }}
           R_BUILD: ${{ needs.build.result }}
-          R_TYPECHECK: ${{ needs.typecheck.result }}
           R_COVERAGE: ${{ needs.coverage.result }}
         run: |
           set -euo pipefail
           icon() { case "$1" in success) echo "✅";; failure) echo "❌";; cancelled) echo "⏹";; skipped) echo "⏭";; *) echo "⚠️";; esac; }
           all_pass=true
-          for r in "$R_TEST" "$R_LOCKS" "$R_BUILD" "$R_TYPECHECK" "$R_COVERAGE"; do [ "$r" = "success" ] || all_pass=false; done
+          for r in "$R_TEST" "$R_LOCKS" "$R_BUILD" "$R_COVERAGE"; do [ "$r" = "success" ] || all_pass=false; done
           {
             if $all_pass; then echo "# ✅ All heavy quality gates passed"; else echo "# ❌ One or more heavy quality gates failed"; fi
             echo ""
@@ -320,8 +311,7 @@ jobs:
             echo "|---|---|"
             echo "| Unit tests | $(icon "$R_TEST") $R_TEST |"
             echo "| Repository locks | $(icon "$R_LOCKS") $R_LOCKS |"
-            echo "| Build | $(icon "$R_BUILD") $R_BUILD |"
-            echo "| Typecheck | $(icon "$R_TYPECHECK") $R_TYPECHECK |"
+            echo "| Build and typecheck | $(icon "$R_BUILD") $R_BUILD |"
             echo "| Coverage thresholds (changed packages) | $(icon "$R_COVERAGE") $R_COVERAGE |"
             echo ""
             echo "_Run \`npm run ci:local\` to mirror these gates locally._"
