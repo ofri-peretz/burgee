@@ -84,7 +84,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-cache-shard: ${{ matrix.shard != 'packages' && format('.{0}', matrix.shard) || '' }}
-          next-cache: ${{ matrix.shard == 'docs' && 'true' || 'false' }}
+          next-cache: ${{ matrix.shard == 'docs' && 'if-needed' || 'false' }}
       # oxmutate's end-to-end tests drive its Rust core, which no `build` produces (it is per
       # platform, built in release.yml's matrix). Compiling it took 44 s of every full run, so the
       # binding built from the same sources is restored. No restore-keys: other sources, no hit.
@@ -181,7 +181,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
-          next-cache: "true"
+          next-cache: if-needed
       # Both in one run: every workspace's typecheck waits for its build, so on a runner of its own
       # it built the 18 docs sites a second time (261 to 394 s with nothing cached, 2026-12-24).
       - run: npx turbo run build typecheck --concurrency=4
