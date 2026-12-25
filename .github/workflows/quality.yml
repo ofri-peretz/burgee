@@ -53,6 +53,9 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and its first parent, main: what lint-changed.mjs compares.
+          fetch-depth: 2
       # Deliberately uncached: burgee is a customer of the Interlace ESLint plugins and this
       # job's fresh `npm ci` is a real install of every one of them, on every run. It runs
       # in parallel with the other checks, so the ~40s it costs is off the critical path.
@@ -65,7 +68,9 @@ jobs:
       # hookset's devDependency; npm hoists it to the root while it is the only version.
       - run: node_modules/.bin/oxlint --deny-warnings
       - run: npm run lint:prereq
-      - run: npx eslint . --max-warnings 0 --concurrency 4
+      # A pull request lints the files it changed; a push to main, the merge queue and a re-run lint
+      # everything (D-20261225-lint-changed-files).
+      - run: node scripts/lint-changed.mjs ${{ github.event_name == 'pull_request' && github.run_attempt == '1' && 'changed' || 'all' }}
       # CLAUDE.md, AGENTS.md and skills: the conventions plugin's guidance preset holds their
       # size and keeps enforceable rules out of prose (eslint.guidance.config.mjs).
       - run: npm run lint:guidance
