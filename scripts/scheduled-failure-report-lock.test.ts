@@ -12,7 +12,7 @@
  * job whose own step ran and succeeded, so one failure opens one issue.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -34,7 +34,7 @@ const nameOf = (file: string): string => (readWorkflow(file) as Workflow & { nam
 const followed = (readWorkflow(REPORTER).on['workflow_run'] as { workflows: string[] }).workflows;
 const scheduled = workflowFiles().filter((f) => triggers(readWorkflow(f)).includes('schedule'));
 const job = readWorkflow(REPORTER).jobs['scheduled'] as unknown as
-  | { if: string; permissions: Record<string, string>; steps: { uses?: string; run: string; env: Record<string, string> }[] }
+  | { if: string; permissions: Record<string, string>; steps: { if?: string; uses?: string; with?: Record<string, string>; run: string; env: Record<string, string> }[] }
   | undefined;
 
 describe('a failed scheduled run opens an issue', () => {
@@ -59,7 +59,14 @@ describe('a failed scheduled run opens an issue', () => {
     expect(job!.if).toContain("github.event.workflow_run.event == 'schedule'");
     expect(job!.if).toContain(`contains(fromJSON('["failure","cancelled","timed_out"]'), github.event.workflow_run.conclusion)`);
     expect(job!.permissions).toEqual({ actions: 'read', issues: 'write' });
-    expect(job!.steps.filter((s) => s.uses !== undefined)).toEqual([]);
+    // The shared action reads the run through the API too. Pinned: it holds `issues: write`.
+    expect(job!.steps.flatMap((s) => s.uses ?? [])).toEqual([expect.stringMatching(/^ofri-peretz\/ts-monorepo-ci\/report-failure@[0-9a-f]{40}$/u)]);
+    expect(job!.steps[1]!.if).toBe("steps.own.outputs.told == 'false'");
+    expect(job!.steps[1]!.with).toMatchObject({
+      title: 'Scheduled run failed: ${{ github.event.workflow_run.name }}',
+      'run-id': '${{ github.event.workflow_run.id }}',
+      label: 'ci-failure',
+    });
     expect(job!.steps[0]!.run).not.toContain('${{');
   });
 });
@@ -111,64 +118,29 @@ interface RunJob {
   steps?: { name: string; conclusion: string }[];
 }
 
-const SCORECARD: RunJob[] = [
-  { name: 'Score the checks', conclusion: 'timed_out' },
-  { name: 'A green one', conclusion: 'success' },
-];
-
-/** The `gh` writes the step makes; `gh issue list` answers with `open`, filtered by the step's own `--jq`. */
-function calls(open: { number: number; title: string }[], jobs = SCORECARD, workflow = 'Verification Scorecard'): string {
+/** Whether the first step says every failed job already opened its own issue. */
+function told(jobs: RunJob[]): string {
   const dir = scratchDir('scheduled-report-');
   writeFileSync(join(dir, 'jobs.fixture'), jobs.map((j) => JSON.stringify(j)).join('\n'));
-  writeFileSync(join(dir, 'issues.fixture'), JSON.stringify(open));
-  writeFileSync(
-    join(dir, 'gh'),
-    '#!/usr/bin/env bash\nif [ "$1" = api ]; then cat jobs.fixture; elif [ "$2" = list ]; then jq -r "${@: -1}" issues.fixture; else echo "$*" >> calls.txt; fi\n',
-  );
+  writeFileSync(join(dir, 'gh'), '#!/usr/bin/env bash\ncat jobs.fixture\n');
   chmodSync(join(dir, 'gh'), 0o755);
   writeFileSync(join(dir, 'step.sh'), job!.steps[0]!.run);
+  const out = join(dir, 'output.txt');
   const r = spawnSync('bash', ['step.sh'], {
     cwd: dir,
     encoding: 'utf8',
     env: {
       ...process.env,
-      // The step's literal values; the `${{ … }}` ones are given below.
-      ...Object.fromEntries(Object.entries(job!.steps[0]!.env).filter(([, v]) => !v.includes('${{'))),
+      SELF_REPORTS: job!.steps[0]!.env['SELF_REPORTS'],
       PATH: `${dir}${delimiter}${process.env['PATH']}`,
       GH_REPO: 'o/r',
-      WORKFLOW: workflow,
-      CONCLUSION: 'failure',
       RUN_ID: '7',
-      RUN_URL: 'https://example.test/7',
-      SHA: 'abc',
+      GITHUB_OUTPUT: out,
     },
   });
   expect(r.status, r.stderr).toBe(0);
-  const out = join(dir, 'calls.txt');
-  return existsSync(out) ? readFileSync(out, 'utf8') : '';
+  return readFileSync(out, 'utf8').trim();
 }
-
-describe.skipIf(process.platform === 'win32')('what a failed scheduled run opens', () => {
-  const TITLE = 'Scheduled run failed: Verification Scorecard';
-
-  it('creates the label, then one issue naming the failed jobs, the commit and the run', () => {
-    const made = calls([]);
-    expect(made).toMatch(/^label create ci-failure .*--force\nissue create /u);
-    expect(made).toContain(`issue create --title ${TITLE} --label ci-failure`);
-    expect(made).toContain('- `Score the checks`: timed_out');
-    expect(made).not.toContain('A green one');
-    expect(made).toContain('`abc`');
-    expect(made).toContain('[Run](https://example.test/7)');
-  });
-
-  it('comments on the open issue instead of opening a second', () => {
-    expect(calls([{ number: 12, title: TITLE }])).toMatch(/^issue comment 12 /u);
-  });
-
-  it('does not take an issue whose title only resembles it', () => {
-    expect(calls([{ number: 12, title: `${TITLE} on Windows` }])).toContain(`issue create --title ${TITLE}`);
-  });
-});
 
 const jobName = (file: string, key: string): string => readWorkflow(file).jobs[key]!.name!;
 
@@ -177,28 +149,25 @@ describe.skipIf(process.platform === 'win32')('a workflow that reports itself, w
 
   describe.each(REPORTS_ITSELF)('$file → $key', ({ file, key, step }) => {
     const ran = (conclusion: string, own: string): RunJob[] => [{ name: jobName(file, key), conclusion, steps: [{ name: step, conclusion: own }] }];
-    const report = (jobs: RunJob[]): string => calls([], jobs, nameOf(file));
 
     it.each([
       ['hit its time limit or was cancelled', 'cancelled', 'skipped'],
       ['failed and so did its own reporter', 'failure', 'failure'],
     ])('a job that %s is reported', (_, conclusion, own) => {
-      expect(report(ran(conclusion, own))).toContain(`issue create --title Scheduled run failed: ${nameOf(file)}`);
+      expect(told(ran(conclusion, own))).toBe('told=false');
     });
 
     it('a job whose own step opened the issue gets no second one', () => {
-      expect(report(ran('failure', 'success'))).toBe('');
+      expect(told(ran('failure', 'success'))).toBe('told=true');
     });
   });
 
-  it('a failed `record` job is reported, and only it, beside an eval job that reported itself', () => {
+  it('a failed `record` job is reported beside an eval job that reported itself', () => {
     const evals = { name: jobName('evals.yml', 'evals'), conclusion: 'failure', steps: [{ name: REPORTS_ITSELF[1]!.step, conclusion: 'success' }] };
-    const made = calls([], [evals, RECORD], 'Agent Evals');
-    expect(made).toContain(`- \`${RECORD.name}\`: failure`);
-    expect(made).not.toContain(evals.name);
+    expect(told([evals, RECORD])).toBe('told=false');
   });
 
   it('a run cancelled before any job started is reported', () => {
-    expect(calls([], [], 'Control Bands')).toContain('issue create --title Scheduled run failed: Control Bands');
+    expect(told([])).toBe('told=false');
   });
 });

@@ -184,35 +184,28 @@ jobs:
       actions: read # the run's jobs
       issues: write
     steps:
-      - name: Open or update the issue
+      - name: Did every failed job open its own issue?
+        id: own
         env:
           # The steps that open a workflow's own issue. A job where one succeeded is already told.
           SELF_REPORTS: '["Open an issue if the watcher itself broke","Open an issue on a scheduled failure"]'
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          WORKFLOW: ${{ github.event.workflow_run.name }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]' > jobs.json
-          jq -s '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")]' jobs.json > bad.json
-          jq --argjson own "$SELF_REPORTS" '[.[] | select(any(.steps[]?; .conclusion == "success" and (.name | IN($own[]))) | not)]' bad.json > untold.json
-          # No job at all (a run cancelled before one started) is still reported.
-          if [ "$(jq length bad.json)" != 0 ] && [ "$(jq length untold.json)" = 0 ]; then
-            echo "Every failed job opened its own issue."
-            exit 0
-          fi
-          FAILED=$(jq -r '[.[] | "- `\(.name)`: \(.conclusion)"] | join("\n")' untold.json)
-          export TITLE="Scheduled run failed: $WORKFLOW"
-          BODY=$(printf 'A scheduled run on `%s` ended `%s`.\n\nFailed jobs:\n\n%s\n\n[Run](%s)' "$SHA" "$CONCLUSION" "${FAILED:-- none reported by name}" "$RUN_URL")
-          # The search is by words, and two titles can share all of them: only the exact one counts.
-          EXISTING=$(gh issue list --state open --search "\"$TITLE\" in:title" --limit 100 --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
-          if [ -n "$EXISTING" ]; then
-            gh issue comment "$EXISTING" --body "$BODY"
-          else
-            gh label create ci-failure --color B60205 --description "A scheduled workflow run failed on main" --force
-            gh issue create --title "$TITLE" --label ci-failure --body "$BODY"
-          fi
+          # No failed job at all (a run cancelled before one started) is still reported.
+          jq -rs --argjson own "$SELF_REPORTS" '
+            [.[] | select(.conclusion | IN("failure", "cancelled", "timed_out"))]
+            | "told=\(length > 0 and all(.[]; any(.steps[]?; .conclusion == "success" and (.name | IN($own[])))))"
+          ' jobs.json | tee -a "$GITHUB_OUTPUT"
+      - name: Open or update the issue
+        if: steps.own.outputs.told == 'false'
+        uses: ofri-peretz/ts-monorepo-ci/report-failure@375b0712c456e0759867e04213ae990ba90d679a # main, 2026-12-24
+        with:
+          title: "Scheduled run failed: ${{ github.event.workflow_run.name }}"
+          body: "A scheduled run on `${{ github.event.workflow_run.head_sha }}` ended `${{ github.event.workflow_run.conclusion }}`."
+          run-id: ${{ github.event.workflow_run.id }}
+          run-attempt: ${{ github.event.workflow_run.run_attempt }}
+          label: ci-failure
