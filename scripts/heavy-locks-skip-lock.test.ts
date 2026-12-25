@@ -69,11 +69,11 @@ describe('the Repository Locks job', () => {
   };
   const step = jobs['locks']?.steps.find(({ name }) => name === "The repository's own locks");
 
-  it('skips by change only on a pull request without run-full-ci', () => {
+  it('skips by change only on the first run of a pull request without run-full-ci', () => {
     expect(step?.env?.['BY_CHANGE']).toBe(
-      "${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') }}",
+      "${{ github.event_name == 'pull_request' && github.run_attempt == '1' && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') }}",
     );
-    expect(step?.run).toMatch(/if \[ "\$BY_CHANGE" = true \]; then\n\s+ROOT_SUITE_SKIP=\$\(node scripts\/heavy-locks-skip\.mjs\)/u);
+    expect(step?.run).toMatch(/if \[ "\$BY_CHANGE" = true \] && \[ "\$\(gh pr view "\$PR_NUMBER" .*"run-full-ci"\)'\)" != true \]; then\n\s+ROOT_SUITE_SKIP=\$\(node scripts\/heavy-locks-skip\.mjs\)/u);
   });
 
   it('says in its summary what it skipped', () => {
