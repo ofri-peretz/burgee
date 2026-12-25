@@ -17,7 +17,8 @@ const SKIP = process.env.ROOT_SUITE_SKIP?.split(',').filter(Boolean) ?? [];
  * `changelog-section.test.ts`'s first `bash` call took 19.0 s, then 96.6 s, on #1755, where its
  * other cases take 0.1 s. `packages/burgee/vitest.config.ts` measured the same for `pwsh`
  * (windows-lane-holds R3c), and this is its fix: these files run after the pool, one at a time.
- * On Linux they run beside the pool (BESIDE_POOL).
+ * On Linux they run beside the pool (BESIDE_POOL) and start first: Vitest starts projects of one
+ * group in name order, and `deploy-lock`, the longest file, used to finish 9 s after all others.
  */
 export const SHELL_DRIVING = [
   'scripts/auto-merge-spec-gate-lock.test.ts',
@@ -50,7 +51,7 @@ export default defineConfig({
     // One `vitest run`, two groups, as in `packages/burgee/vitest.config.ts`: `include` lives in
     // each project, since `extends: true` concatenates arrays.
     projects: [
-      { extends: true, test: { name: 'pool', include: ['scripts/**/*.test.ts'], exclude: [...SHELL_DRIVING, ...SKIP], sequence: { groupOrder: 0 } } },
+      { extends: true, test: { name: 'the-pool', include: ['scripts/**/*.test.ts'], exclude: [...SHELL_DRIVING, ...SKIP], sequence: { groupOrder: 0 } } },
       { extends: true, test: { name: 'shells', include: [...SHELL_DRIVING], exclude: SKIP, fileParallelism: BESIDE_POOL, sequence: { groupOrder: BESIDE_POOL ? 0 : 1 } } },
     ],
   },

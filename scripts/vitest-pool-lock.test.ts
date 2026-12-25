@@ -82,12 +82,14 @@ describe('the root locks hold the same split: off Linux, shell-driving files run
     const driving = shellDriving(ROOT, 'scripts');
     expect(driving).toContain('scripts/changelog-section.test.ts');
     const all = await rootProjects(platform);
-    const pool = all.find((p) => p.test?.name === 'pool');
+    const pool = all.find((p) => p.test?.name === 'the-pool');
     const shells = all.find((p) => p.test?.name === 'shells');
     expect([...(shells?.test?.include ?? [])].sort(), 'a root lock spawns a shell and is not in SHELL_DRIVING (vitest.root.config.ts)').toEqual(driving);
     expect(pool?.test?.exclude ?? []).toEqual(expect.arrayContaining(driving));
     const beside = platform === 'linux';
     expect(shells?.test?.fileParallelism).toBe(beside);
     expect((shells?.test?.sequence?.groupOrder ?? 0) > (pool?.test?.sequence?.groupOrder ?? 0)).toBe(!beside);
+    // Vitest starts projects of one group in name order: the long shell-driving files go first.
+    expect(shells!.test!.name! < pool!.test!.name!).toBe(true);
   });
 });
