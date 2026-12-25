@@ -75,7 +75,8 @@ const EVERYTHING_FILES = ['.github/workflows/compat.yml', '.github/workflows/qua
  * manifest. `.sdlc/bands/` holds the ceilings every package's `weight.test.ts` reads.
  *
  * A root lock test (`scripts/<name>.test.ts`) counts for none: no package reads one, and
- * Repository Locks runs them all on every pull request.
+ * Repository Locks runs them on every pull request (the four heaviest when it changes what they
+ * read: scripts/heavy-locks-skip.mjs).
  */
 export function selectsEverything(file: string): boolean {
   if (!file.includes('/')) return true;
