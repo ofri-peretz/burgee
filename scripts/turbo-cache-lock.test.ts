@@ -16,17 +16,28 @@
  * 10 GB, caches were evicted within two hours, and the heavy jobs restored whichever small cache
  * was newest and rebuilt for three to five minutes (2026-12-22: 3 of 10 runs).
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { load as loadYaml } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
+import { discard } from "./scratch-dir.js";
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 interface Step {
+  id?: string;
   if?: string;
+  run?: string;
   uses?: string;
   with?: Record<string, string>;
 }
@@ -152,6 +163,38 @@ describe("the Turbo cache in the setup action", () => {
   });
 });
 
+/** Runs the action's own step against a `turbo --dry=json` answer; `null` is a dry run that fails. */
+const rebuild = (tasks: [string, string][] | null): string => {
+  const dir = mkdtempSync(join(tmpdir(), "next-cache-"));
+  try {
+    const plan = tasks?.map(([directory, status]) => ({
+      directory,
+      cache: { status },
+    }));
+    writeFileSync(join(dir, "plan.json"), JSON.stringify({ tasks: plan }));
+    writeFileSync(
+      join(dir, "npx"),
+      `#!/bin/sh\n${tasks ? 'cat "$RUNNER_TEMP/plan.json"' : "exit 1"}\n`,
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      join(dir, "step.sh"),
+      steps.find((step) => step.id === "docs")?.run ?? "exit 1",
+    );
+    execFileSync("bash", ["-e", join(dir, "step.sh")], {
+      env: {
+        ...process.env,
+        PATH: `${dir}${delimiter}${process.env["PATH"] ?? ""}`,
+        RUNNER_TEMP: dir,
+        GITHUB_OUTPUT: join(dir, "output"),
+      },
+    });
+    return readFileSync(join(dir, "output"), "utf8").trim();
+  } finally {
+    discard(dir);
+  }
+};
+
 /** A pull request's copy serves that pull request alone; those copies were 883 MB on 2026-12-23. */
 describe("the Next.js cache in the setup action", () => {
   const next = steps.filter(
@@ -162,11 +205,11 @@ describe("the Next.js cache in the setup action", () => {
     expect(next.map((step) => [step.uses?.split("@")[0], step.if])).toEqual([
       [
         "actions/cache",
-        `inputs.next-cache == 'true' && github.ref == 'refs/heads/main'`,
+        `(inputs.next-cache == 'true' || steps.docs.outputs.rebuild == 'true') && github.ref == 'refs/heads/main'`,
       ],
       [
         "actions/cache/restore",
-        `inputs.next-cache == 'true' && github.ref != 'refs/heads/main'`,
+        `(inputs.next-cache == 'true' || steps.docs.outputs.rebuild == 'true') && github.ref != 'refs/heads/main'`,
       ],
     ]);
   });
@@ -174,6 +217,25 @@ describe("the Next.js cache in the setup action", () => {
   it("is restored under the keys main saves it with", () => {
     const [saver, reader] = next;
     expect(reader?.with).toEqual(saver?.with);
+  });
+
+  it("is restored when a docs app will be rebuilt, or when that is unknown", () => {
+    expect(
+      rebuild([
+        ["apps/docs", "MISS"],
+        ["packages/burgee", "HIT"],
+      ]),
+    ).toBe("rebuild=true");
+    expect(rebuild(null)).toBe("rebuild=true");
+  });
+
+  it("is left alone when Turbo already has every docs app", () => {
+    expect(
+      rebuild([
+        ["apps/docs", "HIT"],
+        ["packages/burgee", "MISS"],
+      ]),
+    ).toBe("rebuild=false");
   });
 });
 

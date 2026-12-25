@@ -21,7 +21,9 @@ inputs:
     required: false
     default: ""
   next-cache:
-    description: Restore every docs app's .next/cache, and save it on main. "true" for jobs that build the docs.
+    description: >-
+      Restore every docs app's .next/cache, and save it on main. "true" always does; "if-needed"
+      does only when the Turbo cache lacks the build of at least one app.
     required: false
     default: "false"
   node-modules-cache:
@@ -91,8 +93,21 @@ runs:
     # Only main saves. A pull request's copy (about 300 MB) can be restored by that pull request
     # alone, and those copies helped keep the repository over GitHub's 10 GB, which evicts the
     # caches every run starts from. scripts/turbo-cache-lock.test.ts.
+    # Unpacking 280 MB takes 15-30 s, and in 19 of 36 build jobs Turbo already had every app.
+    # A dry run that fails counts as "rebuild": the cost is time, never a missing cache.
+    - name: See whether a docs app will be rebuilt
+      id: docs
+      if: inputs.next-cache == 'if-needed'
+      shell: bash
+      run: |
+        rebuild=true
+        if npx --no turbo run build --dry=json > "$RUNNER_TEMP/turbo-dry.json"; then
+          rebuild=$(jq '[.tasks[] | select((.directory | startswith("apps/")) and .cache.status != "HIT")] | length > 0' "$RUNNER_TEMP/turbo-dry.json") || rebuild=true
+        fi
+        echo "rebuild=$rebuild" | tee -a "$GITHUB_OUTPUT"
+
     - name: Restore Next.js build cache, save it after the job
-      if: inputs.next-cache == 'true' && github.ref == 'refs/heads/main'
+      if: (inputs.next-cache == 'true' || steps.docs.outputs.rebuild == 'true') && github.ref == 'refs/heads/main'
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         # Every app, one glob: a path per app would be an edit here per app, which
@@ -105,7 +120,7 @@ runs:
           nextjs-${{ runner.os }}-
 
     - name: Restore Next.js build cache
-      if: inputs.next-cache == 'true' && github.ref != 'refs/heads/main'
+      if: (inputs.next-cache == 'true' || steps.docs.outputs.rebuild == 'true') && github.ref != 'refs/heads/main'
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: apps/*/.next/cache
