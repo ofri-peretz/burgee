@@ -233,11 +233,14 @@ describe('the heavy work runs over night, and a failed night is loud', () => {
 
 const scratchDir = scratchDirs();
 
-/** The `gh issue` call a reporter's step makes for a night with these jobs, '' when it makes none. */
-function reported(reporter: string, night: Record<string, string>, openIssue = ''): string {
+/**
+ * The `gh issue` call a reporter's step makes for a night with these jobs, '' when it makes none.
+ * A cancelled job here never got a runner; `attempt` is the run's, the last one unless a test says so.
+ */
+function reported(reporter: string, night: Record<string, string>, openIssue = '', attempt = 3): string {
   const job = read(REPORTER).jobs[reporter] as { env: Record<string, string>; steps: { run: string }[] };
   const dir = scratchDir('nightly-report-');
-  const jobs = Object.entries(night).map(([name, conclusion]) => JSON.stringify({ name, conclusion }));
+  const jobs = Object.entries(night).map(([name, conclusion]) => JSON.stringify({ name, conclusion, runner_name: conclusion === 'cancelled' ? '' : 'GitHub Actions 1', steps: conclusion === 'cancelled' ? [] : [{}] }));
   writeFileSync(join(dir, 'fixture.json'), jobs.join('\n'));
   writeFileSync(
     join(dir, 'gh'),
@@ -253,6 +256,8 @@ function reported(reporter: string, night: Record<string, string>, openIssue = '
       PATH: `${dir}${delimiter}${process.env['PATH']}`,
       GH_REPO: 'o/r',
       RUN_ID: '7',
+      ATTEMPT: String(attempt),
+      CONCLUSION: 'failure',
       RUN_URL: 'https://example.test/7',
       SHA: 'abc',
       OPEN_ISSUE: openIssue,
@@ -299,6 +304,17 @@ describe.skipIf(process.platform === 'win32')('what a night opens', () => {
 
   it('a second unfinished night comments on the open issue', () => {
     expect(reported('compat', { ...COMPAT, [FLOOR_CELL]: 'cancelled' }, '12')).toContain('issue comment 12 ');
+  });
+
+  it('an attempt about to be re-run opens nothing, and the last one does', () => {
+    const night = { ...COMPAT, [FLOOR_CELL]: 'cancelled' };
+    expect(reported('compat', night, '', 1)).toBe('');
+    expect(reported('compat', night, '', 2)).toBe('');
+    expect(reported('compat', night, '', 3)).toContain('issue create');
+  });
+
+  it('a first attempt with a real failure is reported at once: nothing re-runs it', () => {
+    expect(reported('compat', { ...COMPAT, 'Node 24 · macos-latest': 'failure', [FLOOR_CELL]: 'cancelled' }, '', 1)).toContain('issue create');
   });
 
   it('a night with a failed job and an unfinished one says both', () => {
