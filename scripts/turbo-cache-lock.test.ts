@@ -60,7 +60,7 @@ const everyStep = readdirSync(join(ROOT, ".github"), {
     return all.map((step) => ({ file, ...step }));
   });
 
-const LIST = `contains(fromJSON('["test","build","typecheck","coverage"]'), github.job)`;
+const LIST = `contains(fromJSON('["test","build","coverage"]'), github.job)`;
 const SAVING_JOB = `(runner.os != 'Linux' || ${LIST})`;
 const OWN =
   "turbo-${{ runner.os }}-${{ github.job }}${{ inputs.turbo-cache-shard }}-";
@@ -147,7 +147,7 @@ describe("the Turbo cache in the setup action", () => {
       jobs: Record<string, unknown>;
     };
     expect(Object.keys(jobs)).toEqual(
-      expect.arrayContaining(["test", "build", "typecheck", "coverage"]),
+      expect.arrayContaining(["test", "build", "coverage"]),
     );
   });
 });

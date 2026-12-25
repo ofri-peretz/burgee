@@ -55,11 +55,11 @@ runs:
 
     # Only main saves. actions/cache tries the key and every restore-key among the pull request's own
     # caches before main's, so a small one saved there could hide main's complete one. For the same
-    # reason no key is the OS alone. On Linux only quality-full.yml's four heavy jobs save, to stay
+    # reason no key is the OS alone. On Linux only quality-full.yml's three heavy jobs save, to stay
     # under GitHub's 10 GB. `build` builds every workspace, so its cache is the fallback.
     # scripts/turbo-cache-lock.test.ts.
     - name: Restore Turbo cache, save it after the job
-      if: inputs.turbo-cache == 'true' && github.ref == 'refs/heads/main' && (runner.os != 'Linux' || contains(fromJSON('["test","build","typecheck","coverage"]'), github.job))
+      if: inputs.turbo-cache == 'true' && github.ref == 'refs/heads/main' && (runner.os != 'Linux' || contains(fromJSON('["test","build","coverage"]'), github.job))
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: .turbo
@@ -69,7 +69,7 @@ runs:
           turbo-${{ runner.os }}-build-
 
     - name: Restore Turbo cache
-      if: inputs.turbo-cache == 'true' && github.ref != 'refs/heads/main' && (runner.os != 'Linux' || contains(fromJSON('["test","build","typecheck","coverage"]'), github.job))
+      if: inputs.turbo-cache == 'true' && github.ref != 'refs/heads/main' && (runner.os != 'Linux' || contains(fromJSON('["test","build","coverage"]'), github.job))
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: .turbo
@@ -80,7 +80,7 @@ runs:
 
     # These never save. main still holds old, small caches under their names, so they skip their own.
     - name: Restore the build job's Turbo cache
-      if: inputs.turbo-cache == 'true' && runner.os == 'Linux' && !contains(fromJSON('["test","build","typecheck","coverage"]'), github.job)
+      if: inputs.turbo-cache == 'true' && runner.os == 'Linux' && !contains(fromJSON('["test","build","coverage"]'), github.job)
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: .turbo

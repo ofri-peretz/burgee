@@ -98,8 +98,16 @@ describe("the gate runs where a PR cannot merge past it", () => {
   // The lint job is not a required check; the build job feeds the required Quality (Full) Gate.
   it("runs check:artifacts in quality-full.yml's build job", () => {
     const workflow = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "quality-full.yml"), "utf8");
-    const build = workflow.slice(workflow.indexOf("\n  build:"), workflow.indexOf("\n  typecheck:"));
+    const build = workflow.slice(workflow.indexOf("\n  build:"), workflow.indexOf("\n  coverage:"));
     expect(build).toContain("npm run check:artifacts");
+  });
+
+  // A typecheck job of its own built all 18 docs sites a second time.
+  it("typechecks every workspace in the same run as the build", () => {
+    const workflow = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "quality-full.yml"), "utf8");
+    const build = workflow.slice(workflow.indexOf("\n  build:"), workflow.indexOf("\n  coverage:"));
+    expect(build).toContain("npx turbo run build typecheck --concurrency=4");
+    expect(workflow).not.toContain("\n  typecheck:");
   });
 });
 
