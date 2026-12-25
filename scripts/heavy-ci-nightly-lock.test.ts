@@ -31,7 +31,7 @@
  *    still reports on every pull request and queue entry, and the weight page still gates one.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -497,7 +497,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
 
   // Paths no grade and no published row reads. `burgee rest` still builds, for the weight page.
   it('it skips burgee when nothing in the pull request can move a score or the page', () => {
-    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', '.github/workflows/nightly-report.yml', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
+    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', 'scripts/lint-changed.mjs', 'vitest.root.config.ts', 'eslint.config.mjs', 'lefthook.yml', '.github/workflows/nightly-report.yml', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
   });
 
   it.each([
@@ -536,6 +536,19 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
     expect(graded.size).toBeGreaterThan(5);
     const wrong = [...graded].filter((name) => controls([`packages/${name}/src/index.ts`]).includes('burgee=false'));
     expect(wrong).toEqual([]);
+  });
+
+  it('no root script it skips is one a build or the grade runs', () => {
+    const { globalDependencies } = JSON.parse(readFileSync(join(REPO_ROOT, 'turbo.json'), 'utf8')) as { globalDependencies: string[] };
+    const sources = [
+      ...readdirSync(join(REPO_ROOT, 'packages')).map((name) => (manifest(name) as { scripts?: Record<string, string> } | undefined)?.scripts?.['build'] ?? ''),
+      ...(read('compat.yml').jobs['grade']?.steps ?? []).map((s) => s.run ?? ''),
+    ].join('\n');
+    const used = new Set([...globalDependencies.filter((f) => f.startsWith('scripts/')), ...(sources.match(/scripts\/[a-z-]+\.m?[jt]s/gu) ?? []), 'scripts/compat-page.ts']);
+    // A package's own `scripts/`, which its path already grades.
+    const root = [...used].filter((f) => existsSync(join(REPO_ROOT, f)));
+    expect(root.length).toBeGreaterThan(5);
+    expect(root.filter((f) => controls([f]).includes('burgee=false'))).toEqual([]);
   });
 
   it('it grades burgee in both halves, and only the step that reads the paths may skip them', () => {

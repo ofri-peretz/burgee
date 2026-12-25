@@ -7,10 +7,12 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Files every heavy lock depends on, beyond what turbo.json names as feeding every build
- * (`globalDependencies`): the root's configuration, what the locks import, this rule, the job.
+ * (`globalDependencies`): the root's manifest and Node version, what the locks import, this rule.
+ * The CI job, its setup action and Vitest's configuration change how a lock is run, not what it
+ * reads; the push to main runs all four after such a change (D-20261225-heavy-locks-ci-files).
  */
 const SHARED =
-  /^(?:package\.json|turbo\.json|\.nvmrc|\.npmrc|vitest[^/]*\.ts|scripts\/(?:scratch-dir|heavy-locks-skip)\..+|\.github\/workflows\/quality-full\.yml|\.github\/actions\/setup\/.+)$/;
+  /^(?:package\.json|turbo\.json|\.nvmrc|\.npmrc|scripts\/(?:scratch-dir|heavy-locks-skip)\..+)$/;
 const globalDependencies = () => JSON.parse(readFileSync('turbo.json', 'utf8')).globalDependencies;
 
 /** `roots` and the family packages they depend on: what ink-alias-lock packs. */
