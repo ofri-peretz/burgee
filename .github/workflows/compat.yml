@@ -128,9 +128,11 @@ jobs:
           burgee=true
           if [ "$EVENT" = pull_request ] && [ "$FULL" != true ]; then
             changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            ours=$(grep -vE '^(\.github/|packages/(contractdiff|hookset|oxmutate|provedone|replz|triggerlist|truefit|truepass)/|apps/|scripts/[^/]+\.test\.ts$|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
+            ours=$(grep -vE '^(\.github/|packages/(contractdiff|hookset|oxmutate|provedone|replz|triggerlist|truefit|truepass)/|apps/|scripts/[^/]+$|(vitest\.root\.config\.ts|eslint\.config\.mjs|lefthook\.yml)$|benchmarks/|docs/|\.changeset/|\.sdlc/|\.claude/|[^/]+\.md$)' <<<"$changed" || true)
+            # The only root scripts a grade runs: the ones a package's build runs, and the two below that shard and publish it.
+            scripts=$(grep -E '^scripts/(schema-to-dist|family-versions|strip-comments|declaration-summaries|declaration-reach|compat-shards|compat-page)\.m?[jt]s$' <<<"$changed" || true)
             page=$(grep -E '^(\.github/([^/]+\.json$|workflows/compat\.yml$|actions/setup/)|packages/[^/]+/package\.json$|apps/docs-chassis/|apps/[^/]+/content/docs/(compatibility\.mdx$|vs/|coming-from/))' <<<"$changed" || true)
-            if [ -z "$ours$page" ]; then burgee=false; fi
+            if [ -z "$ours$scripts$page" ]; then burgee=false; fi
           fi
           echo "burgee=$burgee" >> "$GITHUB_OUTPUT"
           if [ "$burgee" = false ]; then echo "burgee is not graded here: nothing in this pull request can move its score. The nightly run grades it." | tee -a "$GITHUB_STEP_SUMMARY"; fi

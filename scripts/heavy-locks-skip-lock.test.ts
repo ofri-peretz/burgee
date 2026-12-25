@@ -1,6 +1,6 @@
 /**
  * The four heaviest root locks run on a pull request only when it changes something they read
- * (D-20261224-heavy-locks-by-change). This holds the rule to that: what each lock reads keeps it,
+ * (D-20261224-heavy-locks-by-change, D-20261225-heavy-locks-ci-files). This holds the rule to that: what each lock reads keeps it,
  * and everywhere but an unlabelled pull request the whole suite runs.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,7 +22,16 @@ describe('the heavy locks a pull request may skip', () => {
     expect(all.filter((lock) => !existsSync(resolve(root, lock)))).toEqual([]);
   });
 
-  it.each(['docs/guide.md', 'apps/burgee-docs/content/index.mdx', '.sdlc/decisions/D-001.md', 'scripts/other-lock.test.ts', 'packages/burgee/src/run.test.ts'])(
+  it.each([
+    'docs/guide.md',
+    'apps/burgee-docs/content/index.mdx',
+    '.sdlc/decisions/D-001.md',
+    'scripts/other-lock.test.ts',
+    'packages/burgee/src/run.test.ts',
+    'vitest.root.config.ts',
+    '.github/workflows/quality-full.yml',
+    '.github/actions/setup/action.yml',
+  ])(
     'are all four when only %s changed',
     (file) => {
       expect(kept(file)).toEqual([]);
@@ -34,13 +43,10 @@ describe('the heavy locks a pull request may skip', () => {
     'package-lock.json',
     'turbo.json',
     'tsconfig.base.json',
-    'vitest.root.config.ts',
     'scripts/schema-to-dist.mjs',
     'scripts/declaration-reach.mts',
     'scripts/scratch-dir.ts',
     'scripts/heavy-locks-skip.mjs',
-    '.github/workflows/quality-full.yml',
-    '.github/actions/setup/action.yml',
   ])('are none when %s changed', (file) => {
     expect(kept(file)).toEqual(all);
   });
