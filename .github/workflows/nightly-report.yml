@@ -76,11 +76,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]' > jobs.json
+          # This attempt's jobs: a re-run may already have started the next one.
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs[]' > jobs.json
+          # rerun-unstarted.yml re-runs this attempt on the same test: the last attempt is the one to report.
+          unstarted=$(jq -rs 'if any(.[]; .conclusion == "failure" or .conclusion == "timed_out") then empty
+            else .[] | select(.conclusion == "cancelled" and (.runner_name // "") == "" and (.steps | length) == 0) | .name end' jobs.json)
+          if [ "$CONCLUSION" = failure ] && [ "$ATTEMPT" -lt 3 ] && [ -n "$unstarted" ]; then
+            echo "Attempt $ATTEMPT is being re-run, no runner for: $unstarted"
+            exit 0
+          fi
           # `needs.<job>.result` for the jobs whose names match: any cell failed is a failure.
           result() {
             jq -rs --arg re "$1" '[.[] | select(.name | test($re)) | .conclusion // ""] as $c

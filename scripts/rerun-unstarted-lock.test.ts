@@ -9,7 +9,8 @@
  *
  * `Node 24 · macos-latest` got no runner in 4 of 25 pull-request runs (2026-12-21/22): GitHub
  * cancelled it after about 16 minutes, the run ended `failure`, and auto-merge waited until someone
- * noticed. The step in rerun-unstarted.yml is run here under `bash` with `gh` stubbed, on the job
+ * noticed. A scheduled run loses jobs the same way (#2191): the night went red with nothing wrong.
+ * The step in rerun-unstarted.yml is run here under `bash` with `gh` stubbed, on the job
  * shapes those runs had.
  */
 import { spawnSync } from "node:child_process";
@@ -104,7 +105,11 @@ describe.skipIf(process.platform === "win32")("rerun-unstarted.yml", () => {
     expect(calls([passed, stopped])).toBe("");
   });
 
-  it("reads only failed pull-request runs, and stops after three attempts", () => {
+  it("re-runs a scheduled run too", () => {
+    expect(rerun.if).toContain("github.event.workflow_run.event == 'schedule'");
+  });
+
+  it("reads only failed runs, and stops after three attempts", () => {
     expect(rerun.if).toContain(
       "github.event.workflow_run.event == 'pull_request'",
     );
