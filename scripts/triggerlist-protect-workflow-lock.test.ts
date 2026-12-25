@@ -11,60 +11,62 @@
  * Before 2026-11-26 protect ran only as a pre-push step, which a push from a clone without hooks
  * never runs, and which leaves no record the enforce decision can be read from. Held:
  *
- *   1. `.github/workflows/triggerlist-protect.yml` runs on every PR push (no `paths` filter: a
- *      gate and its code can sit anywhere in the tree);
- *   2. it builds triggerlist from this checkout and runs `protect` against the PR's base SHA, so
+ *   1. `quality-full.yml`'s `build` job runs it on every PR push (no `paths` filter: a gate and its
+ *      code can sit anywhere in the tree), after the build and with full history;
+ *   2. it runs triggerlist built from this checkout. The shared action passes the PR's base SHA, so
  *      the gate list is the base branch's, never one the PR edited;
  *   3. it runs in observe mode: no `--enforce` until a decision file moves it (the intent's
- *      constraint), and a flagged PR leaves a `::warning` the decision can count;
- *   4. its check is not a required one (a required check is a branch-protection change, which the
- *      owner decides).
+ *      constraint). The shared action leaves the `::warning` the decision can count;
+ *   4. the check's old name still reports, and fails when the job that runs it did not finish.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { load as loadYaml } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
-import { REQUIRED_CHECKS } from "./required-checks.mjs";
-
 const ROOT = join(import.meta.dirname, "..");
-const WORKFLOW = join(ROOT, ".github/workflows/triggerlist-protect.yml");
 
 interface Step {
   readonly name?: string;
   readonly run?: string;
+  readonly uses?: string;
+  readonly if?: string;
+  readonly with?: Record<string, string>;
 }
 interface Workflow {
   readonly on: { readonly pull_request?: { readonly types?: readonly string[]; readonly paths?: unknown } };
-  readonly jobs: Record<string, { readonly name?: string; readonly steps: readonly Step[] }>;
+  readonly jobs: Record<string, { readonly name?: string; readonly if?: string; readonly needs?: readonly string[]; readonly steps: readonly Step[] }>;
 }
 
-const workflow = (): Workflow => loadYaml(readFileSync(WORKFLOW, "utf8")) as Workflow;
-const runs = (): string => Object.values(workflow().jobs).flatMap((job) => job.steps.map((step) => step.run ?? "")).join("\n");
+const { on, jobs } = loadYaml(readFileSync(join(ROOT, ".github/workflows/quality-full.yml"), "utf8")) as Workflow;
+const steps = jobs["build"]?.steps ?? [];
+const at = steps.findIndex((step) => step.uses?.includes("/triggerlist-protect@") === true);
 
 describe("triggerlist protect runs on every pull request", () => {
-  it("exists and runs on every PR push, with no paths filter", () => {
-    expect(existsSync(WORKFLOW), `${WORKFLOW} is missing: protect would run only where hooks are installed`).toBe(true);
-    const pr = workflow().on.pull_request;
-    expect(pr?.types).toEqual(expect.arrayContaining(["opened", "synchronize", "reopened"]));
-    expect(pr?.paths).toBeUndefined();
+  it("runs on every PR push, with no paths filter", () => {
+    expect(on.pull_request?.types).toEqual(expect.arrayContaining(["opened", "synchronize", "reopened", "ready_for_review"]));
+    expect(on.pull_request?.paths).toBeUndefined();
+    expect(at, "no step of the build job runs triggerlist protect").toBeGreaterThan(-1);
+    expect(steps[at]?.if).toBe("${{ !cancelled() }}");
   });
 
-  it("builds triggerlist from this checkout and protects against the base SHA", () => {
-    expect(runs()).toMatch(/turbo run build --filter=triggerlist\.\.\./u);
-    expect(runs()).toMatch(/node packages\/triggerlist\/dist\/bin\.js protect "\$BASE_SHA"/u);
-    const env = JSON.stringify(workflow().jobs);
-    expect(env).toContain("github.event.pull_request.base.sha");
+  it("runs the triggerlist this checkout built, with the history protect diffs", () => {
+    expect(steps[at]?.with?.["command"]).toBe("node packages/triggerlist/dist/bin.js");
+    expect(steps.findIndex((step) => step.run?.startsWith("npx turbo run build ") === true)).toBeLessThan(at);
+    expect(steps.find((step) => step.uses?.startsWith("actions/checkout@") === true)?.with?.["fetch-depth"]).toBe("${{ github.event_name == 'pull_request' && 0 || 1 }}");
   });
 
-  it("stays in observe mode and leaves a warning for each flagged PR", () => {
-    expect(runs()).not.toMatch(/--enforce/u);
-    expect(runs()).toMatch(/::warning title=triggerlist protect::/u);
+  it("runs the shared action at a pinned commit, in observe mode", () => {
+    expect(steps[at]?.uses).toMatch(/^ofri-peretz\/ts-monorepo-ci\/triggerlist-protect@[0-9a-f]{40}$/u);
+    expect(JSON.stringify(steps[at])).not.toContain("--enforce");
   });
 
-  it("is not a required check", () => {
-    const names = Object.values(workflow().jobs).map((job) => job.name);
-    for (const name of names) expect(REQUIRED_CHECKS).not.toContain(name);
+  it("keeps the old check name, which fails when the build job fails or is cancelled", () => {
+    const old = Object.values(jobs).filter((job) => job.name === "triggerlist protect");
+    expect(old).toHaveLength(1);
+    expect(old[0]?.needs).toEqual(["build"]);
+    expect(old[0]?.if).toBe(`\${{ always() && contains(fromJSON('["failure","cancelled"]'), needs.build.result) }}`);
+    expect(old[0]?.steps.map((step) => step.run)).toEqual(["exit 1"]);
   });
 });
