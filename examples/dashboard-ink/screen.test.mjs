@@ -56,10 +56,11 @@ describe('the screen, as a pipe sees it', () => {
 /**
  * Criterion 3: no run waits for a key nobody can press. 100 runs with stdin at /dev/null and 100
  * with stdin a pipe that is opened and never written to or closed — the one a program reading
- * stdin would hang on. Twenty at a time, because each run takes the screen's own five ticks.
+ * stdin would hang on. Fifty at a time: each run mostly waits out the screen's own five ticks, so
+ * smaller batches only add waiting.
  */
 const RUNS = 100;
-const AT_ONCE = 20;
+const AT_ONCE = 50;
 const RUN_GIVES_UP_MS = 30_000;
 
 function once(stdin) {
