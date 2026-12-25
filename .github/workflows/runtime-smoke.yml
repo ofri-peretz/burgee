@@ -1,18 +1,22 @@
-# cli-packaging R6 — the demos on bun and deno. Informational (continue-on-error): the
-# runtimes are not in `engines`, but a one-file CLI that runs only on node is a shape
-# regression worth seeing the day it happens.
+# cli-packaging R6 — the demos on bun and deno, every night. The runtimes are not in `engines`,
+# but a one-file CLI that runs only on node is a shape regression worth seeing the day it happens:
+# a failed night fails the run, and `nightly-report.yml` opens the issue.
+#
+# On a pull request both jobs are skipped by their `if:`, which takes no runner and still reports
+# the two required checks. They used to build and run there with `continue-on-error`, so they held
+# two runners on every push and could not turn it red.
 name: Runtime smoke · bun, deno
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "50 3 * * *"
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
   group: runtime-smoke-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -22,7 +26,7 @@ jobs:
     name: bun runs the demos
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
+    if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -63,7 +67,7 @@ jobs:
     name: deno runs the demos
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
+    if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
