@@ -193,6 +193,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # `triggerlist protect` below diffs against the base; elsewhere one commit is enough.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
       - uses: ./.github/actions/setup
         with:
           next-cache: if-needed
@@ -204,6 +207,23 @@ jobs:
       # release.yml then refused three main commits and held four 1.0.0s back. Here it feeds
       # Quality (Full) Gate, which is required.
       - run: npm run check:artifacts
+      # Was a workflow of its own, which held a runner for 31 s to build triggerlist for this one step.
+      # Observe mode: a flagged pull request gets a warning. `--enforce` takes a decision file.
+      - name: Gate protection (triggerlist protect)
+        if: ${{ !cancelled() }}
+        uses: ofri-peretz/ts-monorepo-ci/triggerlist-protect@ce71e3ee3d701e626bc904fa4dfd5a3db8187952 # main, 2026-12-25
+        with:
+          command: node packages/triggerlist/dist/bin.js
+
+  # Branch protection names this check. It starts only when the job that runs it went wrong; skipped passes.
+  triggerlist-protect:
+    name: triggerlist protect
+    needs: [build]
+    if: ${{ always() && contains(fromJSON('["failure","cancelled"]'), needs.build.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
 
   # Every package's coverage thresholds (100%, or the few its own vitest config lowers), on
   # every PR, so a suite that stops covering its source cannot merge. Until 2026-09-30 they
