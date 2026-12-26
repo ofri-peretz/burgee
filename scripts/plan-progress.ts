@@ -190,10 +190,16 @@ const pkgJson = (pkg: string): { version: string; description?: string; private?
  * matter what the repository did — the third condition in this file to be false for a reason
  * that had nothing to do with the step. A checker that reads the wrong stream is the same
  * defect as one that greps a renamed slug: it cannot fail for the reason the step fails.
+ *
+ * Run by Node itself and once per process: it is the same tree each time, and `npx tsx` starts
+ * two more processes to run the same file.
  */
+let bandIds: string[] | undefined;
 const bands = (): string[] => {
-  const run = spawnSync(shim('npx'), ['tsx', 'scripts/control-bands.ts'], spawnOpts({ cwd: ROOT, encoding: 'utf8' as const }));
-  return `${run.stdout ?? ''}${run.stderr ?? ''}`.split('\n').flatMap((l) => [...l.matchAll(/\bcompat-[a-z0-9-]+-pass-rate\b/g)].map((m) => m[0]));
+  if (bandIds !== undefined) return bandIds;
+  const run = spawnSync(process.execPath, ['scripts/control-bands.ts'], { cwd: ROOT, encoding: 'utf8' });
+  bandIds = `${run.stdout ?? ''}${run.stderr ?? ''}`.split('\n').flatMap((l) => [...l.matchAll(/\bcompat-[a-z0-9-]+-pass-rate\b/g)].map((m) => m[0]));
+  return bandIds;
 };
 /**
  * `roadmap-index.ts --check`, run once per process: 0.2 and 2.5.0 both ask it, and it is the same
@@ -204,7 +210,7 @@ let roadmapCheck: { ok: true } | { ok: false; cause: unknown } | undefined;
 const roadmapAgrees = (): boolean => {
   if (roadmapCheck === undefined) {
     try {
-      execFileSync(shim('npx'), ['tsx', 'scripts/roadmap-index.ts', '--check'], spawnOpts({ cwd: ROOT, stdio: 'ignore' as const }));
+      execFileSync(process.execPath, ['scripts/roadmap-index.ts', '--check'], { cwd: ROOT, stdio: 'ignore' });
       roadmapCheck = { ok: true };
     } catch (cause) {
       roadmapCheck = { ok: false, cause };
