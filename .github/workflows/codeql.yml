@@ -8,7 +8,7 @@ name: CodeQL
 # `push: main` is not redundant with the PR gate. Scorecard's SAST check reads
 # *commits*, not pull requests, and scored this 9/10 on "26 of 30 commits are
 # checked" — the four it could not see are the ones that reached main without a
-# PR run it could attribute (alert #28). The `gate` job below already lets a
+# PR run it could attribute (alert #28). The `decide` step below already lets a
 # non-`pull_request` event through, so this trigger needs nothing else.
 #
 # That reasoning was half right. Scorecard (checks/raw/sast.go) takes each of the last
@@ -48,17 +48,19 @@ permissions:
   contents: read
 
 jobs:
-  gate:
-    name: Gate
+  analyze:
+    name: Analyze (javascript-typescript)
     runs-on: ubuntu-latest
-    timeout-minutes: 1
-    # `pull-requests: read`: a step below reads the `run-full-ci` label back live.
+    timeout-minutes: 30
+    # `pull-requests: read`: the first step reads the `run-full-ci` label back live.
     permissions:
       contents: read
       pull-requests: read
-    outputs:
-      run: ${{ steps.decide.outputs.run }}
+      security-events: write
+      packages: read
     steps:
+      # A step, not a job before this one: the scan is the slowest check, and a job in front of it
+      # cost a runner and 12-15 s on every pull request. A draft skips the steps below.
       - id: decide
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -76,23 +78,24 @@ jobs:
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
-
-  analyze:
-    name: Analyze (javascript-typescript)
-    needs: gate
-    if: needs.gate.outputs.run == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      security-events: write
-      packages: read
-    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.decide.outputs.run == 'true'
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        if: steps.decide.outputs.run == 'true'
         with:
           languages: javascript-typescript
           config-file: .github/codeql/codeql-config.yml
-      - uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        if: steps.decide.outputs.run == 'true'
         with:
           category: "/language:javascript-typescript"
+
+  # `Gate` is a required name. It takes a runner only when the scan broke; skipped counts as passed.
+  gate:
+    name: Gate
+    needs: [analyze]
+    if: ${{ always() && contains(fromJSON('["failure","cancelled"]'), needs.analyze.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1

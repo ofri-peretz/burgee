@@ -117,8 +117,7 @@ export const truthy = (v: unknown): boolean => v !== '' && v !== false && v !== 
 
 /**
  * What a context term reads for one event. `needs.affected.outputs.*` reads as the worst case
- * for a pull request (every package, `compat-oracle` among them); codeql.yml's `gate` says
- * `run=true` for any non-draft pull request and every other event.
+ * for a pull request (every package, `compat-oracle` among them).
  */
 /** The terms only a pull request event carries; every other event reads them as `null`. */
 const PULL_REQUEST_TERMS: Readonly<Record<string, (ev: Event) => unknown>> = {
@@ -152,8 +151,6 @@ function term(t: string, ev: Event): unknown {
       return String(ev.event_name !== 'pull_request' || (ev.labels ?? []).includes('run-full-ci'));
     case 'needs.affected.outputs.packages':
       return '["compat-oracle","burgee"]';
-    case 'needs.gate.outputs.run':
-      return 'true';
   }
   if (t.startsWith('inputs.')) return ev.event_name === 'workflow_dispatch' ? (ev.inputs?.[t.slice('inputs.'.length)] ?? null) : null;
   throw new Error(`${t} is not a term this reader knows the meaning of`);
