@@ -309,6 +309,7 @@ describe('readKeys: raw mode once, for the reader’s whole life', () => {
     const seen: KeyPress[] = [];
     const stop = readKeys(stream, (k) => seen.push(k), registry().onExit);
     stream.emit('data', ESC);
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((resolve) => {
       setTimeout(resolve, 200);
     });

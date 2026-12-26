@@ -42,8 +42,8 @@ that bind every session are worth reading before opening a pull request:
 - **Behaviour lands with its tests.** New or changed behaviour comes with tests that `npm test`
   runs, and a bug fix with a test that fails on the unfixed code. A PR that changes what a
   package does without a test that would notice is not ready.
-- **Every ESLint rule at `error`**, across 11 Interlace plugins, with no warnings allowed.
-  Exceptions are named in `eslint.config.mjs` with a reason.
+- **Every lint rule at `error`**, across 11 Interlace plugins, with no warnings allowed.
+  Exceptions are named in `oxlint.config.mts` with a reason.
 - **The shape lock (`Z1`)**: the published tarball must still work from one file, with no
   build step, no config and no scaffold. A change that needs a second file turns CI red.
 - **The brand drift check**: every asset in `brand-assets/` is generated. Edit the

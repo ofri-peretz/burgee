@@ -23,6 +23,7 @@ function sink(): PassThrough {
 }
 
 const tick = async (ms: number): Promise<void> =>
+  // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });

@@ -238,6 +238,7 @@ describe('a signal', () => {
     // Registered async-first, so only the phase — not registration order — can put sync ahead.
     asyncExitHook(async (code) => {
       proc.log.push(`async start ${String(code)}`);
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       await new Promise((resolve) => setTimeout(resolve, 5));
       proc.log.push('async end');
     }, { wait: 1000 });
@@ -371,6 +372,7 @@ describe('gracefulExit', () => {
     const proc = fakeProcess();
     const { asyncExitHook, gracefulExit } = await load(proc);
     asyncExitHook(async (code) => {
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       await new Promise((resolve) => setTimeout(resolve, 5));
       proc.log.push(`async ${String(code)}`);
     }, { wait: 1000 });

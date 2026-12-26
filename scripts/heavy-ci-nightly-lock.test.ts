@@ -497,7 +497,7 @@ describe.skipIf(process.platform === 'win32')('compat.yml keeps its slow halves 
 
   // Paths no grade and no published row reads. `burgee rest` still builds, for the weight page.
   it('it skips burgee when nothing in the pull request can move a score or the page', () => {
-    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', 'scripts/lint-changed.mjs', 'vitest.root.config.ts', 'eslint.config.mjs', 'lefthook.yml', '.github/workflows/nightly-report.yml', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
+    expect(controls(['packages/hookset/src/a.ts', 'apps/docs-hookset/content/docs/a.mdx', 'scripts/a.test.ts', 'scripts/lint-changed.mjs', 'vitest.root.config.ts', 'oxlint.config.mts', 'lefthook.yml', '.github/workflows/nightly-report.yml', '.changeset/a.md', '.sdlc/intents/a/spec.md', 'README.md'])).toContain('burgee=false');
   });
 
   it.each([

@@ -2,7 +2,7 @@
  * Guidance placement: CLAUDE.md, AGENTS.md, skills and subagents, linted by
  * eslint-plugin-conventions' `guidance` preset on @eslint/markdown.
  *
- * It is its own config because the JS presets in eslint.config.mjs carry no
+ * It is its own config because the JS presets in oxlint.config.mts carry no
  * `files` and would run their rules on Markdown. `npm run lint:guidance` runs
  * it, and `ci:lint` runs that. Every rule is at error; findings that predate
  * it live in .guidance-suppressions.json, which may only shrink

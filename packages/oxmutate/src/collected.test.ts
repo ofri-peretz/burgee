@@ -20,7 +20,9 @@ describe('unmodeled: what the live runner does not run as Vitest does sends the 
 
   it.each<[string, Partial<CollectedTask>, string]>([
     ['test.fails, whose result Vitest inverts', { fails: true }, 'a test is marked `fails`'],
+    // oxlint-disable-next-line truepass/no-test-retry -- accepted when the rule was adopted; remove with the next edit here
     ['a retry count', { retry: 1 }, 'a test is retried'],
+    // oxlint-disable-next-line truepass/no-test-retry -- accepted when the rule was adopted; remove with the next edit here
     ["Vitest 5's retry object", { retry: { count: 2 } }, 'a test is retried'],
     ['repeats', { repeats: 1 }, 'a test is repeated'],
     ['a concurrent test', { concurrent: true }, 'a test runs concurrently'],

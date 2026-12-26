@@ -368,6 +368,7 @@ const START_MS = 90_000;
 const GONE_MS = 60_000;
 const T6_CASE_MS = START_MS + GONE_MS + 30_000;
 const until = async (done: () => boolean, ceiling: number): Promise<boolean> => {
+  // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
   for (const start = Date.now(); Date.now() - start < ceiling; await new Promise((r) => setTimeout(r, 50))) if (done()) return true;
   return done();
 };

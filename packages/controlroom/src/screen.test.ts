@@ -196,6 +196,7 @@ describe('R6 — the static session', () => {
     process.on('unhandledRejection', listen);
     try {
       open(fake({ tty: true, raw: true }).rt, { ...options(), json: true });
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       await new Promise((resolve) => setTimeout(resolve, 10));
     } finally {
       process.off('unhandledRejection', listen);
@@ -681,6 +682,7 @@ describe('R20 — an input line inside a screen', () => {
     try {
       const { onEnd: _none, ...input } = chat([]).input!;
       open(fake({ tty: true, raw: true }).rt, { ...chat([]), input, json: true });
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       await new Promise((resolve) => setTimeout(resolve, 10));
     } finally {
       process.off('unhandledRejection', listen);
@@ -698,6 +700,7 @@ describe('R20 — an input line inside a screen', () => {
     // mutation run executes it hundreds of times (97 runs, 58 s of burgee/controlroom's, 2026-10-30).
     await vi.waitFor(() => expect(heard).toEqual(['interrupt']), { timeout: 1000, interval: 5 });
     // One more escape timeout, so a second key the lone ESC should not have produced still shows.
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(heard).toEqual(['interrupt']);
     screen.close();
@@ -729,6 +732,7 @@ describe('R20 — an input line inside a screen', () => {
     const heard: string[] = [];
     open(f.rt, chat(heard));
     f.stdin.end('first\nsecond\n');
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(heard).toEqual(['submit:first', 'submit:second', 'end']);
     expect(f.out.join('')).not.toContain('> ');

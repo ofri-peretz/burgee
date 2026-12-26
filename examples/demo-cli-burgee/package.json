@@ -20,7 +20,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node ../../packages/burgee/dist/cli.js skill dist/index.js --out .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src"
+    "lint": "cd ../.. && oxlint --deny-warnings examples/demo-cli-burgee/src"
   },
   "dependencies": {
     "burgee": "*",

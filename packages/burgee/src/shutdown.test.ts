@@ -104,6 +104,7 @@ function backedUpStream(): Drainable & { readonly flushed: boolean } {
 
 /** Long enough for closeout's own promise chain to settle after a raised signal. */
 const settle = async (): Promise<void> => {
+  // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
   await new Promise((done) => setTimeout(done, 20));
 };
 

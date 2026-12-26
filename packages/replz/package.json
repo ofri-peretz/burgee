@@ -51,7 +51,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "coverage": "vitest run --coverage.enabled",
-    "lint": "cd ../.. && eslint packages/replz/src --max-warnings 0"
+    "lint": "cd ../.. && oxlint --deny-warnings packages/replz/src"
   },
   "dependencies": {
     "bellpull": "^2.0.0",

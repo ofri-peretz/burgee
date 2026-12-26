@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc --noEmit -p .",
     "typecheck": "tsc --noEmit -p .",
-    "lint": "cd ../.. && eslint apps/docs-chassis/src --max-warnings 0",
+    "lint": "cd ../.. && oxlint --deny-warnings apps/docs-chassis/src",
     "test": "vitest run"
   },
   "exports": {

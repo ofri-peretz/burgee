@@ -96,11 +96,11 @@ be given more than once.
 
 ## How burgee runs it
 
-burgee runs truepass on its own tests this way: `truepass.recommended` at `error` over every test
-file and runner config, its earlier findings in `eslint-suppressions.json`, and `npm run lint:prune`
-(`eslint . --prune-suppressions`) to lower the counts. `scripts/truepass-dogfood-lock.test.ts`
-fails if the suppressions file ever holds a finding of a rule that is not truepass's, so the file
-cannot become a way to hide anything else.
+burgee runs truepass's rules through Oxlint, which has no suppressions file. `truepass.recommended`
+is at `error` over every test file and runner config, and each finding that predates it carries an
+`oxlint-disable-next-line` comment with a reason. `--report-unused-disable-directives` fails the lint
+when a comment outlives its finding, and `scripts/truepass-dogfood-lock.test.ts` fails when one
+gives no reason.
 
 The other way to adopt the rules is the `adoption` preset with `--max-warnings` as the ratchet:
 [The adoption ratchet](/docs/recipes/adoption-ratchet).

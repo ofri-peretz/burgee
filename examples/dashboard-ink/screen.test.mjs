@@ -105,6 +105,7 @@ describe('criterion 3 — the screen exits on its own in 100 of 100 runs', () =>
 
 /** Ink draws at most 30 frames a second; a few frames' wait lets the last state reach the stream. */
 const FRAME_MS = 40;
+// oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
 const settle = () => new Promise((resolve) => setTimeout(resolve, FRAME_MS));
 
 /** A terminal that is not one: buffers, a stepped clock, a stdin that can go raw. */

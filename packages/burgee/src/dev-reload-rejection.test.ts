@@ -68,6 +68,7 @@ describe('the watcher never rejects to nobody', () => {
       // debounce fires — the exact shape of a teardown racing a pending reload.
       writeFileSync(entry, `${ENTRY}// touched\n`);
       rmSync(entry, { force: true });
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
     } finally {
       process.off('unhandledRejection', onRejection);

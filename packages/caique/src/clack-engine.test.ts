@@ -679,6 +679,7 @@ describe('the loop, on the paths only its own definitions take', () => {
     const input = new Input();
     const answer = text({ message: 'm', input, output: new Output() });
     input.push('\u001B');
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     const late = new Promise((resolve) => {
       setTimeout(() => resolve('late'), 300);
     });
@@ -694,6 +695,7 @@ describe('the loop, on the paths only its own definitions take', () => {
     expect(input.isPaused()).toBe(true);
     const second = text({ message: 'm', input, output: new Output() });
     input.push('\u001B');
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     const late = new Promise((resolve) => {
       setTimeout(() => resolve('late'), 300);
     });

@@ -38,6 +38,7 @@ const program = defineProgram({
     defineCommand({ name: 'show', effects: 'read_only', run: () => deployment }),
     defineCommand({ name: 'save', effects: 'read_only', options: { output: { type: 'string' } }, run: ({ options }) => ({ output: options.output ?? null }) }),
     defineCommand({ name: 'echo', effects: 'read_only', arguments: [{ name: 'words', variadic: true, required: false }], run: ({ positionals }) => positionals }),
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     defineCommand({ name: 'slow', effects: 'read_only', run: async ({ signal }) => await new Promise((resolve) => setTimeout(() => resolve({ aborted: signal.aborted }), 30)) }),
     defineCommand({ name: 'nothing', effects: 'read_only', run: () => undefined }),
     defineCommand({ name: 'mine', effects: 'read_only', options: { maxBytes: { type: 'number' } }, run: ({ options }) => ({ maxBytes: options.maxBytes ?? null }) }),

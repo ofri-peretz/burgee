@@ -20,6 +20,7 @@ const onUnhandled = (reason: unknown): void => {
 };
 
 /** Let the builder's promise settle and any unhandled rejection be reported. */
+// oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
 
 afterEach(() => {

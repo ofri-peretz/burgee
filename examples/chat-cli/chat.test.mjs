@@ -84,6 +84,7 @@ describe('the chat, on a terminal', () => {
     await type(t, 'hello\r');
     t.clock.tick(TICK * 2);
     t.stdin.write('\u001B');
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((resolve) => setTimeout(resolve, ESCAPE_SETTLES));
     expect(t.out.join('')).toContain('(interrupted)');
     await type(t, '\u0003');

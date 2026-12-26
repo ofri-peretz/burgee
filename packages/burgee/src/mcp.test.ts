@@ -585,6 +585,7 @@ describe('a tool call that prints', () => {
   it('keeps two pipelined calls from reading each other’s output', async () => {
     const program = new Command('two');
     program.command('slow').action(async () => {
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       await new Promise((resolve) => setTimeout(resolve, 10));
       console.log('from slow');
     });
@@ -614,6 +615,7 @@ describe('a tool call that prints', () => {
     try {
       const done = serveMcp(program, { input, output: { write: (s: string) => process.stdout.write(s) }, invoke: printsLater });
       input.write(`${JSON.stringify(callOf(1, 'greet'))}\n`);
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       await new Promise((resolve) => setTimeout(resolve, 30));
       input.end(`${JSON.stringify(callOf(2, 'greet'))}\n`);
       await done;
@@ -636,6 +638,7 @@ describe('a tool call that prints', () => {
     try {
       const done = serveMcp(program, { input, output: { write: (s: string) => written.push(s) }, invoke: async () => (setTimeout(() => console.log('after'), 5), { stdout: '{"ok":true}', stderr: '', code: 0 }) });
       input.write(`${JSON.stringify(callOf(1, 'greet'))}\n`);
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       await new Promise((resolve) => setTimeout(resolve, 30));
       input.end();
       await done;

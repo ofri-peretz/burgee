@@ -44,6 +44,7 @@ describe('runtime — the process, narrowed', () => {
   it('the clock’s schedule returns a cancel that stops the call', async () => {
     const fn = vi.fn();
     processRuntime().clock.schedule(fn, 1)();
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((done) => setTimeout(done, 20));
     expect(fn).not.toHaveBeenCalled();
   });

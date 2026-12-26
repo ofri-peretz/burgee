@@ -110,6 +110,7 @@ describe('watch().guard: a deadlock is called within its confirm window; a wait 
   });
 
   it('never calls a wait on a real timer a deadlock, however long the timer', async () => {
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     expect(await timed(() => sleep(WAIT_MS))).toMatchObject({ deadlock: false });
   });
 
@@ -130,6 +131,7 @@ describe('watch().guard: a deadlock is called within its confirm window; a wait 
   it.skipIf(!DETECTS)('calls a wait on fake timers nobody advances a deadlock: nothing will move that clock', { timeout: DEADLOCK_CASE_MS }, async () => {
     vi.useFakeTimers();
     try {
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
       const r = await timed(() => new Promise((resolve) => setTimeout(resolve, 50)));
       expect(r.deadlock).toBe(true);
     } finally {
@@ -235,6 +237,7 @@ describe('trackTimers: every timer that will still fire is counted until it does
 
   it('counts an awaited node:timers/promises timer until it settles', async () => {
     const before = pendingTimerCount();
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     const waiting = sleep(20);
     expect(pendingTimerCount()).toBe(before + 1);
     await waiting;
@@ -250,6 +253,7 @@ describe('trackTimers: every timer that will still fire is counted until it does
     trackTimers();
     const before = pendingTimerCount();
     const t = setTimeout(() => undefined, 60_000);
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     const waiting = sleep(10);
     expect(pendingTimerCount()).toBe(before + 2);
     clearTimeout(t);

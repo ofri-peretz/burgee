@@ -21,7 +21,7 @@
  *   benchmark-json       dated result files under benchmarks/results/<suite>/
  *   command-duration     wall-clock of a command, in ms (e.g. `npm test`)
  *   eslint-config-stats  rules on at error, and documented false positives, from
- *                        eslint.config.mjs
+ *                        oxlint.config.mts
  *
  * Usage:
  *   tsx scripts/control-bands.ts                 # report
@@ -563,15 +563,15 @@ export function collectCommandDuration(cfg: BandConfig, timeoutMs = COMMAND_TIME
 }
 
 /**
- * Two numbers read from eslint.config.mjs: rules on (imported, exact) and documented
+ * Two numbers read from oxlint.config.mts: rules on (imported, exact) and documented
  * false positives (the `'off'` entries under the "Documented false positives" header,
  * counted from source because that intent lives in comments by design).
  */
 export async function eslintConfigStats(root = REPO_ROOT): Promise<{ rulesOn: number; documentedFalsePositives: number }> {
-  const file = path.join(root, 'eslint.config.mjs');
-  const mod = (await import(pathToFileURL(file).href)) as { default: { rules?: Record<string, unknown> }[] };
+  const file = path.join(root, 'oxlint.config.mts');
+  const mod = (await import(pathToFileURL(file).href)) as { default: { rules?: Record<string, unknown>; overrides?: { rules?: Record<string, unknown> }[] } };
   let rulesOn = 0;
-  for (const block of mod.default) {
+  for (const block of [mod.default, ...(mod.default.overrides ?? [])]) {
     for (const value of Object.values(block.rules ?? {})) {
       const sev = Array.isArray(value) ? value[0] : value;
       if (sev !== 'off' && sev !== 0) rulesOn++;

@@ -56,7 +56,7 @@ jobs:
         with:
           # The pull request's merge commit and its first parent, main: what lint-changed.mjs compares.
           fetch-depth: 2
-      # Deliberately uncached: burgee is a customer of the Interlace ESLint plugins and this
+      # Deliberately uncached: burgee is a customer of the Interlace lint plugins and this
       # job's fresh `npm ci` is a real install of every one of them, on every run. It runs
       # in parallel with the other checks, so the ~40s it costs is off the critical path.
       - uses: ./.github/actions/setup
@@ -64,9 +64,7 @@ jobs:
           turbo-cache: "false"
           node-modules-cache: "false"
       # The config loads truepass's rules from its dist (dogfooded, not installed from npm).
-      # oxlint first: ~1 s over the whole repo, and it fails before the slower ESLint pass. It is
-      # hookset's devDependency; npm hoists it to the root while it is the only version.
-      - run: node_modules/.bin/oxlint --deny-warnings
+      # Oxlint runs its own rules and the plugins' in one pass (D-20261226-oxlint-replaces-eslint).
       - run: npm run lint:prereq
       # A pull request lints the files it changed; a push to main, the merge queue and a re-run lint
       # everything (D-20261225-lint-changed-files).

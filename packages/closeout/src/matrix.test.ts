@@ -84,6 +84,7 @@ function fakeProcess(): FakeProcess {
 
 /** Long enough for a 10 ms deadline to fire and for the promise chain behind it to settle. */
 const pastTheDeadline = async (): Promise<void> => {
+  // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
   await new Promise((resolve) => setTimeout(resolve, 40));
 };
 

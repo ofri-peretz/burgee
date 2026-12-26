@@ -913,6 +913,7 @@ describe('the frame around a list, and the prompt under it', () => {
     const io = terminal();
     const answer = checkbox({ message: 'Pick', choices: ['a'], validate: async () => 'not yet', theme: { spinner: { frames: ['@'] } } }, io);
     await io.press(ENTER);
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((resolve) => {
       setTimeout(resolve, 450);
     });

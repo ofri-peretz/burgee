@@ -684,7 +684,7 @@ warnings allowed:
 
 The rule list is computed from each plugin's own table, so a rule shipped in a plugin release
 is on here the day it lands — `browser-security` alone brings 41. Every exception is named in
-`eslint.config.mjs` with its reason.
+`oxlint.config.mts` with its reason.
 
 The three scoped to `apps/` are scoped for a reason: the engine never runs in a browser, so
 storage, `postMessage` and DOM-sink rules have nothing to say about it — but the docs app is

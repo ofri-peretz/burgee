@@ -21,6 +21,7 @@ describe('the flush phase', () => {
     const teardown = detachedTeardown([stream]);
     teardown.add(() => void events.push('release'));
     const done = teardown.run(0).then(() => events.push('done'));
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((r) => setTimeout(r, 10));
     expect(events).toEqual([]);
     flush?.();

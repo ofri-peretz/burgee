@@ -93,6 +93,7 @@ describe('--json, which Ink has no equivalent for', () => {
 
 /** Ink draws at most 30 frames a second; a few frames' wait lets the last state reach the stream. */
 const FRAME_MS = 40;
+// oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
 const settle = () => new Promise((resolve) => setTimeout(resolve, FRAME_MS));
 /**
  * How long `until` waits for a frame before it fails: only a ceiling for one that never comes.

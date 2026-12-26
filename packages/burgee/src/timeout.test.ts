@@ -28,6 +28,7 @@ const program = defineProgram({
         signal = ctx.signal;
         ctx.onExit(() => void (cleaned += 1), 'count the cleanup');
         // A handle, so the wait is a real one: a handler waiting on a socket looks like this.
+        // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
         await new Promise((resolve) => setTimeout(resolve, 60_000));
         return 'never';
       },
