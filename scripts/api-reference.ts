@@ -515,6 +515,18 @@ export function renderLinkOut({ entry, docs, dropIn, comparison }: LinkOutPage):
   return `${body.join('\n').trimEnd()}\n`;
 }
 
+const OPTIONS: ts.CompilerOptions = { strict: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, skipLibCheck: true, noEmit: true, types: ['node'] };
+
+// One parse of each declaration file for the whole run: every package's program reads the same
+// `lib.*.d.ts` and `@types/node`, and a host of its own parses them again.
+const host = ts.createCompilerHost(OPTIONS);
+const parsed = new Map<string, ts.SourceFile | undefined>();
+const parse = host.getSourceFile.bind(host);
+host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
+  if (!parsed.has(fileName)) parsed.set(fileName, parse(fileName, languageVersion, onError, shouldCreate));
+  return parsed.get(fileName);
+};
+
 /**
  * The documented exports of every entry of `pkg`, keyed by slug. Throws when `dist` is missing.
  *
@@ -525,10 +537,10 @@ export function documentPackage(pkg: string, linkingOut: ReadonlySet<string> = n
   const entries = entriesOf(pkg);
   const missing = entries.filter((e) => !existsSync(e.types));
   if (missing.length > 0) throw new Error(`${pkg}: no ${missing.map((e) => relative(REPO_ROOT, e.types)).join(', ')} — build it first (npx turbo run build --filter=${pkg}).`);
-  const options: ts.CompilerOptions = { strict: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, skipLibCheck: true, noEmit: true, types: ['node'] };
   const program = ts.createProgram(
     entries.map((e) => e.types),
-    options,
+    OPTIONS,
+    host,
   );
   const checker = program.getTypeChecker();
   const loaded = entries.map((entry) => {

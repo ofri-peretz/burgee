@@ -1,6 +1,7 @@
 /**
- * The four heaviest root locks run on a pull request only when it changes something they read
- * (D-20261224-heavy-locks-by-change, D-20261225-heavy-locks-ci-files). This holds the rule to that: what each lock reads keeps it,
+ * The heaviest root locks run on a pull request only when it changes something they read
+ * (D-20261224-heavy-locks-by-change, D-20261225-heavy-locks-ci-files,
+ * D-20261226-more-heavy-locks-by-change). This holds the rule to that: what each lock reads keeps it,
  * and everywhere but an unlabelled pull request the whole suite runs.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -15,6 +16,9 @@ import { heavyLocks, skippable } from './heavy-locks-skip.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const all = Object.keys(heavyLocks());
 const INK = 'scripts/ink-alias-lock.test.ts';
+const DEPLOY = 'scripts/deploy-lock.test.ts';
+const GRAPH = 'scripts/install-graph-lock.test.ts';
+const INDEPENDENCE = 'scripts/independence-install-lock.test.ts';
 const kept = (file: string): string[] => all.filter((lock) => !skippable([file]).includes(lock));
 
 describe('the heavy locks a pull request may skip', () => {
@@ -32,7 +36,7 @@ describe('the heavy locks a pull request may skip', () => {
     '.github/workflows/quality-full.yml',
     '.github/actions/setup/action.yml',
   ])(
-    'are all four when only %s changed',
+    'are all of them when only %s changed',
     (file) => {
       expect(kept(file)).toEqual([]);
     },
@@ -51,8 +55,8 @@ describe('the heavy locks a pull request may skip', () => {
     expect(kept(file)).toEqual(all);
   });
 
-  it('are none when a package ink-alias-lock packs changed, its README included', () => {
-    for (const file of ['packages/controlroom/README.md', 'packages/linegauge/src/index.ts']) expect(kept(file), file).toEqual(all);
+  it('keep every lock but deploy-lock when a package ink-alias-lock packs changed, its README included', () => {
+    for (const file of ['packages/controlroom/README.md', 'packages/linegauge/src/index.ts']) expect(kept(file), file).toEqual(all.filter((lock) => lock !== DEPLOY));
   });
 
   it('keep the lock whose own file changed, and ink-alias-lock for an example', () => {
@@ -60,8 +64,34 @@ describe('the heavy locks a pull request may skip', () => {
     expect(kept('examples/chat-cli-ink/package.json')).toEqual([INK]);
   });
 
-  it('keep the three package locks for a package ink-alias-lock does not pack', () => {
-    expect(kept('packages/oxmutate/src/index.ts')).toEqual(all.filter((lock) => lock !== INK));
+  it('keep the package locks for a package ink-alias-lock does not pack', () => {
+    expect(kept('packages/oxmutate/src/index.ts')).toEqual(all.filter((lock) => lock !== INK && lock !== DEPLOY));
+  });
+
+  it.each([
+    ['.github/workflows/deploy-docs.yml', [DEPLOY]],
+    ['.github/workflows/scheduled-release.yml', [DEPLOY]],
+    ['vercel.json', [DEPLOY]],
+    ['apps/docs-roundel/vercel.json', [DEPLOY]],
+    ['.sdlc/bands/scoreboard-public.json', [DEPLOY]],
+    ['apps/docs/content/docs/compatibility.mdx', [DEPLOY]],
+    ['.github/vercel-apps.json', [INDEPENDENCE, GRAPH, DEPLOY]],
+    ['scripts/family-install.ts', [INDEPENDENCE, GRAPH]],
+    ['apps/docs-chassis/src/packages.ts', [INDEPENDENCE, GRAPH]],
+    ['apps/docs-chassis/src/config.ts', [INDEPENDENCE, GRAPH]],
+    ['scripts/install-graph.ts', [GRAPH]],
+    ['README.md', [GRAPH]],
+    ['benchmarks/install-graph.json', [GRAPH]],
+    ['apps/docs/content/docs/supply-chain.mdx', [GRAPH]],
+  ])('keep, for %s, only the locks that read it', (file, locks) => {
+    expect(kept(file)).toEqual(locks);
+  });
+
+  it('name the page the release band points at, so a new URL cannot leave the rule behind', () => {
+    const { commanderCompatibilityPage: url } = JSON.parse(readFileSync(resolve(root, '.sdlc/bands/scoreboard-public.json'), 'utf8')) as {
+      commanderCompatibilityPage: string | null;
+    };
+    if (url !== null) expect(kept(`apps/docs/content${new URL(url).pathname.replace(/\/$/, '')}.mdx`)).toContain(DEPLOY);
   });
 
   it('are kept by one file that needs them among many that do not', () => {
