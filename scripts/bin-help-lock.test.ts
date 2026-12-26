@@ -75,7 +75,9 @@ async function spawn(bin: string, args: string[]): Promise<Outcome> {
 /** The crash this lock exists for, and any other uncaught one. */
 const CRASH = /Cannot find module|ERR_MODULE_NOT_FOUND|\n\s+at .+:\d+:\d+/;
 
-describe("every published bin handles the first three things a user types", () => {
+// Concurrent: every case is one `node` process that shares nothing, and this file is among the
+// last to finish, when the other workers have little left to run.
+describe.concurrent("every published bin handles the first three things a user types", () => {
   const all = bins();
 
   it("finds the family's bins", () => {

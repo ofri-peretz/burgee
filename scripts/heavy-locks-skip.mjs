@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
  * Files every heavy lock depends on, beyond what turbo.json names as feeding every build
  * (`globalDependencies`): the root's manifest and Node version, what the locks import, this rule.
  * The CI job, its setup action and Vitest's configuration change how a lock is run, not what it
- * reads; the push to main runs all four after such a change (D-20261225-heavy-locks-ci-files).
+ * reads; the push to main runs them all after such a change (D-20261225-heavy-locks-ci-files).
  */
 const SHARED =
   /^(?:package\.json|turbo\.json|\.nvmrc|\.npmrc|scripts\/(?:scratch-dir|heavy-locks-skip)\..+)$/;
@@ -28,12 +28,30 @@ function family(roots) {
   return [...seen];
 }
 
-/** Each heavy lock, and the directories beyond SHARED and its own file that can change its verdict. */
+const DOCS_APPS = '.github/vercel-apps.json';
+/** What `scripts/family-install.ts` reads to pack and install the family. */
+const FAMILY_INSTALL = ['packages/', 'scripts/family-install.ts', 'apps/docs-chassis/src/packages.ts', 'apps/docs-chassis/src/config.ts', DOCS_APPS];
+/** What deploy-lock runs or reads: the two deploy workflows, each site's settings, the page the release band names. */
+const deployInputs = () => [
+  '.github/workflows/deploy-docs.yml',
+  '.github/workflows/scheduled-release.yml',
+  DOCS_APPS,
+  'vercel.json',
+  ...Object.values(JSON.parse(readFileSync(DOCS_APPS, 'utf8')).apps).map(({ dir }) => `${dir}/vercel.json`),
+  '.sdlc/bands/scoreboard-public.json',
+  'apps/docs/content/docs/compatibility.mdx',
+];
+
+/** Each heavy lock, and the paths beyond SHARED and its own file that can change its verdict. */
 export const heavyLocks = () => ({
   'scripts/ink-alias-lock.test.ts': ['examples/', ...family(['controlroom']).map((name) => `packages/${name}/`)],
   'scripts/typescript-matrix.test.ts': ['packages/'],
   'scripts/declaration-reach.test.ts': ['packages/'],
   'scripts/pack-list-lock.test.ts': ['packages/'],
+  'scripts/bin-help-lock.test.ts': ['packages/'],
+  'scripts/independence-install-lock.test.ts': FAMILY_INSTALL,
+  'scripts/install-graph-lock.test.ts': [...FAMILY_INSTALL, 'scripts/install-graph.ts', 'README.md', 'benchmarks/install-graph.json', 'apps/docs/content/docs/supply-chain.mdx'],
+  'scripts/deploy-lock.test.ts': deployInputs(),
 });
 
 /** The heavy locks none of `changed` can move. */

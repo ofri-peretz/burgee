@@ -64,8 +64,13 @@ host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
 };
 
 /** Every name an entry exports, as the checker sees it — independent of the generator. */
+// One program over every entry: a program per entry re-resolves and re-checks the same
+// declarations once for each of them.
+let shared: ts.Program | undefined;
+const everyEntry = (): ts.Program => (shared ??= ts.createProgram(REFERENCED.flatMap((pkg) => entriesOf(pkg).map((e) => e.types)), OPTIONS, host));
+
 function exportedNames(types: string): string[] {
-  const program = ts.createProgram([types], OPTIONS, host);
+  const program = everyEntry();
   const sf = program.getSourceFile(types);
   const checker = program.getTypeChecker();
   const symbol = sf === undefined ? undefined : checker.getSymbolAtLocation(sf);

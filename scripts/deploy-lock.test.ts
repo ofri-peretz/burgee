@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -190,56 +190,57 @@ interface Result {
 }
 
 /**
- * The `curl` and `sleep` stubs, written once for the whole file; each run's state lives in its
- * own `$SHIM_STATE` directory.
+ * The `curl` and `sleep` stubs: shell functions in one file that every step's `bash` reads
+ * first (`BASH_ENV`), written once for the whole file; each run's state lives in its own
+ * `$SHIM_STATE` directory.
  *
- * They were written afresh for every run: about 120 runs, each a new pair of executables, and a
- * new executable is a file endpoint security scans on its first exec. On this machine that made
- * a case of five runs 4–5 s (D-20261101-tests-under-5s); the stubs themselves are unchanged.
+ * They were two executables on `PATH`. The verify step retries twelve times, each retry calls
+ * both, and the `curl` one ran `cat`: three processes a retry that were only the stubs, about
+ * 40 retries a row, 18 rows. A function starts none of them. It wins over `PATH`, so the
+ * step's text is run exactly as it is written.
  */
 let stubs: string | undefined;
-function stubBin(): string {
+function stubFunctions(): string {
   if (stubs !== undefined) return stubs;
-  const bin = join(scratchDir('deploy-lock-bin-'), 'bin');
-  mkdirSync(bin);
+  const file = join(scratchDir('deploy-lock-stubs-'), 'stubs.sh');
   writeFileSync(
-    join(bin, 'curl'),
+    file,
     [
-      '#!/usr/bin/env bash',
-      'out=""; prev=""',
-      'for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done',
+      'curl() {',
+      '  local out="" prev="" a n=0 body',
+      '  for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done',
       // `$SHIM_LATE_BODY` replaces the body once `$SHIM_LATE_AFTER` calls have been made: an
       // alias that moves while the step is still retrying.
-      'n=$(( $(cat "$SHIM_STATE/calls" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$SHIM_STATE/calls"',
+      '  [ -f "$SHIM_STATE/calls" ] && read -r n < "$SHIM_STATE/calls"',
+      '  n=$((n + 1)); echo "$n" > "$SHIM_STATE/calls"',
       // One argument per line and an `--END--` line after each call: what the self-heal
       // PATCH sends is asserted, not inferred from the step's text.
-      `for a in "$@"; do printf '%s\\n' "$a"; done >> "$SHIM_STATE/curl-args"; printf '%s\\n' '--END--' >> "$SHIM_STATE/curl-args"`,
-      'body="${SHIM_BODY-}"; [ -n "${SHIM_LATE_AFTER-}" ] && [ "$n" -gt "$SHIM_LATE_AFTER" ] && body="${SHIM_LATE_BODY-}"',
-      '[ -n "$out" ] && printf \'%s\' "$body" > "$out"',
-      'printf \'%s\' "${SHIM_CODE-000}"',
-      'exit "${SHIM_RC-0}"',
+      `  for a in "$@"; do printf '%s\\n' "$a"; done >> "$SHIM_STATE/curl-args"; printf '%s\\n' '--END--' >> "$SHIM_STATE/curl-args"`,
+      '  body="${SHIM_BODY-}"; [ -n "${SHIM_LATE_AFTER-}" ] && [ "$n" -gt "$SHIM_LATE_AFTER" ] && body="${SHIM_LATE_BODY-}"',
+      '  [ -n "$out" ] && printf \'%s\' "$body" > "$out"',
+      '  printf \'%s\' "${SHIM_CODE-000}"',
+      '  return "${SHIM_RC-0}"',
+      '}',
+      'sleep() { :; }',
       '',
     ].join('\n'),
   );
-  writeFileSync(join(bin, 'sleep'), '#!/usr/bin/env bash\nexit 0\n');
-  chmodSync(join(bin, 'curl'), 0o755);
-  chmodSync(join(bin, 'sleep'), 0o755);
-  stubs = bin;
-  return bin;
+  stubs = file;
+  return file;
 }
 
 /**
  * Run a `run:` block under bash with a scratch `$GITHUB_OUTPUT`/`$GITHUB_STEP_SUMMARY`.
  *
- * `curl` and `sleep` are stubbed onto the front of `PATH`: the stub `curl` writes
+ * `curl` and `sleep` are stubbed by `stubFunctions()`: the stub `curl` writes
  * `$SHIM_BODY` to whatever `-o` names, prints `$SHIM_CODE` the way `-w '%{http_code}'`
- * does — including on a failure — and exits `$SHIM_RC`, which is how a real curl behaves
+ * does — including on a failure — and returns `$SHIM_RC`, which is how a real curl behaves
  * and is the entire reason the `000000` bug existed. The stub `sleep` returns at once so
  * the retry path costs nothing.
  */
 function runStep(body: string, env: Record<string, string>): Result {
   const dir = scratchDir('deploy-lock-');
-  const bin = stubBin();
+  const stubFile = stubFunctions();
 
   // The steps download to fixed `/tmp/home.html` / `/tmp/llms.txt` — fine on a fresh runner,
   // a race here: every concurrent run of this file (another worktree's pre-push, the root
@@ -257,7 +258,7 @@ function runStep(body: string, env: Record<string, string>): Result {
   const r = spawnSync('bash', [scriptFile], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
-    env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, GITHUB_OUTPUT: outFile, GITHUB_STEP_SUMMARY: summaryFile, SHIM_STATE: dir, ...env },
+    env: { PATH: process.env.PATH ?? '', BASH_ENV: stubFile, GITHUB_OUTPUT: outFile, GITHUB_STEP_SUMMARY: summaryFile, SHIM_STATE: dir, ...env },
   });
   const argsFile = join(dir, 'curl-args');
   const curls = existsSync(argsFile)
@@ -341,6 +342,13 @@ const SHA = '0123456789abcdef0123456789abcdef01234567';
 const page = (sha: string): string => `<html><head><meta name="x-build-sha" content="${sha}"/></head><body>hi</body></html>`;
 
 describe('deploy-docs.yml', () => {
+  executes('runs curl and sleep as functions of the step’s own shell, never as processes', () => {
+    // Both halves matter: a `file` here is a real `curl` that reaches the network, or a stub
+    // executable that costs a process on every one of the verify step's retries.
+    const r = runStep('type -t curl sleep', {});
+    expect(r.output).toBe('function\nfunction\n');
+  });
+
   it('is reachable only by hand', () => {
     // Constraint 1. A `push:` or `pull_request:` trigger here is a deploy per branch.
     expect(triggers(deployDocs)).toEqual(['workflow_dispatch']);

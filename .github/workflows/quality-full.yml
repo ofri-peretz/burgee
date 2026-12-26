@@ -169,8 +169,8 @@ jobs:
       # base merged into a stale API reference on main (#891 added a `renderHelp` option the
       # generated page lacked), and every PR after it, the release PR included, failed the lock.
       # Here it runs on the merge ref and feeds the required Quality (Full) Gate.
-      # On a pull request the four heaviest run only when it changes what they read
-      # (D-20261224-heavy-locks-by-change); everywhere else the whole suite runs.
+      # On a pull request the heaviest run only when it changes what they read
+      # (D-20261224-heavy-locks-by-change, D-20261226-more-heavy-locks-by-change); everywhere else the whole suite runs.
       - name: The repository's own locks
         env:
           # A re-run runs everything: pr-labels.yml re-runs this when `run-full-ci` is added, and a
