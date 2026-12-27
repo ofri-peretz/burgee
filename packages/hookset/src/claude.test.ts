@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -58,7 +59,8 @@ describe('the pack as consumers lint it', () => {
   it('passes oxlint with the categories consumers deny', () => {
     const bin = join(dirname(createRequire(import.meta.url).resolve('oxlint/package.json')), 'bin/oxlint');
     const args = ['--disable-nested-config', '--deny=correctness', '--deny=suspicious', '--deny=perf', '--format=unix', CLAUDE];
-    const r = spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8' });
+    // Run outside the repo: from here oxlint picks up our own root config, which ignores the pack.
+    const r = spawnSync(process.execPath, [bin, ...args], { cwd: tmpdir(), encoding: 'utf8' });
     expect(r.stdout.split('\n').filter((line) => line.includes('[Error/'))).toEqual([]);
     expect(r.status).toBe(0);
   });
