@@ -9,7 +9,7 @@ import path from 'node:path';
 import { load as loadYaml } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 
-import { targets } from './lint-changed.mjs';
+import { shards, targets } from './lint-changed.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -48,6 +48,20 @@ describe('what a pull request lints', () => {
     '.github/actions/setup/action.yml',
   ])('is the whole tree when %s changed', (file) => {
     expect(targets(['packages/burgee/src/run.ts', file])).toEqual(['.']);
+  });
+});
+
+describe('how the files are split over Oxlint processes', () => {
+  const files = Array.from({ length: 1001 }, (_, index) => `f${index}.ts`);
+
+  it('gives every file to exactly one process, one process per core', () => {
+    expect(shards(files, 4)).toHaveLength(4);
+    expect(shards(files, 4).flat().toSorted()).toEqual(files.toSorted());
+  });
+
+  it('starts one process for a small change and none for no files', () => {
+    expect(shards(['a.ts', 'b.ts'], 4)).toEqual([['a.ts', 'b.ts']]);
+    expect(shards([], 4)).toEqual([]);
   });
 });
 
