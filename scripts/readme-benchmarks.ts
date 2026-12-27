@@ -91,8 +91,16 @@ export interface Grade {
   exceeded: number;
 }
 
+/** Every grade, read once per process: each README asks for its own rows, and there are 42 files. */
+let everyGrade: Grade[] | undefined;
+
 /** Which incumbents this package is graded against, and at what rate. */
 export function grades(pkg: string): Grade[] {
+  everyGrade ??= readGrades();
+  return everyGrade.filter((g) => g.target.split('/')[0] === pkg);
+}
+
+function readGrades(): Grade[] {
   if (!existsSync(BASELINE)) return [];
   const hosts = readFileSync(join(PACKAGES, 'compat-oracle/src/hosts.ts'), 'utf8');
   const out: Grade[] = [];
@@ -106,7 +114,6 @@ export function grades(pkg: string): Grade[] {
     // its own (dotenv's `'/dotenv'`), and the first match below the name would be that one.
     const found = /\n {4}target: '([^']+)'/.exec(hosts.slice(at));
     const target = found?.[1] ?? '';
-    if (target.split('/')[0] !== pkg) continue;
     const npm = /npmName: '([^']+)'/.exec(hosts.slice(at, at + (found?.index ?? 0)))?.[1] ?? host;
     out.push({ host, npm, target, passed: entry.passed, reference: entry.reference, exceeded: entry.exceeded ?? 0 });
   }
@@ -176,9 +183,8 @@ export function pluginKeys(pkg: string): string[] {
 }
 
 const deps = (p: string): string[] => {
-  const at = join(PACKAGES, p, 'package.json');
-  if (!existsSync(at)) return [];
-  const m = JSON.parse(readFileSync(at, 'utf8')) as { dependencies?: Record<string, string>; peerDependencies?: Record<string, string> };
+  if (!existsSync(join(PACKAGES, p, 'package.json'))) return [];
+  const m = manifest(p);
   return Object.keys({ ...m.dependencies, ...m.peerDependencies }).filter((d) => FAMILY.includes(d));
 };
 
@@ -244,7 +250,13 @@ interface Manifest {
   exports?: Record<string, unknown>;
 }
 
-const manifest = (pkg: string): Manifest => JSON.parse(readFileSync(join(PACKAGES, pkg, 'package.json'), 'utf8')) as Manifest;
+/** Read once per process: the family table asks for every manifest, once per README. */
+const manifests = new Map<string, Manifest>();
+const manifest = (pkg: string): Manifest => {
+  const known = manifests.get(pkg) ?? (JSON.parse(readFileSync(join(PACKAGES, pkg, 'package.json'), 'utf8')) as Manifest);
+  manifests.set(pkg, known);
+  return known;
+};
 
 /** The colour the reserved status was already drawn in, before this generator owned the row. */
 const RESERVED_COLOUR = 'a84c17';
