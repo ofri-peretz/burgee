@@ -11,8 +11,8 @@
  *
  * Until then three workflows mutated: `quality-full.yml` → `Mutation (changed lines)` on every
  * pull request, `mutation.yml` every package in full each Saturday, and `oxmutate-bench.yml`
- * Stryker beside oxmutate on dispatch. Now the changed lines are pre-push's
- * (`npm run mutation:changed`), the weekly full run is `npm run mutation:weekly`, started by a
+ * Stryker beside oxmutate on dispatch. Now the changed lines are run by hand
+ * (`npm run mutation:changed`; D-20261227-push-hook-without-suites), the weekly full run is `npm run mutation:weekly`, started by a
  * launchd agent, and it lands its ratchet PR the way the workflow's `record` job did.
  *
  * What fails here:
@@ -88,7 +88,7 @@ const githubRuns = (): Run[] => yamlFiles('.github').flatMap(runsIn);
 describe('no GitHub Actions workflow mutates (D-20261101-no-mutation-in-gha)', () => {
   it('no step under .github/ runs mutation.ts, the mutation npm scripts, the oxmutate bin, the paired bench or Stryker', () => {
     const offenders = githubRuns().flatMap(({ where, run }) => mutates(run).map((re) => `${where}: ${re}`));
-    expect(offenders, 'mutation runs on the owner\'s machine: pre-push (mutation:changed) and launchd (mutation:weekly)').toEqual([]);
+    expect(offenders, 'mutation runs on the owner\'s machine: by hand (mutation:changed) and launchd (mutation:weekly)').toEqual([]);
   });
 
   it('the workflows that did are gone', () => {

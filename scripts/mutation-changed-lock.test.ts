@@ -5,17 +5,17 @@
  */
 
 /**
- * Lock — the changed-lines mutation lane is one script, and pre-push is where it runs.
+ * Lock — the changed-lines mutation lane is one script, run by hand and never by CI or a hook.
  *
  * Until 2026-11-01 the lane's plan, builds and mutation run were four steps in quality-full.yml
  * and nowhere else: no npm script ran them and pre-push did not, so a surviving mutant was first
  * seen in CI. #1417 made the lane one file, `scripts/mutation-changed.sh`, run by
  * `npm run mutation:changed`, which CI's job and pre-push both ran. Then the owner ruled "No
  * oxmutate in GHA" (D-20261101-no-mutation-in-gha): CI's `Mutation (changed lines)` job is gone,
- * and pre-push is the per-PR mutation gate.
+ * and D-20261227-push-hook-without-suites took it out of pre-push as well.
  *
  * What fails here: a workflow running the lane again, the npm script pointing elsewhere,
- * pre-push dropping or reordering it, and the script losing a step of the lane.
+ * a git hook running it, and the script losing a step of the lane.
  * `mutation-local-only-lock.test.ts` holds every other mutation run out of `.github/`.
  */
 import { spawnSync } from 'node:child_process';
@@ -47,7 +47,7 @@ describe('no workflow runs the lane (D-20261101-no-mutation-in-gha)', () => {
     const runs = readdirSync(join(ROOT, '.github/workflows'))
       .filter((f) => /\.ya?ml$/u.test(f))
       .filter((f) => [NPM_RUN, SCRIPT].some((t) => uncommented(`.github/workflows/${f}`).includes(t)));
-    expect(runs, "the changed-lines lane runs in pre-push, on the owner's machine").toEqual([]);
+    expect(runs, "the changed-lines lane runs by hand, on the owner's machine").toEqual([]);
   });
 
   it('the script reads only its own three variables, so a laptop can set each', () => {
@@ -55,25 +55,15 @@ describe('no workflow runs the lane (D-20261101-no-mutation-in-gha)', () => {
   });
 });
 
-describe('package.json and pre-push run the script', () => {
+describe('package.json runs the script, and no hook does', () => {
   it('`mutation:changed` is the script', () => {
     const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
     expect(pkg.scripts['mutation:changed']).toBe(`bash ${SCRIPT}`);
   });
 
-  it('pre-push runs it, sequentially, after the battery and the root suite', () => {
-    const hook = (loadYaml(read('lefthook.yml')) as { 'pre-push': { parallel?: boolean; commands: Record<string, { run: string; priority?: number }> } })['pre-push'];
-    expect(hook.parallel ?? false).toBe(false);
-    const cmds = hook.commands;
-    const mutation = Object.values(cmds).filter((c) => c.run === NPM_RUN);
-    expect(mutation).toHaveLength(1);
-    // lefthook orders a sequential hook by `priority`, then by name — not by position in the file.
-    const after = mutation[0]?.priority ?? 0;
-    for (const name of ['battery', 'root-suite']) {
-      const before = cmds[name]?.priority ?? 0;
-      expect(before, `${name} needs a priority`).toBeGreaterThan(0);
-      expect(after, `mutation-changed runs after ${name}`).toBeGreaterThan(before);
-    }
+  it('no git hook runs it: it is a command, run in a container on this machine', () => {
+    const hooks = read('lefthook.yml').split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n');
+    expect(hooks).not.toContain('mutation');
   });
 });
 

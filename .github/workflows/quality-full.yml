@@ -11,7 +11,8 @@ run-name: >-
 #
 # Runs on: push to main (post-merge verification), non-draft PRs, PRs labelled
 # `run-full-ci`, manual dispatch, weekly Sunday 04:00 UTC. Draft PRs without
-# the label skip it. Mirror locally with `npm run ci:local`.
+# the label skip it. The suites run here and not in the push hook
+# (D-20261227-push-hook-without-suites); locally, `npm test`.
 #
 # `Quality (Full) Gate` is a required status check for branch protection.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -164,7 +165,7 @@ jobs:
       # build takes 37 s (2026-12-24). scripts/root-suite-build-scope-lock.test.ts names the demo.
       - run: npx turbo run build --filter='./packages/*' --filter=demo-cli-burgee --concurrency=4
       # The repository's own locks (`scripts/*.test.ts`: generated pages, the API reference,
-      # claims, gaps, decisions, workflows). They ran only in the pre-push hook and in
+      # claims, gaps, decisions, workflows). They once ran only in the pre-push hook and in
       # compat.yml's matrix, and neither is a required check. Two PRs each green on their own
       # base merged into a stale API reference on main (#891 added a `renderHelp` option the
       # generated page lacked), and every PR after it, the release PR included, failed the lock.
@@ -312,7 +313,7 @@ jobs:
           done
 
   # No mutation job: mutation runs on the owner's machine, never in GitHub Actions
-  # (D-20261101-no-mutation-in-gha). The changed lines are mutated by pre-push
+  # (D-20261101-no-mutation-in-gha). The changed lines are mutated by hand
   # (`npm run mutation:changed`), and every package in full by `npm run mutation:weekly`.
   # `mutation-local-only-lock.test.ts` fails if a step here mutates again.
 
@@ -344,6 +345,6 @@ jobs:
             echo "| Build and typecheck | $(icon "$R_BUILD") $R_BUILD |"
             echo "| Coverage thresholds (changed packages) | $(icon "$R_COVERAGE") $R_COVERAGE |"
             echo ""
-            echo "_Run \`npm run ci:local\` to mirror these gates locally._"
+            echo "_Run \`npm test\` and \`npm run ci:local\` to mirror these gates locally._"
           } >> "$GITHUB_STEP_SUMMARY"
           $all_pass || { echo "::error::One or more heavy quality gates failed"; exit 1; }

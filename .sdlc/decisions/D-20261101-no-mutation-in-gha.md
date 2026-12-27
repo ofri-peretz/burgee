@@ -6,6 +6,10 @@ date: '2026-11-01'
 superseded_by: —
 ---
 
+> **Amended 2026-12-27 by [D-20261227-push-hook-without-suites](./D-20261227-push-hook-without-suites.md).**
+> The changed-lines lane left the pre-push hook too: `npm run mutation:changed` is run by hand.
+> Wherever "pre-push only" appears below, read that. No workflow mutates, as before.
+
 **The owner, 2026-11-01:** "No oxmutate in GHA", and "We are running it locally and post PRs".
 
 **What left GitHub Actions.** Every step that mutated:

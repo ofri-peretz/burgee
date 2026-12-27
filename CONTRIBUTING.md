@@ -10,12 +10,12 @@ and every failure becomes a case in the conformance suite.
 npm install
 npm test                    # every lock and unit test; exits non-zero on failure
 npm run lint                # eslint, workflows, markdown, and the brand drift check
-npm run ci:local            # the whole pre-push battery, before GitHub runs it
+npm run ci:local            # the pre-push gate: build, typecheck, lint
 ```
 
 `lefthook` installs on `npm install`: commits are linted for conventional-commit format, and
-`pre-push` runs typecheck, test and build across every workspace so you find out locally
-rather than in Actions.
+`pre-push` builds, typechecks and lints what changed. The test suites run in Actions on every
+pull request; run `npm run test:changed` first to find out locally.
 
 ## How changes are shaped
 

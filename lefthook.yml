@@ -2,11 +2,12 @@
 #
 # Pre-commit: fast, file-scoped — typecheck + format on staged files only.
 # Commit-msg: enforce conventional-commits via commitlint.
-# Pre-push: the CI battery over what this push changed (turbo --affected, vitest --changed against
-#   origin/main), so a one-package push waits on that package, not on all of them. CI runs the
-#   whole battery on every PR. The up-front build covers every package (later steps read every
-#   package's dist) but no docs site: a lockfile change on main misses the cache for all 19 sites,
-#   and that cold build alone overran the 4m cap. An affected site still builds, via test -> build.
+# Pre-push: what a push can check in seconds: the packages build and what this push changed
+#   typechecks. No suite runs here (D-20261227-push-hook-without-suites): `Affected packages` and
+#   `Repository Locks` in quality-full.yml run every one of them on the PR, in about two minutes.
+#   By hand: `npm run test:changed` for the root suite, `npm run mutation:changed` for mutants.
+#   The build covers every package (later steps read their dist) but no docs site: a lockfile
+#   change on main misses the cache for all 19 sites, and that cold build overran the 4m cap.
 
 commit-msg:
   commands:
@@ -33,45 +34,20 @@ pre-commit:
 pre-push:
   piped: true
   commands:
-    # One turbo invocation for all three: three parallel invocations each build the docs
+    # One turbo invocation at a time: parallel invocations each build the docs
     # app into the same .next directory and one of them loses (seen on every second push).
     # turbo still parallelises across packages inside the one run, two tasks at a time: ten at once
     # starved a machine with an endpoint scanner until the cases that spawn a process timed out at
     # 30 s (vitest-timeouts.config.ts measured two tasks clean 2 of 2, at +37 s). Every gate still runs.
-    # Each suite leaves the cases it read over the 5 s budget in node_modules/.cache/case-budget,
-    # and `case-budget` below judges them alone once the battery is over: inside it nothing is
-    # alone (D-20261101-tests-under-5s).
-    # The apps/ docs sites are left out of the affected typecheck and test unless the branch changes
-    # apps/. Their typecheck and test depend on their Next build, and one package change reaches up
+    # The apps/ docs sites are left out of the affected typecheck unless the branch changes
+    # apps/. Their typecheck depends on their Next build, and one package change reaches up
     # to 19 of them: a one-line seniority change selected 138 tasks and the battery timed out at 4m
     # (2026-12-20); without the sites it is 81. CI still builds and tests every site on every PR.
     # `git diff --quiet` exits 1 on a change and 128 when it cannot tell; both keep the sites in.
     battery:
       timeout: 4m
       priority: 1
-      run: rm -rf node_modules/.cache/case-budget && npx --no turbo run build --filter='./packages/*' --output-logs=errors-only --concurrency=2 && set -f && APPS= && { git diff --quiet origin/main...HEAD -- apps 2>/dev/null && APPS='--filter=!./apps/*' || true; } && TURBO_SCM_BASE=origin/main TRUEPASS_BUDGET_DEFER="$PWD/node_modules/.cache/case-budget" npx --no turbo run typecheck test --affected $APPS --output-logs=errors-only --concurrency=2
-    # `turbo run test` covers workspaces, and `scripts/` is not one — the root vitest config
-    # is the only thing that runs `scripts/**/*.test.ts`. So the gate that is supposed to be
-    # what CI runs was missing a whole directory of locks, and `plan-progress-lock.test.ts`
-    # went red on ubuntu and windows after a local `ci:local` reported 45/45 (2026-09-16).
-    # This is the same line `npm test` already runs before its turbo half.
-    # What --changed finds through imports, plus the locks that read a changed non-code file as
-    # text (scripts/root-suite-changed.mjs). Seconds for most pushes; a change to vitest's own
-    # config or the root package.json still reruns every file. That took 325 s alone (2026-12-21), and
-    # at load 45 the first of its two passes took 213 s, so 5m timed out a passing suite: cap 10m.
-    root-suite:
-      timeout: 10m
-      priority: 2
-      run: node scripts/root-suite-changed.mjs origin/main
-    # The changed-lines mutation lane (scripts/mutation-changed.sh), against origin/main: the
-    # per-PR mutation gate. No workflow runs it (D-20261101-no-mutation-in-gha), so this hook is
-    # the only place a surviving mutant on a changed line is caught before merge. It skips in
-    # seconds when no package source line changed; otherwise it runs in oxmutate's Docker container
-    # (builds, native core and mutants all inside), and says `fix:` when Docker is not running.
-    mutation-changed:
-      timeout: 5m
-      priority: 3
-      run: npm run mutation:changed
+      run: npx --no turbo run build --filter='./packages/*' --output-logs=errors-only --concurrency=2 && set -f && APPS= && { git diff --quiet origin/main...HEAD -- apps 2>/dev/null && APPS='--filter=!./apps/*' || true; } && TURBO_SCM_BASE=origin/main npx --no turbo run typecheck --affected $APPS --output-logs=errors-only --concurrency=2
     # truepass diff, dogfooded: an assertion moved to a weaker matcher, or a snapshot changed with
     # no `Snapshot: <why>` line, in the commits since origin/main. The battery built its dist.
     # A deliberate weakening is accepted by an `Assertion: <why>` line in the commit message.
@@ -86,12 +62,6 @@ pre-push:
       timeout: 2m
       priority: 4
       run: node packages/triggerlist/dist/bin.js protect origin/main
-    # The battery's verdict on the five-second budget, the same script as CI's `No test case over
-    # 5 s` step. The root suite judges its own cases as it runs, alone already.
-    case-budget:
-      timeout: 2m
-      priority: 5
-      run: npx --no tsx scripts/case-budget.ts node_modules/.cache/case-budget
     # The weight page (/docs/weight) is measured from the battery's build and committed, and the
     # Ratchet job fails when it is stale. That cost six CI cycles in one week (2026-11-23): a change
     # to one package moved another's row, and nothing local said so. The same check as compat.yml's

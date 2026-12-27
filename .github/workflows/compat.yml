@@ -353,8 +353,8 @@ jobs:
       # Every suite that spreads `timeouts` writes each case's duration and timeout here
       # (windows-lane-holds R1); the last two steps upload it and name the cases past half.
       VITEST_DURATIONS_DIR: ${{ github.workspace }}/vitest-durations
-      # The five-second per-case budget is held once, by Quality (Full)'s Unit Tests and the
-      # pre-push hook (D-20261101-tests-under-5s); these cells grade correctness on every OS, and
+      # The five-second per-case budget is held once, by Quality (Full)'s Unit Tests
+      # (D-20261101-tests-under-5s); these cells grade correctness on every OS, and
       # the half-timeout report above names their slow cases.
       TRUEPASS_BUDGET_MS: "0"
     strategy:
