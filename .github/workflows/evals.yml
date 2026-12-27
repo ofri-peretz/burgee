@@ -73,13 +73,11 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           RECORD: ${{ github.event_name != 'pull_request' && '--record' || '' }}
-        shell: bash
         # `${RECORD:+…}`: one flag, or no argument at all — never an empty-string argument.
-        run: npx tsx scripts/run-evals.ts ${RECORD:+"$RECORD"} 2>&1 | tee evals.log
-      - name: Summary
-        if: always()
-        run: |
-          { echo '## Agent evals'; echo; echo '```'; cat evals.log || echo '(no output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        uses: ofri-peretz/ts-monorepo-ci/run-with-summary@38e6aed8d796771339bf7d034a3978b89695b074 # main
+        with:
+          title: Agent evals
+          run: npx tsx scripts/run-evals.ts ${RECORD:+"$RECORD"}
       # `always()`: a failing week is the week the history most needs to show.
       - name: Was a history line written?
         id: recorded
@@ -166,37 +164,18 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
       - name: Open a pull request with the line
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}
-          SOURCE: ${{ steps.app.outputs.token != '' && 'app' || (env.HAS_PAT == 'true' && 'pat' || 'github-token') }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          if [ -z "$(git status --porcelain evals/history/)" ]; then
-            echo "Nothing new to record."; exit 0
-          fi
+        uses: ofri-peretz/ts-monorepo-ci/commit-via-pr@15a0f9dbb59d8b60f8ede0a023c9a1841d309848 # main, 2026-12-26
+        with:
           # The run id, not the date: a dispatch and the schedule on one day, on one commit,
-          # would otherwise collide on the branch name and red the job for doing its job.
-          BRANCH="chore/evals-history-${GITHUB_RUN_ID}"
-          TITLE="chore(workspace): record agent eval results"
-          BODY=$(printf 'One line from the weekly agent evals, landed so `evals/history/` has a series (`scripts/eval-history.ts` has the format). Data only: nothing here for a review to catch.\n\nCredential: `%s`.\n\n[Run](%s)\n' "$SOURCE" "$RUN_URL")
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
-          git add evals/history/
-          # The PR is opened with RELEASE_BOT_PAT, so quality.yml's receipts gate reads this commit.
-          git commit -m "$TITLE" -m "Verified-by: none (data a workflow recorded: run $GITHUB_RUN_ID)"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
-          gh pr create --base main --head "$BRANCH" --label skip-changeset --title "$TITLE" --body "$BODY"
-          if [ "$SOURCE" = "github-token" ]; then
-            echo "::warning title=Eval history opened with GITHUB_TOKEN::The pull request raises no checks, so it will not auto-merge; merge it by hand, or set RELEASE_APP_ID + RELEASE_APP_PRIVATE_KEY (or RELEASE_BOT_PAT) — see .sdlc/gaps/C5.md."
-          fi
-          # A held PR (hold, do-not-merge, wip) is left alone: on a PR that is already mergeable,
-          # `--auto` merges at once rather than arming, which is how #1049, #1050 and #1055 merged.
-          # Fail closed: labels that cannot be read count as held.
-          HELD=$(gh pr view "$BRANCH" --json labels --jq '[.labels[].name]|any(.=="hold" or .=="do-not-merge" or .=="wip")') || HELD=true
-          if [ "$HELD" = true ]; then
-            echo "::notice::$BRANCH is held (hold, do-not-merge or wip, or its labels could not be read); not arming auto-merge."
-          else
-            gh pr merge --auto --squash "$BRANCH" || echo "::warning::gh pr merge --auto returned non-zero; the pull request is open for a human."
-          fi
+          # would otherwise collide on the branch name.
+          branch: chore/evals-history-${{ github.run_id }}
+          paths: evals/history/
+          title: 'chore(workspace): record agent eval results'
+          body: |
+            One line from the weekly agent evals, landed so `evals/history/` has a series (`scripts/eval-history.ts` has the format). Data only: nothing here for a review to catch.
+
+            Credential: `${{ steps.app.outputs.token != '' && 'app' || (env.HAS_PAT == 'true' && 'pat' || 'github-token') }}`.
+
+            [Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          labels: skip-changeset
+          token: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}

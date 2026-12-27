@@ -47,14 +47,10 @@ jobs:
       - name: Run the probe
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        shell: bash
-        run: |
-          set -o pipefail
-          npx tsx scripts/citation-probe.ts 2>&1 | tee probe.log
-      - name: Summary
-        if: always()
-        run: |
-          { echo '## AI citation probe'; echo; echo '```'; cat probe.log || echo '(no output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        uses: ofri-peretz/ts-monorepo-ci/run-with-summary@38e6aed8d796771339bf7d034a3978b89695b074 # main
+        with:
+          title: AI citation probe
+          run: npx tsx scripts/citation-probe.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: citation-probe
@@ -98,42 +94,30 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      - name: Open a pull request with the run file
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}
-          SOURCE: ${{ steps.app.outputs.token != '' && 'app' || (env.HAS_PAT == 'true' && 'pat' || 'github-token') }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # Until the token exists every observation is `skipped`; a PR a week saying so is noise.
+      - name: Did the probe observe anything?
+        id: probe
         run: |
           set -euo pipefail
-          if [ -z "$(git status --porcelain .sdlc/research/citation-probe/)" ]; then
-            echo "Nothing new to record."; exit 0
-          fi
-          # Until the token exists every observation is `skipped`; a PR a week saying so is noise.
           if node -e 'const fs=require("fs"),d=".sdlc/research/citation-probe/";const f=fs.readdirSync(d).filter(n=>n.endsWith(".json")).sort().pop();const r=JSON.parse(fs.readFileSync(d+f,"utf8"));process.exit(r.observations.every(o=>o.status==="skipped")?0:1)'; then
-            echo "::notice::The probe was skipped (no CLAUDE_CODE_OAUTH_TOKEN); nothing to record."; exit 0
+            echo "::notice::The probe was skipped (no CLAUDE_CODE_OAUTH_TOKEN); nothing to record."
+          else
+            echo "observed=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Open a pull request with the run file
+        if: steps.probe.outputs.observed == 'true'
+        uses: ofri-peretz/ts-monorepo-ci/commit-via-pr@15a0f9dbb59d8b60f8ede0a023c9a1841d309848 # main, 2026-12-26
+        with:
           # The run id, not the date: a dispatch and the schedule on one day would otherwise
           # collide on the branch name.
-          BRANCH="chore/citation-probe-${GITHUB_RUN_ID}"
-          TITLE="chore(workspace): record AI citation probe"
-          BODY=$(printf 'One week of the AI citation probe (roadmap `marketing-and-docs` 2.4), landed so `.sdlc/research/citation-probe/` has a series (`scripts/citation-probe.ts` has the format). Data only: nothing here for a review to catch.\n\nCredential: `%s`.\n\n[Run](%s)\n' "$SOURCE" "$RUN_URL")
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
-          git add .sdlc/research/citation-probe/
-          # The PR is opened with RELEASE_BOT_PAT, so quality.yml's receipts gate reads this commit.
-          git commit -m "$TITLE" -m "Verified-by: none (data a workflow recorded: run $GITHUB_RUN_ID)"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
-          gh pr create --base main --head "$BRANCH" --label skip-changeset --title "$TITLE" --body "$BODY"
-          if [ "$SOURCE" = "github-token" ]; then
-            echo "::warning title=Citation probe opened with GITHUB_TOKEN::The pull request raises no checks, so it will not auto-merge; merge it by hand, or set RELEASE_APP_ID + RELEASE_APP_PRIVATE_KEY (or RELEASE_BOT_PAT) — see .sdlc/gaps/C5.md."
-          fi
-          # A held PR (hold, do-not-merge, wip) is left alone: on a PR that is already mergeable,
-          # `--auto` merges at once rather than arming, which is how #1049, #1050 and #1055 merged.
-          # Fail closed: labels that cannot be read count as held.
-          HELD=$(gh pr view "$BRANCH" --json labels --jq '[.labels[].name]|any(.=="hold" or .=="do-not-merge" or .=="wip")') || HELD=true
-          if [ "$HELD" = true ]; then
-            echo "::notice::$BRANCH is held (hold, do-not-merge or wip, or its labels could not be read); not arming auto-merge."
-          else
-            gh pr merge --auto --squash "$BRANCH" || echo "::warning::gh pr merge --auto returned non-zero; the pull request is open for a human."
-          fi
+          branch: chore/citation-probe-${{ github.run_id }}
+          paths: .sdlc/research/citation-probe/
+          title: 'chore(workspace): record AI citation probe'
+          body: |
+            One week of the AI citation probe (roadmap `marketing-and-docs` 2.4), landed so `.sdlc/research/citation-probe/` has a series (`scripts/citation-probe.ts` has the format). Data only: nothing here for a review to catch.
+
+            Credential: `${{ steps.app.outputs.token != '' && 'app' || (env.HAS_PAT == 'true' && 'pat' || 'github-token') }}`.
+
+            [Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          labels: skip-changeset
+          token: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}

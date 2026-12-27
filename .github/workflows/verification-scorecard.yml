@@ -35,12 +35,7 @@ jobs:
         run: npx turbo run build --filter=replz
 
       - name: Score
-        shell: bash
-        run: |
-          set -o pipefail
-          node packages/replz/dist/bin.js scorecard --ref HEAD --ratchet .sdlc/bands/verification-scorecard.json 2>&1 | tee scorecard.log
-
-      - name: Summary
-        if: always()
-        run: |
-          { echo '## Verification scorecard'; echo; echo '```'; cat scorecard.log || echo '(no output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        uses: ofri-peretz/ts-monorepo-ci/run-with-summary@38e6aed8d796771339bf7d034a3978b89695b074 # main
+        with:
+          title: Verification scorecard
+          run: node packages/replz/dist/bin.js scorecard --ref HEAD --ratchet .sdlc/bands/verification-scorecard.json

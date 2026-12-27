@@ -36,6 +36,11 @@ const commits = readdirSync(WORKFLOWS)
       .map((line) => ({ name, line: line.trim() })),
   );
 
+/** Steps that hand the commit to the shared action, which writes the receipt itself (tested in its own repo). */
+const shared = readdirSync(WORKFLOWS)
+  .filter((name) => /\.ya?ml$/u.test(name))
+  .flatMap((name) => [...readFileSync(join(WORKFLOWS, name), 'utf8').matchAll(/^\s*(?:- )?uses: ofri-peretz\/ts-monorepo-ci\/commit-via-pr@(\S+)/gmu)].map((m) => ({ name, ref: m[1] ?? '' })));
+
 /** The message git would write: each `-m "<text>"` is one paragraph, variables filled with samples. */
 const message = (line: string): string =>
   [...line.matchAll(/-m\s+"([^"]*)"/gu)]
@@ -44,7 +49,11 @@ const message = (line: string): string =>
 
 describe('workflow commits carry a receipt', () => {
   it('finds the workflow commits it guards', () => {
-    expect(commits.length).toBeGreaterThanOrEqual(6);
+    expect(commits.length + shared.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it.each(shared)('$name pins the shared commit action to a full commit', ({ ref }) => {
+    expect(ref).toMatch(/^[0-9a-f]{40}$/u);
   });
 
   it.each(commits)('$name: $line', ({ line }) => {

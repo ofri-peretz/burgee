@@ -64,6 +64,7 @@ export interface Step {
   name?: string;
   run?: string;
   uses?: string;
+  with?: Record<string, string>;
   if?: string;
 }
 export interface Job {

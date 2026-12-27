@@ -278,12 +278,13 @@ describe('.github/workflows/citation-probe.yml', () => {
       "HAS_APP_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}",
       "HAS_PAT: ${{ secrets.RELEASE_BOT_PAT != '' }}",
       'actions/create-github-app-token@',
-      'GH_TOKEN: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}',
-      'https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git',
-      '--label skip-changeset',
-      'gh pr merge --auto --squash',
+      ' token: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}',
+      'labels: skip-changeset',
     ]) {
       expect(workflow, needle).toContain(needle);
     }
+    // The shared action commits with a receipt, opens the PR and arms auto-merge unless told not to.
+    expect(workflow).toMatch(/uses: ofri-peretz\/ts-monorepo-ci\/commit-via-pr@[0-9a-f]{40}\b/u);
+    expect(workflow).not.toContain('auto-merge: ');
   });
 });

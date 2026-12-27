@@ -318,12 +318,10 @@ jobs:
       - name: Install the two checkers, pinned by version and digest
         run: npx tsx benchmarks/floor-tools.ts
       - name: Grade the floor and check burgee's ratchet
-        shell: bash
-        run: npm run bench -- --axis floor --check 2>&1 | tee floor.log
-      - name: Summary
-        if: always()
-        run: |
-          { echo '## N10 external floor'; echo; echo '```'; cat floor.log || echo '(no output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        uses: ofri-peretz/ts-monorepo-ci/run-with-summary@38e6aed8d796771339bf7d034a3978b89695b074 # main
+        with:
+          title: N10 external floor
+          run: npm run bench -- --axis floor --check
       # What `--publish` would have written, kept so a person can promote a CI run to the
       # published measurement the way #129 did for `cli-benchmarks` — the runner, not a laptop.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

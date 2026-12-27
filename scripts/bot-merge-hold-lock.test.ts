@@ -18,6 +18,9 @@
  * the PR's labels first, and holds when it cannot read them. Each guarded block is lifted out of the parsed workflow and run under
  * `bash` with `gh` stubbed: held, it must make no `pr merge` call; not held, it must make one, which
  * proves the block lifted out is the one that merges. `gh pr merge --disable-auto` is not a merge.
+ *
+ * A step that uses the shared `commit-via-pr` action merges through that action, which carries the
+ * same guard and its own tests; here it only has to be pinned to a full commit.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -145,11 +148,19 @@ function runBlock(block: string, variable: string, labels: string[] | 'error'): 
 
 const executes = it.skipIf(process.platform === 'win32');
 const SITES = mergeSites();
+/** The ref of every step that merges through the shared action. */
+const SHARED = readdirSync(WORKFLOWS)
+  .filter((f) => /\.ya?ml$/.test(f))
+  .flatMap((f) => [...readFileSync(join(WORKFLOWS, f), 'utf8').matchAll(/^\s*(?:- )?uses: ofri-peretz\/ts-monorepo-ci\/commit-via-pr@(\S+)/gm)].map((m) => [f, m[1] ?? ''] as const));
 
 describe('every `gh pr merge` in .github/workflows', () => {
   it('is found (the scan is not silently empty)', () => {
-    // bench ×2, changesets-pr ×2, citation-probe, control-bands, dependabot-automerge, evals.
-    expect(SITES.length).toBeGreaterThanOrEqual(8);
+    // bench ×2, changesets-pr ×2, dependabot-automerge; shared: citation-probe, control-bands, evals.
+    expect(SITES.length + SHARED.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each(SHARED)('%s pins the shared action to a full commit', (_, ref) => {
+    expect(ref).toMatch(/^[0-9a-f]{40}$/);
   });
 
   it.each(SITES.map((s) => [s.where, s] as const))('%s sits behind the hold/do-not-merge/wip guard', (_, site) => {

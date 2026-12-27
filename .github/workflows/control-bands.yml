@@ -79,17 +79,13 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Open a PR with the new observations, and the intent if a band breached
+      - name: Word the pull request
+        id: words
         if: github.event_name != 'workflow_dispatch' || inputs.write-intent
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}
-          SOURCE: ${{ steps.app.outputs.token != '' && 'app' || (env.HAS_PAT == 'true' && 'pat' || 'github-token') }}
           BREACHED: ${{ steps.bands.outcome == 'failure' }}
         run: |
           set -euo pipefail
-          if [ -z "$(git status --porcelain .sdlc/intents/ .sdlc/bands/control-bands.history.json)" ]; then
-            echo "Nothing new to commit."; exit 0
-          fi
           STAMP=$(date -u +%Y%m%d)
           if [ "$BREACHED" = "true" ]; then
             BRANCH="docs/control-band-$STAMP"; TITLE="docs(workspace): control-band breach — draft intent"
@@ -98,28 +94,25 @@ jobs:
             BRANCH="chore/control-band-series-$STAMP"; TITLE="chore(workspace): record control-band observations"
             BODY='New observations appended by `scripts/control-bands.ts --record`. No band breached. A series that stops updating looks perfectly healthy, so these landing is what keeps Stage 6 honest.'
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
-          git add .sdlc/intents/ .sdlc/bands/control-bands.history.json
-          # The PR is opened with RELEASE_BOT_PAT, so quality.yml's receipts gate reads this commit.
-          git commit -m "$TITLE" -m "Verified-by: none (data a workflow recorded: run $GITHUB_RUN_ID)"
-          # checkout persisted `github.token` as an auth header, which would win over the URL.
-          git config --unset-all http.https://github.com/.extraheader || true
-          git push -u "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
-          gh pr create --base main --head "$BRANCH" --label skip-changeset --title "$TITLE" --body "$(printf '%s\n\n```\n%s\n```\n' "$BODY" "$(cat bands.log)")"
-          if [ "$SOURCE" = "github-token" ]; then
-            echo "::warning title=PR opened with GITHUB_TOKEN::It raises no checks, so it will not auto-merge. Set RELEASE_APP_ID + RELEASE_APP_PRIVATE_KEY, or RELEASE_BOT_PAT — see .sdlc/gaps/C5.md."
-          fi
-          # A held PR (hold, do-not-merge, wip) is left alone: on a PR that is already mergeable,
-          # `--auto` merges at once rather than arming, which is how #1049, #1050 and #1055 merged.
-          # Fail closed: labels that cannot be read count as held.
-          HELD=$(gh pr view "$BRANCH" --json labels --jq '[.labels[].name]|any(.=="hold" or .=="do-not-merge" or .=="wip")') || HELD=true
-          if [ "$HELD" = true ]; then
-            echo "::notice::$BRANCH is held (hold, do-not-merge or wip, or its labels could not be read); not arming auto-merge."
-          else
-            [ "$BREACHED" = "true" ] || gh pr merge --auto --squash "$BRANCH" || true
-          fi
+          END="end-$(uuidgen)" # random, so no line of the log can close the body early
+          {
+            echo "branch=$BRANCH"
+            echo "title=$TITLE"
+            printf 'body<<%s\n%s\n\n```\n%s\n```\n%s\n' "$END" "$BODY" "$(cat bands.log)" "$END"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open a PR with the new observations, and the intent if a band breached
+        if: github.event_name != 'workflow_dispatch' || inputs.write-intent
+        uses: ofri-peretz/ts-monorepo-ci/commit-via-pr@15a0f9dbb59d8b60f8ede0a023c9a1841d309848 # main, 2026-12-26
+        with:
+          branch: ${{ steps.words.outputs.branch }}
+          paths: .sdlc/intents/ .sdlc/bands/control-bands.history.json
+          title: ${{ steps.words.outputs.title }}
+          body: ${{ steps.words.outputs.body }}
+          labels: skip-changeset
+          # An intent is for a person to accept, so a breach never merges itself.
+          auto-merge: ${{ steps.bands.outcome != 'failure' }}
+          token: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_PAT || github.token }}
 
       - name: Open an issue if the watcher itself broke
         if: failure()
