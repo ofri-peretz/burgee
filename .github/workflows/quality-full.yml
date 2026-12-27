@@ -262,13 +262,9 @@ jobs:
       # burgee's completion suites are the only ones that need these. The same step as completions.yml, and for the same reason: only Ubuntu's own sources.
       - name: Install zsh and fish
         if: matrix.shard == 'burgee'
-        run: |
-          set -euo pipefail
-          sudo apt-get update -q \
-            -o Dir::Etc::sourcelist=/etc/apt/sources.list \
-            -o Dir::Etc::sourceparts=/dev/null \
-            -o APT::Get::List-Cleanup=0
-          sudo apt-get install -y -q zsh fish
+        uses: ofri-peretz/ts-monorepo-ci/apt-install@17434d5fc13419963a5ace7aa59d4c13f2f0ef4d # main, 2026-12-26
+        with:
+          packages: zsh fish
       # Every package built first, not only the affected ones. A suite may import a package it
       # does not depend on: burgee's `facade-types.test.ts` type-checks every drop-in `migrate`
       # rewrites to, `controlroom/ink` among them, and `coverage` depends only on its own

@@ -122,7 +122,9 @@ describe('what a shard needs to run its suites', () => {
     );
     expect(readers).toEqual(['burgee']);
     expect(shard('coverage', 'burgee', readers)).toEqual(readers);
-    expect(step('coverage', /apt-get install .*zsh fish/u)?.if).toBe("matrix.shard == 'burgee'");
+    const shells = step('coverage', /\/apt-install@/u);
+    expect(shells?.with?.['packages']).toBe('zsh fish');
+    expect(shells?.if).toBe("matrix.shard == 'burgee'");
     expect(step('coverage', /turbo run coverage/u)?.env?.['REQUIRE_SHELLS']).toBe('1');
   });
 
