@@ -15,6 +15,8 @@ vi.mock('node:os', async (original) => ({ ...(await original<typeof import('node
 delete process.env['OXMUTATE_CONTAINER'];
 
 const base = mkdtempSync(path.join(tmpdir(), 'oxmutate-config-'));
+// A developer's own ~/.config/oxmutate/config.json must not reach these cases either.
+process.env['XDG_CONFIG_HOME'] = base;
 afterAll(() => discard(base));
 let n = 0;
 /** A fresh project directory holding the given files. */
