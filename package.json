@@ -144,7 +144,7 @@
     "eslint-plugin-node-security": "^6.0.4",
     "eslint-plugin-openai-security": "^2.0.2",
     "eslint-plugin-operability": "^5.0.2",
-    "eslint-plugin-postgresql-security": "^3.0.3",
+    "eslint-plugin-postgresql-security": "^3.0.11",
     "eslint-plugin-prisma-security": "^2.0.2",
     "eslint-plugin-react-a11y": "^3.0.2",
     "eslint-plugin-react-features": "^2.0.2",
