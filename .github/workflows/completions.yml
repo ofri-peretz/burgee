@@ -32,20 +32,12 @@ jobs:
       - uses: ./.github/actions/setup
       # ubuntu-latest ships bash and pwsh; zsh and fish are installed here.
       #
-      # `update` reads only Ubuntu's own sources. The runner image also carries
-      # third-party lists — Google Chrome's among them — and on 2026-09-09 that
-      # one served an index whose hash did not match, which fails `apt-get
-      # update` with exit 100 and took this job down on every PR. zsh and fish
-      # come from `main`/`universe`; a browser repository has no business
-      # deciding whether they install.
+      # The shared action never reads the image's third-party lists: one of them broke this job
+      # on every PR on 2026-09-09.
       - name: Install zsh and fish
-        run: |
-          set -euo pipefail
-          sudo apt-get update -q \
-            -o Dir::Etc::sourcelist=/etc/apt/sources.list \
-            -o Dir::Etc::sourceparts=/dev/null \
-            -o APT::Get::List-Cleanup=0
-          sudo apt-get install -y -q zsh fish
+        uses: ofri-peretz/ts-monorepo-ci/apt-install@17434d5fc13419963a5ace7aa59d4c13f2f0ef4d # main, 2026-12-26
+        with:
+          packages: zsh fish
       - name: Shells present
         run: |
           set -euo pipefail
