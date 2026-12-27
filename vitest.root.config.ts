@@ -47,6 +47,8 @@ export default defineConfig({
   // shell it was run from either.
   test: {
     ...timeouts,
+    // Vitest's default is one worker fewer than the cores: 3 of a CI runner's 4. Linux only, so a Mac keeps a core free.
+    ...(BESIDE_POOL ? { maxWorkers: '100%' } : {}),
     setupFiles: ['./vitest-git-env-setup.ts', './vitest-colour-setup.ts'],
     // One `vitest run`, two groups, as in `packages/burgee/vitest.config.ts`: `include` lives in
     // each project, since `extends: true` concatenates arrays.

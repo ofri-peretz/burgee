@@ -63,15 +63,15 @@ describe('windows-lane-holds R3c — shell-driving files run outside the paralle
   });
 });
 
-/** The root config's projects as `platform` evaluates them. */
-async function rootProjects(platform: NodeJS.Platform): Promise<Project[]> {
+/** The root config's `test` block as `platform` evaluates it. */
+async function rootTest(platform: NodeJS.Platform): Promise<{ projects?: Project[]; maxWorkers?: number | string }> {
   const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
   vi.resetModules();
   Object.defineProperty(process, 'platform', { ...real, value: platform });
   try {
     // eslint-disable-next-line node-security/no-dynamic-dependency-loading -- importing is the assertion: the evaluated config is what vitest reads, and the path is a fixed file in this repo
-    const mod = (await import(pathToFileURL(join(ROOT, 'vitest.root.config.ts')).href)) as { default: { test?: { projects?: Project[] } } };
-    return mod.default.test?.projects ?? [];
+    const mod = (await import(pathToFileURL(join(ROOT, 'vitest.root.config.ts')).href)) as { default: { test?: { projects?: Project[]; maxWorkers?: number | string } } };
+    return mod.default.test ?? {};
   } finally {
     Object.defineProperty(process, 'platform', real);
   }
@@ -81,12 +81,15 @@ describe('the root locks hold the same split: off Linux, shell-driving files run
   it.each(['win32', 'darwin', 'linux'] as const)('%s: every shell-driving root lock is in the `shells` group and out of the pool', async (platform) => {
     const driving = shellDriving(ROOT, 'scripts');
     expect(driving).toContain('scripts/changelog-section.test.ts');
-    const all = await rootProjects(platform);
+    const root = await rootTest(platform);
+    const all = root.projects ?? [];
     const pool = all.find((p) => p.test?.name === 'the-pool');
     const shells = all.find((p) => p.test?.name === 'shells');
     expect([...(shells?.test?.include ?? [])].sort(), 'a root lock spawns a shell and is not in SHELL_DRIVING (vitest.root.config.ts)').toEqual(driving);
     expect(pool?.test?.exclude ?? []).toEqual(expect.arrayContaining(driving));
     const beside = platform === 'linux';
+    // Every core of a CI runner; Vitest's own default leaves one idle.
+    expect(root.maxWorkers).toBe(beside ? '100%' : undefined);
     expect(shells?.test?.fileParallelism).toBe(beside);
     expect((shells?.test?.sequence?.groupOrder ?? 0) > (pool?.test?.sequence?.groupOrder ?? 0)).toBe(!beside);
     // Vitest starts projects of one group in name order: the long shell-driving files go first.
