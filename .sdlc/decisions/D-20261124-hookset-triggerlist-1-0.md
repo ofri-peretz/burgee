@@ -6,6 +6,10 @@ date: "2026-11-24"
 superseded_by: —
 ---
 
+> **Amended 2026-12-27 by [D-20261227-fewer-jobs-per-pull-request](./D-20261227-fewer-jobs-per-pull-request.md).**
+> burgee no longer has `claude-code-review.yml`. The `triggerlist-review` action stays for the
+> repositories that use it.
+
 **Yes, both meet every written 1.0 criterion.** This record, with the two major changesets
 beside it, cuts hookset 1.0.0 and triggerlist 1.0.0. It follows
 [`D-20261124-verification-family-1-0`](./D-20261124-verification-family-1-0.md) and

@@ -13,7 +13,6 @@ gates:
   - scripts/*-lock.test.ts
   - .sdlc/bands/**
   - .github/CODEOWNERS
-  - .github/workflows/claude-code-review.yml
 
 items:
   - id: subprocess-through-bellpull
