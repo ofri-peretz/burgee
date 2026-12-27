@@ -18,8 +18,7 @@ Node from `.nvmrc`, npm cache).
 The nine names are `REQUIRED_CHECKS` in [`scripts/required-checks.mts`](../../scripts/required-checks.mts),
 held to branch protection by `scripts/required-checks-lock.test.ts`, which also holds that each is
 produced on a pull request, in a merge-queue entry and by the Version PR fallback: a required check
-that never reports blocks every merge. `review` (`claude-code-review.yml`) runs on PRs and is no
-longer required.
+that never reports blocks every merge.
 
 ## A label never starts a second run of a required check
 
