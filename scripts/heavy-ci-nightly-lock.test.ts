@@ -369,7 +369,8 @@ describe('the gates stay on CI/CD', () => {
 
   it('B4 weight, reliability and the floor gate the night, and a pull request that asks', () => {
     const wf = read('bench.yml');
-    const commands = (key: string): string => (wf.jobs[key]?.steps ?? []).map((s) => s.run ?? '').join('\n');
+    // A command is a step's own `run`, or the one it hands to the shared `run-with-summary` action.
+    const commands = (key: string): string => (wf.jobs[key]?.steps ?? []).map((s) => s.run ?? s.with?.['run'] ?? '').join('\n');
     const night: Event = { event_name: 'schedule', schedule: '0 3 * * *' };
     for (const [key, axis] of [['cheap', 'weight'], ['cheap', 'reliability'], ['floor', 'floor']] as const) {
       expect(runs(wf, key, night), key).toBe(true);
