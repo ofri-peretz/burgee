@@ -7,7 +7,7 @@ import { timeouts } from './vitest-timeouts.config.js';
 // too, so a globalSetup or any child it spawns cannot `git init` into the developer's repository.
 dropGitEnv();
 
-// Files pre-push's root suite runs in its second pass (scripts/root-suite-changed.mjs), so the first skips them.
+// Files `test:changed` runs in its second pass (scripts/root-suite-changed.mjs), so the first skips them.
 const SKIP = process.env.ROOT_SUITE_SKIP?.split(',').filter(Boolean) ?? [];
 
 /**

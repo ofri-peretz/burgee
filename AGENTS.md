@@ -27,6 +27,6 @@ each drop-in path with the incumbent's own test suite.
 
 ## Commands
 
-Node 24. `npm run ci:local` is the pre-push gate (typecheck, test, build via turbo);
+Node 24. `npm run ci:local` is the pre-push gate (typecheck, build, lint); CI runs the suites;
 `npm run lint` is CI's separate lint job. Everything else is a check whose failure names the
 fix, including the guidance lint (`npm run lint:guidance`) that holds this file's size.

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The changed-lines mutation lane (.sdlc/intents/mutation-tested/, R1–R4), as one script.
 #
-# Pre-push runs it, through `npm run mutation:changed`: the per-PR mutation gate. It was also
-# CI's `Mutation (changed lines)` job until the owner ruled "No oxmutate in GHA"
-# (D-20261101-no-mutation-in-gha); no workflow runs it now. `mutation-changed-lock.test.ts` holds
-# package.json and lefthook.yml to this one file, and every workflow away from it.
+# Run it by hand, through `npm run mutation:changed`. It was CI's `Mutation (changed lines)` job
+# until the owner ruled "No oxmutate in GHA" (D-20261101-no-mutation-in-gha), then a pre-push step
+# until D-20261227-push-hook-without-suites; no workflow and no hook runs it now.
+# `mutation-changed-lock.test.ts` holds package.json to this one file, and both away from it.
 #
 # The sequence:
 #   1. `mutation.ts changed --plan` decides whether any package source line changed; when none
@@ -13,7 +13,7 @@
 #   3. `mutation.ts changed` mutates those lines in oxmutate's container (Docker), which builds
 #      every package and oxmutate's Rust native core itself, and fails on a mutant no test detects.
 #
-# Environment — unset in pre-push; set MUTATION_EVENT to run the lane as that event would:
+# Environment — unset by default; set MUTATION_EVENT to run the lane as that event would:
 #   MUTATION_EVENT        the GitHub event the diff stands for. Unset: `pull_request`, the event a
 #                         pushed branch becomes, after `git fetch origin main`.
 #   MUTATION_BASE         what the diff is taken against. Unset: `origin/main`.
@@ -58,7 +58,7 @@ if ! tail -n 1 <<<"$plan" | node -e '
   exit 0
 fi
 
-# The host builds only the oxmutate that hands the run to its container (after the pre-push battery,
+# The host builds only the oxmutate that hands the run to its container (after a build,
 # a turbo cache hit). Every package build, oxmutate's native core and every mutant run in there, on
 # Docker's disk image, which the endpoint agents do not inspect file by file
 # (scripts/mutation-container.sh, `laneContainer` in scripts/mutation.ts).

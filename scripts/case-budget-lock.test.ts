@@ -12,8 +12,8 @@
  * with this repository's exemptions and advice (`scripts/nightly-only.ts`). It only gates a run it
  * is loaded into, so
  * this holds the places it has to be: every vitest config in a workspace loads it (through
- * `timeouts`, or `caseBudget` for a config with its own clocks), the required `Unit Tests` job and
- * the pre-push hook run those configs without turning it off, and `NIGHTLY_ONLY` — the one
+ * `timeouts`, or `caseBudget` for a config with its own clocks), the required `Unit Tests` job
+ * runs those configs without turning it off, no pre-push step turns it off either, and `NIGHTLY_ONLY` — the one
  * exemption — names only cases that really are kept off a pull request and really do run in the
  * weekly local run (`npm run mutation:weekly`; D-20261101-no-mutation-in-gha moved them out of CI).
  *
@@ -129,7 +129,7 @@ describe('every suite loads the gate', () => {
   });
 });
 
-describe('the required check and the pre-push hook run it', () => {
+describe('the required check runs it and nothing turns it off', () => {
   const turnsOff = /TRUEPASS_BUDGET_MS|--reporter/u;
 
   it("Quality (Full)'s Unit Tests job defers the package suites' candidates, then judges them; the locks job runs the root suite with the gate on", () => {
@@ -148,14 +148,8 @@ describe('the required check and the pre-push hook run it', () => {
     expect(JSON.stringify(locks), 'the root suite runs alone and judges its own cases').not.toMatch(/TRUEPASS_BUDGET/u);
   });
 
-  it('the pre-push hook defers the battery’s candidates, judges them after it, and runs the root suite with the gate on', () => {
-    const hooks = loadYaml(readFileSync(join(REPO_ROOT, 'lefthook.yml'), 'utf8')) as { 'pre-push': { commands: Record<string, { run: string; priority: number }> } };
-    const { battery, 'case-budget': judge, 'root-suite': root } = hooks['pre-push'].commands;
-    expect(battery?.run).toMatch(/^rm -rf node_modules\/\.cache\/case-budget && /u);
-    expect(battery?.run).toMatch(/TRUEPASS_BUDGET_DEFER="\$PWD\/node_modules\/\.cache\/case-budget" npx --no turbo run typecheck test /u);
-    expect(judge?.run).toBe('npx --no tsx scripts/case-budget.ts node_modules/.cache/case-budget');
-    expect(judge!.priority).toBeGreaterThan(battery!.priority);
-    expect(root?.run).toBe('node scripts/root-suite-changed.mjs origin/main');
+  it('no pre-push step turns the gate off', () => {
+    const hooks = loadYaml(readFileSync(join(REPO_ROOT, 'lefthook.yml'), 'utf8')) as { 'pre-push': { commands: Record<string, { run: string }> } };
     for (const c of Object.values(hooks['pre-push'].commands)) expect(c.run).not.toMatch(turnsOff);
   });
 
