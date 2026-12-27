@@ -25,7 +25,7 @@
  *      one host's behaviour had started depending on the other's.
  *
  * The reverse direction — a front-end reaching `../` for the engine — is the arrow the
- * package is built on, and `eslint.config.mjs` turns `no-relative-parent-imports` off for
+ * package is built on, and `oxlint.config.mts` turns `no-relative-parent-imports` off for
  * exactly these two directories and nowhere else.
  */
 import { readdirSync, readFileSync } from 'node:fs';

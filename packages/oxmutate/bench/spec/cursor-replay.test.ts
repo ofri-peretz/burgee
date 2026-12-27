@@ -14,6 +14,7 @@ const nothing = (): void => {};
 const register = (): (() => void) => nothing;
 
 const traces = loadTraces('save-restore');
+// oxlint-disable-next-line truepass/no-unexplained-skip -- accepted when the rule was adopted; remove with the next edit here
 if (traces.length === 0) it.skip('replays save-restore (traces come from oxmutate)', () => {});
 else
   it.each(traces)('replays $name', (trace) => {

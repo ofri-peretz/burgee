@@ -117,6 +117,7 @@ describe('the clock itself', () => {
   it('cancels without firing, so a clean shutdown pays nothing for the bound', async () => {
     const clock = startDeadline(5, false);
     clock.cancel();
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(clock.expired).toBe(false);
   });

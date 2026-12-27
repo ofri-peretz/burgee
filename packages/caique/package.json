@@ -119,7 +119,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "coverage": "vitest run --coverage.enabled",
-    "lint": "cd ../.. && eslint packages/caique/src --max-warnings 0"
+    "lint": "cd ../.. && oxlint --deny-warnings packages/caique/src"
   },
   "repository": {
     "type": "git",

@@ -1,15 +1,14 @@
 /**
- * Root ESLint flat config — dogfoods the Interlace ecosystem at maximum strength.
+ * Root Oxlint config: Oxlint's own rules, and through `jsPlugins` the Interlace ESLint plugins
+ * (D-20261226-oxlint-replaces-eslint). It dogfoods the Interlace ecosystem at maximum strength.
  *
  * Policy: EVERY rule of every installed Interlace plugin is on at `error`,
  * computed from the plugin's own rule table, so a new rule in a plugin release
  * is on here the day it lands. Only three kinds of exception exist, each named
  * in OFF with its reason: a conflicting pair (one side wins), a rule that
  * cannot apply to this codebase, or a documented false positive tracked in the
- * eslint monorepo. `--max-warnings 0` in CI; nothing is at `warn`.
+ * eslint monorepo. `--deny-warnings` in CI; nothing is at `warn`.
  */
-import tsPlugin from "@typescript-eslint/eslint-plugin";
-import tsParser from "@typescript-eslint/parser";
 import anthropicSecurity from "eslint-plugin-anthropic-security";
 import browserSecurity from "eslint-plugin-browser-security";
 import conventions from "eslint-plugin-conventions";
@@ -46,6 +45,11 @@ import { configs as truepass } from "truepass/eslint";
 // Library-surface plugins. burgee imports none of these libraries, so each one
 // should stay silent here — a finding from one is a false positive to fix in the
 // eslint monorepo, which is why they are on rather than skipped.
+type Rules = Record<string, unknown>;
+type Table = { rules?: Record<string, { meta?: { deprecated?: unknown } }> };
+type Plugin = Table & { default?: Table };
+type Exceptions = { off?: Record<string, string>; options?: Record<string, unknown> };
+
 const SURFACE = {
   "anthropic-security": anthropicSecurity,
   "drizzle-security": drizzleSecurity,
@@ -78,21 +82,20 @@ const BROWSER_FILES = ["apps/**/*.{ts,tsx}"];
  * aliases some plugins still export (`maintainability/cognitive-complexity`
  * next to `cognitive-complexity`) — skipped, the bare key is the rule.
  */
-function everyRule(ns, plugin, { off = {}, options = {} } = {}) {
-  const table = (plugin.default ?? plugin).rules;
-  const rules = {};
-  for (const [name, rule] of Object.entries(table)) {
-    if (name.includes("/") || rule.meta?.deprecated) continue;
-    const id = `${ns}/${name}`;
-    if (name in off) rules[id] = "off";
-    else if (name in options) rules[id] = ["error", options[name]];
-    else rules[id] = "error";
-  }
-  return rules;
+function everyRule(ns: string, plugin: Plugin, { off = {}, options = {} }: Exceptions = {}): Rules {
+  const table = (plugin.default ?? plugin).rules ?? {};
+  const configured = new Map(Object.entries(options));
+  const live = Object.entries(table).filter(([name, rule]) => !name.includes("/") && !rule.meta?.deprecated);
+  return Object.fromEntries(
+    live.map(([name]) => {
+      if (name in off) return [`${ns}/${name}`, "off"];
+      return [`${ns}/${name}`, configured.has(name) ? ["error", configured.get(name)] : "error"];
+    }),
+  );
 }
 
 // ── Exceptions, each with its reason ────────────────────────────────────────
-const OFF = {
+const OFF: Record<string, Record<string, string>> = {
   "import-next": {
     // Conflicting pairs: this repo uses named exports; default exports only where
     // a framework demands them (Next.js route files, config files — see below).
@@ -130,7 +133,7 @@ const OFF = {
   "lambda-security": {},
 };
 
-const OPTIONS = {
+const OPTIONS: Record<string, Record<string, unknown>> = {
   "import-next": {
     // Side-effect imports are how Next loads global CSS.
     "no-unassigned-import": { allowModules: ["./global.css"] },
@@ -142,7 +145,7 @@ const OPTIONS = {
   },
   conventions: {
     // Tool config files are named by their tools (next.config.mjs, vitest.config.ts).
-    "filename-case": { case: "kebabCase", ignore: [/\.config\.m?[jt]s$/] },
+    "filename-case": { case: "kebabCase" },
     // Pinned to the default this rule shipped until eslint-plugin-conventions 6.0.0, which
     // flipped it from `in` to `Object.hasOwn`. That is the whole behaviour change between
     // 5.3.5 and 6.0.2 — the rule body is otherwise identical — and it is the wrong default
@@ -160,115 +163,192 @@ const OPTIONS = {
   },
 };
 
-export default [
-  {
-    ignores: [
-      // Agent worktrees are whole copies of this repo. Linting them lints every
-      // file twice and fails on whatever a stale copy still contains.
-      ".claude/**",
-      // hookset's Claude hook pack: standalone hook programs vendored byte-identical into each
-      // repo's `.claude/hooks/` (ignored above), where a process exit IS the protocol. Their
-      // deny/allow cases run as `--self-test` from `packages/hookset/src/claude.test.ts`.
-      "packages/hookset/claude/**",
-      // oxmutate's sandbox: a copy of the project while the command runner or the type checker
-      // runs, removed after it. Linting it lints the project twice, mid-copy.
-      "**/.oxmutate-tmp/**",
-      "**/dist/**",
-      "**/.next/**",
-      "**/.source/**",
-      "**/.turbo/**",
-      // `vercel pull`/`vercel build` write here, at the REPO ROOT now that the Vercel
-      // project deploys from the root. It is Vercel's generated Build Output API tree
-      // (bundled launchers, vendored CommonJS), it is gitignored, and linting it buries
-      // real findings under hundreds of errors from code nobody here wrote.
-      "**/.vercel/**",
-      "**/node_modules/**",
-      "**/coverage/**",
-      "**/.dev-fixtures/**",
-      // B4's generated entry-point fixtures and their esbuild output. `benchmarks/.gitignore`
-      // already excludes them from git, but a flat config does not read a nested `.gitignore`,
-      // so without this line `npm run bench` followed by `npm run lint` fails on a file the
-      // benchmark wrote. Both commands are in CONTRIBUTING; the order between them was not.
-      "benchmarks/.fixtures/**",
-      ".sdlc/research/issues/**",
-      // oxmutate M0 spike and Vitest probe: the exact harnesses that produced the numbers in
-      // .sdlc/intents/oxmutate/m0-results.md, kept as evidence and re-runnable through
-      // m0/reproduce.sh. Linting it to the product rules would change the code the
-      // measurement ran; the product package (M1) is linted like every other.
-      ".sdlc/intents/oxmutate/m0/**",
-      // native-engine M0, for the same reason: the harness and fixture behind the numbers in
-      // .sdlc/intents/native-engine/spec.md, re-runnable through m0/reproduce.sh. The fixture is
-      // a migrate input (bare `vi`, `jest`, `require`) on purpose, so no rule set fits it.
-      ".sdlc/intents/native-engine/m0/**",
-      // oxmutate SC8 head-to-head harness, for the same reason: the exact scripts behind the runs
-      // in .sdlc/intents/oxmutate/sc8/RUNS.md. The ledger generator, scripts/sc8-ledger.mjs, is linted.
-      ".sdlc/intents/oxmutate/sc8/harness/**",
-      "apps/*/next-env.d.ts",
-      // Vendored upstream test suites (compat-oracle C6). They are the hosts' own
-      // files, unmodified except one import specifier, and are graded, never linted:
-      // "fixing" them would grade our reading of the host instead of the host.
-      "packages/*/vendor/**",
-    ],
-  },
-  {
-    files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
-    plugins: { "@typescript-eslint": tsPlugin },
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: { ecmaFeatures: { jsx: true } },
-    },
-  },
+/** Off for ports graded by the incumbent's own suite: they keep the incumbent's shape. */
+const PORTED: Rules = {
+  "maintainability/consistent-function-scoping": "off",
+  "maintainability/cognitive-complexity": "off",
+  "maintainability/identical-functions": "off",
+  "maintainability/nested-complexity-hotspots": "off",
+  "maintainability/max-parameters": "off",
+  "maintainability/no-missing-error-context": "off",
+  "reliability/no-missing-error-context": "off",
+  "maintainability/no-unhandled-promise": "off",
+  "reliability/no-unhandled-promise": "off",
+  "reliability/no-unsafe-type-narrowing": "off",
+  "secure-coding/detect-object-injection": "off",
+  "secure-coding/no-improper-type-validation": "off",
+  "conventions/no-magic-numbers": "off",
+  "operability/no-process-exit": "off",
+  "modernization/prefer-event-target": "off",
+  "import-next/exports-last": "off",
+  "import-next/consistent-type-specifier-style": "off",
+  "import-next/no-barrel-file": "off",
+  // The yargs port adds: its module shape (yargs' own `if/else if` chains, nested
+  // ternaries, empty catches that yargs documents as deliberate, a logger whose whole job
+  // is console.log/console.error, yargs-parser's flag regexes, cliui's RegExp built from
+  // a constant pattern, `new YError(msg)` where the message is the caller's).
+  "maintainability/no-lonely-if": "off",
+  "maintainability/no-nested-ternary": "off",
+  "maintainability/no-silent-errors": "off",
+  "reliability/no-silent-errors": "off",
+  "operability/no-console-log": "off",
+  "operability/no-debug-code-in-production": "off",
+  "secure-coding/no-redos-vulnerable-regex": "off",
+  "secure-coding/detect-non-literal-regexp": "off",
+  "maintainability/error-message": "off",
+  "reliability/error-message": "off",
+  // FP 17 — see the list above.
+  "conventions/consistent-existence-index-check": "off",
+};
 
-  // ── Everything, everywhere ────────────────────────────────────────────────
-  {
-    plugins: {
-      "secure-coding": secureCoding,
-      "node-security": nodeSecurity,
-      conventions,
-      "import-next": importNext,
-      maintainability,
-      modernization,
-      modularity,
-      operability,
-      reliability,
-      ...SURFACE,
-    },
-    rules: {
-      ...everyRule("secure-coding", secureCoding, {
-        off: OFF["secure-coding"],
-      }),
-      ...everyRule("node-security", nodeSecurity, {
-        off: OFF["node-security"],
-      }),
-      ...everyRule("conventions", conventions, {
-        off: OFF.conventions,
-        options: OPTIONS.conventions,
-      }),
-      ...everyRule("import-next", importNext, {
-        off: OFF["import-next"],
-        options: OPTIONS["import-next"],
-      }),
-      ...everyRule("maintainability", maintainability, {
-        off: OFF.maintainability,
-      }),
-      ...everyRule("modernization", modernization, { off: OFF.modernization }),
-      ...everyRule("modularity", modularity, { off: OFF.modularity }),
-      ...everyRule("operability", operability, { off: OFF.operability }),
-      ...everyRule("reliability", reliability, { off: OFF.reliability }),
-      ...Object.assign(
-        {},
-        ...Object.entries(SURFACE).map(([ns, plugin]) =>
-          everyRule(ns, plugin, { off: OFF[ns] }),
-        ),
+export default {
+  // Each plugin by the prefix its rules carry. `local` is ours: truepass's rules and the fast-check one.
+  jsPlugins: [
+    { name: "anthropic-security", specifier: "eslint-plugin-anthropic-security" },
+    { name: "browser-security", specifier: "eslint-plugin-browser-security" },
+    { name: "conventions", specifier: "eslint-plugin-conventions" },
+    { name: "drizzle-security", specifier: "eslint-plugin-drizzle-security" },
+    { name: "express-security", specifier: "eslint-plugin-express-security" },
+    { name: "gemini-security", specifier: "eslint-plugin-gemini-security" },
+    { name: "import-next", specifier: "eslint-plugin-import-next" },
+    { name: "jwt-security", specifier: "eslint-plugin-jwt-security" },
+    { name: "knex-security", specifier: "eslint-plugin-knex-security" },
+    { name: "lambda-security", specifier: "eslint-plugin-lambda-security" },
+    { name: "maintainability", specifier: "eslint-plugin-maintainability" },
+    { name: "mcp-sdk-security", specifier: "eslint-plugin-mcp-sdk-security" },
+    { name: "modernization", specifier: "eslint-plugin-modernization" },
+    { name: "modularity", specifier: "eslint-plugin-modularity" },
+    { name: "mongodb-security", specifier: "eslint-plugin-mongodb-security" },
+    { name: "mysql-security", specifier: "eslint-plugin-mysql-security" },
+    { name: "nestjs-security", specifier: "eslint-plugin-nestjs-security" },
+    { name: "node-security", specifier: "eslint-plugin-node-security" },
+    { name: "openai-security", specifier: "eslint-plugin-openai-security" },
+    { name: "operability", specifier: "eslint-plugin-operability" },
+    { name: "postgresql-security", specifier: "eslint-plugin-postgresql-security" },
+    { name: "prisma-security", specifier: "eslint-plugin-prisma-security" },
+    { name: "react-a11y", specifier: "eslint-plugin-react-a11y" },
+    { name: "react-features", specifier: "eslint-plugin-react-features" },
+    { name: "reliability", specifier: "eslint-plugin-reliability" },
+    { name: "secure-coding", specifier: "eslint-plugin-secure-coding" },
+    { name: "sequelize-security", specifier: "eslint-plugin-sequelize-security" },
+    { name: "sqlite-security", specifier: "eslint-plugin-sqlite-security" },
+    { name: "supabase-security", specifier: "eslint-plugin-supabase-security" },
+    { name: "typeorm-security", specifier: "eslint-plugin-typeorm-security" },
+    { name: "vercel-ai-security", specifier: "eslint-plugin-vercel-ai-security" },
+    { name: "truepass", specifier: "./scripts/oxlint-plugin.mjs" },
+  ],
+  settings: {
+    // Oxlint hands a plugin no parser, and import-next reads what an imported file exports with one:
+    // without this it finds nothing and says nothing. JavaScript only, which is what it read under
+    // ESLint; over TypeScript it calls `export *` beside a local override a duplicate export.
+    "import/parsers": { "@typescript-eslint/parser": [".js", ".mjs", ".cjs"] },
+  },
+  ignorePatterns: [
+    // Agent worktrees are whole copies of this repo. Linting them lints every
+    // file twice and fails on whatever a stale copy still contains.
+    ".claude/**",
+    // hookset's Claude hook pack: standalone hook programs vendored byte-identical into each
+    // repo's `.claude/hooks/` (ignored above), where a process exit IS the protocol. Their
+    // deny/allow cases run as `--self-test` from `packages/hookset/src/claude.test.ts`.
+    "packages/hookset/claude/**",
+    // oxmutate's sandbox: a copy of the project while the command runner or the type checker
+    // runs, removed after it. Linting it lints the project twice, mid-copy.
+    "**/.oxmutate-tmp/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/.source/**",
+    "**/.turbo/**",
+    // `vercel pull`/`vercel build` write here, at the REPO ROOT now that the Vercel
+    // project deploys from the root. It is Vercel's generated Build Output API tree
+    // (bundled launchers, vendored CommonJS), it is gitignored, and linting it buries
+    // real findings under hundreds of errors from code nobody here wrote.
+    "**/.vercel/**",
+    "**/node_modules/**",
+    "**/coverage/**",
+    "**/.dev-fixtures/**",
+    // B4's generated entry-point fixtures and their esbuild output. `benchmarks/.gitignore`
+    // already excludes them from git, but a flat config does not read a nested `.gitignore`,
+    // so without this line `npm run bench` followed by `npm run lint` fails on a file the
+    // benchmark wrote. Both commands are in CONTRIBUTING; the order between them was not.
+    "benchmarks/.fixtures/**",
+    ".sdlc/research/issues/**",
+    // oxmutate M0 spike and Vitest probe: the exact harnesses that produced the numbers in
+    // .sdlc/intents/oxmutate/m0-results.md, kept as evidence and re-runnable through
+    // m0/reproduce.sh. Linting it to the product rules would change the code the
+    // measurement ran; the product package (M1) is linted like every other.
+    ".sdlc/intents/oxmutate/m0/**",
+    // native-engine M0, for the same reason: the harness and fixture behind the numbers in
+    // .sdlc/intents/native-engine/spec.md, re-runnable through m0/reproduce.sh. The fixture is
+    // a migrate input (bare `vi`, `jest`, `require`) on purpose, so no rule set fits it.
+    ".sdlc/intents/native-engine/m0/**",
+    // oxmutate SC8 head-to-head harness, for the same reason: the exact scripts behind the runs
+    // in .sdlc/intents/oxmutate/sc8/RUNS.md. The ledger generator, scripts/sc8-ledger.mjs, is linted.
+    ".sdlc/intents/oxmutate/sc8/harness/**",
+    "apps/*/next-env.d.ts",
+    // Vendored upstream test suites (compat-oracle C6). They are the hosts' own
+    // files, unmodified except one import specifier, and are graded, never linted:
+    // "fixing" them would grade our reading of the host instead of the host.
+    "packages/*/vendor/**",
+  ],
+
+  rules: {
+    // Terminal packages match ANSI and C0 escapes on purpose.
+    "no-control-regex": "off",
+    // contractdiff lints Spectral and Redocly rulesets, whose rules have a `then:` key.
+    "unicorn/no-thenable": "off",
+    // Ports graded by the incumbent's own suite keep the incumbent's shape (commander, yargs, chalk).
+    "no-this-alias": "off",
+    "unicorn/no-new-array": "off",
+    "typescript/no-unsafe-declaration-merging": "off",
+    // Vitest reads a hook's fixtures from a destructured first parameter, which is often empty.
+    "no-empty-pattern": "off",
+    // 47 dead imports and locals across ~15 packages, and three style rules; removing them touches
+    // published sources, so it lands as its own change. Turn these back on when it does.
+    "no-unused-vars": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+
+    // ── Every Interlace rule, everywhere ──
+    ...everyRule("secure-coding", secureCoding, {
+      off: OFF["secure-coding"],
+    }),
+    ...everyRule("node-security", nodeSecurity, {
+      off: OFF["node-security"],
+    }),
+    ...everyRule("conventions", conventions, {
+      off: OFF.conventions,
+      options: OPTIONS.conventions,
+    }),
+    ...everyRule("import-next", importNext, {
+      off: OFF["import-next"],
+      options: OPTIONS["import-next"],
+    }),
+    ...everyRule("maintainability", maintainability, {
+      off: OFF.maintainability,
+    }),
+    ...everyRule("modernization", modernization, { off: OFF.modernization }),
+    ...everyRule("modularity", modularity, { off: OFF.modularity }),
+    ...everyRule("operability", operability, { off: OFF.operability }),
+    ...everyRule("reliability", reliability, { off: OFF.reliability }),
+    ...Object.assign(
+      {},
+      ...Object.entries(SURFACE).map(([ns, plugin]) =>
+        everyRule(ns, plugin, { off: OFF[ns] }),
       ),
-    },
+    ),
+  },
+  overrides: [
+  {
+    // Tests build sparse arrays, setters and optional chains to exercise exactly those edges.
+    files: ["**/*.test.ts", "**/*.test.mts", "**/*.test.tsx", "**/*.test.js", "**/*.test.mjs"],
+    rules: { "no-sparse-arrays": "off", "no-setter-return": "off", "no-unsafe-optional-chaining": "off" },
   },
 
   // ── React, docs app only ──────────────────────────────────────────────────
   // .ts as well as .tsx: custom hooks live in plain .ts files.
   {
     files: BROWSER_FILES,
-    plugins: { "react-a11y": reactA11y, "react-features": reactFeatures },
     rules: {
       ...everyRule("react-a11y", reactA11y, { off: OFF["react-a11y"] }),
       ...everyRule("react-features", reactFeatures, {
@@ -283,7 +363,6 @@ export default [
   // and that is exactly the surface this plugin grades.
   {
     files: BROWSER_FILES,
-    plugins: { "browser-security": browserSecurity },
     rules: {
       ...everyRule("browser-security", browserSecurity, {
         off: OFF["browser-security"],
@@ -299,7 +378,7 @@ export default [
       // Loaded by fumadocs-mdx as an app's source.config — the default export is its contract.
       "apps/docs-chassis/src/source-config.mjs",
       "**/*.config.{js,mjs,ts,mts}",
-      "eslint.config.mjs",
+      "oxlint.config.mts",
       "commitlint.config.mjs",
     ],
     rules: { "import-next/no-default-export": "off" },
@@ -345,11 +424,10 @@ export default [
   },
   {
     // truepass, dogfooded: focused, unexplained-skip, fixed-sleep and retried tests, at error
-    // like every other rule. The findings that predate it sit in eslint-suppressions.json, a
-    // per-file count ESLint enforces: a new finding fails, and a fixed one fails until
-    // `npm run lint:prune` drops it, so the counts only go down. Built from dist, so `npm run
-    // lint` builds truepass first.
-    ...truepass.recommended,
+    // like every other rule. The findings that predate it carry a disable with a reason on their
+    // own line: a new finding fails, and so does a disable whose finding is gone, so the count
+    // only goes down. Built from dist, so `npm run lint` builds truepass first.
+    rules: truepass.recommended.rules,
     files: ["**/*.test.{ts,tsx,mts,cts,mjs,js}", "**/vitest.config.{ts,mts}", "**/vitest.*.config.{ts,mts}", "**/playwright.config.ts"],
   },
   {
@@ -359,7 +437,7 @@ export default [
     files: ["**/*.ts", "**/*.mts"],
     rules: {
       "import-next/no-namespace": ["error", { ignore: ["fast-check"] }],
-      "no-restricted-syntax": [
+      "truepass/no-restricted-syntax": [
         "error",
         {
           selector: "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
@@ -381,7 +459,7 @@ export default [
   },
   {
     // The lint config imports every plugin by design.
-    files: ["eslint.config.mjs"],
+    files: ["oxlint.config.mts"],
     rules: { "import-next/max-dependencies": "off" },
   },
   {
@@ -765,7 +843,6 @@ export default [
     rules: {
       "node-security/no-dynamic-dependency-loading": "off",
       "node-security/no-dynamic-require": "off",
-      "performance/no-await-in-loop": "off",
       "reliability/no-await-in-loop": "off",
       "maintainability/no-missing-error-context": "off",
       "reliability/no-missing-error-context": "off",
@@ -779,7 +856,6 @@ export default [
     // another's.
     files: ["packages/burgee/src/mcp.ts"],
     rules: {
-      "performance/no-await-in-loop": "off",
       "reliability/no-await-in-loop": "off",
     },
   },
@@ -789,7 +865,6 @@ export default [
     // is the contract, not an oversight.
     files: ["packages/burgee/src/manifest.ts"],
     rules: {
-      "performance/no-await-in-loop": "off",
       "reliability/no-await-in-loop": "off",
     },
   },
@@ -969,13 +1044,18 @@ export default [
       "packages/linegauge/src/slice.ts",
       "packages/flagstaff/src/boxen.ts",
       "packages/flagstaff/src/cli-table3.ts",
+    ],
+    rules: PORTED,
+  },
+  {
+    files: [
       // controlroom/ink is ink 6.8 on React's own reconciler, graded by ink's own suite (576 of
       // 584 cases) and by @inkjs/ui's (103 / 103) through `compat-oracle`. Its flexbox subset
       // is yoga's `CalculateLayout` step for step — the long layout pass, yoga's eight-argument
       // calls, edges indexed 0–3 — and its key decoder is ink's tables of sequences and kitty
       // code points; reshaping either to satisfy a rule would change the cells and keys those
       // suites compare. The same structural rules are off for the same reason. Tests are not.
-      "packages/controlroom/src/ink/!(*.test).ts",
+      "packages/controlroom/src/ink/*.ts",
       // seniority/dotenv is dotenv 18.0.5 ported from `lib/main.js`, `config.js`, `cli.js` and
       // `lib/spawn-command.js`, graded by dotenv's own suite (179 / 179). `parseFast` is
       // upstream's character scanner with its index arithmetic as written, `configDotenv` its
@@ -983,44 +1063,11 @@ export default [
       // forwarding; the debug and injected lines are on the console streams the suite stubs.
       // `seniority/dotenv/config` exports nothing because `dotenv/config` exports nothing.
       // Tests are not exempt.
-      "packages/seniority/src/dotenv!(*.test).ts",
+      "packages/seniority/src/dotenv*.ts",
     ],
-    rules: {
-      "maintainability/consistent-function-scoping": "off",
-      "maintainability/cognitive-complexity": "off",
-      "maintainability/identical-functions": "off",
-      "maintainability/nested-complexity-hotspots": "off",
-      "maintainability/max-parameters": "off",
-      "maintainability/no-missing-error-context": "off",
-      "reliability/no-missing-error-context": "off",
-      "maintainability/no-unhandled-promise": "off",
-      "reliability/no-unhandled-promise": "off",
-      "reliability/no-unsafe-type-narrowing": "off",
-      "secure-coding/detect-object-injection": "off",
-      "secure-coding/no-improper-type-validation": "off",
-      "conventions/no-magic-numbers": "off",
-      "operability/no-process-exit": "off",
-      "modernization/prefer-event-target": "off",
-      "import-next/exports-last": "off",
-      "import-next/consistent-type-specifier-style": "off",
-      "import-next/no-barrel-file": "off",
-      // The yargs port adds: its module shape (yargs' own `if/else if` chains, nested
-      // ternaries, empty catches that yargs documents as deliberate, a logger whose whole job
-      // is console.log/console.error, yargs-parser's flag regexes, cliui's RegExp built from
-      // a constant pattern, `new YError(msg)` where the message is the caller's).
-      "maintainability/no-lonely-if": "off",
-      "maintainability/no-nested-ternary": "off",
-      "maintainability/no-silent-errors": "off",
-      "reliability/no-silent-errors": "off",
-      "operability/no-console-log": "off",
-      "operability/no-debug-code-in-production": "off",
-      "secure-coding/no-redos-vulnerable-regex": "off",
-      "secure-coding/detect-non-literal-regexp": "off",
-      "maintainability/error-message": "off",
-      "reliability/error-message": "off",
-      // FP 17 — see the list above.
-      "conventions/consistent-existence-index-check": "off",
-    },
+    // Oxlint has no `!(…)` in a glob.
+    excludeFiles: ["**/*.test.ts"],
+    rules: PORTED,
   },
   {
     // `import yargs from 'burgee/yargs'` is the drop-in: yargs' entry is a default export
@@ -1127,7 +1174,6 @@ export default [
     ],
     rules: {
       "reliability/no-unsafe-type-narrowing": "off",
-      "secure-coding/no-unsafe-type-assertion": "off",
     },
   },
 
@@ -1351,4 +1397,11 @@ export default [
     files: ["**/*.config.{js,mjs,ts,mts}", "benchmarks/fixtures/**", "examples/plugins/**"],
     rules: { "import-next/no-anonymous-default-export": "off" },
   },
-];
+  {
+    // `vitest.config.ts` is the tool's own name for its file. An override, because Oxlint passes
+    // options on as JSON and the rule takes a pattern only as a RegExp.
+    files: ["**/*.config.{js,mjs,ts,mts}"],
+    rules: { "conventions/filename-case": "off" },
+  },
+  ],
+};

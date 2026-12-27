@@ -261,6 +261,7 @@ describe('after the run', () => {
       try {
         const result = await run(process.execPath, ['-e', '0'], { runtime, timeout: deadline });
         expect(result.timedOut).toBe(false);
+        // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
         await new Promise((resolve) => setTimeout(resolve, deadline + 100));
         expect(kill).not.toHaveBeenCalled();
       } finally {

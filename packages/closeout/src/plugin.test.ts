@@ -133,6 +133,7 @@ describe("a plugin's handler and terminal restore", () => {
           run: async () => {
             // A real flush yields. Sorting the *calls* without sequencing the *phases* would
             // put the restore in this gap, which is the same bug with tidier bookkeeping.
+            // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
             await new Promise<void>((resolve) => { setTimeout(resolve, 5); });
             log.push('acme:drain');
           },

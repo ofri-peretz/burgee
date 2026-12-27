@@ -180,6 +180,7 @@ export const program = defineProgram({ name: 'devdemo', description: 'the dev-lo
     global.__devGen = 0;
     const io = rpc();
     const handle = dev({ entry, input: io.input, output: io.output, log: { write: () => undefined }, watch: false });
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((ok) => setTimeout(ok, 5));
     await Promise.all([handle.ready, handle.reload(), handle.reload()]);
     expect(trace).toEqual(['start 1', 'end 1', 'start 2', 'end 2', 'start 3', 'end 3']);

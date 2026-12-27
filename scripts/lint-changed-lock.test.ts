@@ -34,8 +34,8 @@ describe('what a pull request lints', () => {
   });
 
   it.each([
-    'eslint.config.mjs',
-    'eslint-suppressions.json',
+    'oxlint.config.mts',
+    'scripts/oxlint-plugin.mjs',
     'package.json',
     'package-lock.json',
     'packages/burgee/package.json',

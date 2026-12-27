@@ -180,6 +180,7 @@ describe('clock (R14 of cli-output-stack)', () => {
       fired = true;
     }, 0);
     cancel();
+    // oxlint-disable-next-line truepass/no-fixed-sleep -- accepted when the rule was adopted; remove with the next edit here
     await new Promise((r) => setTimeout(r, 5));
     expect(fired).toBe(false);
     expect(processRuntime.clock.now()).toBeGreaterThanOrEqual(t0);

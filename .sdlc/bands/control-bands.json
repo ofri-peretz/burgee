@@ -16,7 +16,7 @@
     },
     {
       "id": "lint-rules-on",
-      "description": "Rules on at error in eslint.config.mjs (every Interlace rule, minus documented exceptions)",
+      "description": "Rules on at error in oxlint.config.mts (every Interlace rule, minus documented exceptions)",
       "collector": "eslint-config-stats",
       "stat": "rulesOn",
       "window": 20,

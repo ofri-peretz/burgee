@@ -23,7 +23,7 @@
     "bench": "tsx run.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "lint": "eslint ."
+    "lint": "cd .. && oxlint --deny-warnings benchmarks"
   },
   "dependencies": {
     "bellpull": "^2.0.0",

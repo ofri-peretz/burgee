@@ -50,7 +50,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "coverage": "vitest run --coverage.enabled",
-    "lint": "cd ../.. && eslint packages/controlroom/src --max-warnings 0"
+    "lint": "cd ../.. && oxlint --deny-warnings packages/controlroom/src"
   },
   "repository": {
     "type": "git",

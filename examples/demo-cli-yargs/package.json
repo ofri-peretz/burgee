@@ -19,7 +19,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src"
+    "lint": "cd ../.. && oxlint --deny-warnings examples/demo-cli-yargs/src"
   },
   "dependencies": {
     "burgee": "*",

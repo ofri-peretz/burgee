@@ -48,8 +48,8 @@
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/eslint.config.mjs",
-        "$TURBO_ROOT$/eslint-suppressions.json"
+        "$TURBO_ROOT$/oxlint.config.mts",
+        "$TURBO_ROOT$/scripts/oxlint-plugin.mjs"
       ],
       "outputs": []
     },

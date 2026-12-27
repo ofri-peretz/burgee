@@ -13,7 +13,7 @@
  * either fail or be edited to pass, so the design gate restated it to a ratchet
  * (D-20261025-burgee-umbrella-design-accepted), and this is that ratchet:
  *
- *   1. ESLint resolves its own config for every non-test file under `packages/*\/src/`, and the
+ *   1. The config is resolved, overrides included, for every non-test file under `packages/*\/src/`, and the
  *      rules it leaves `off` for at least one of them are counted. That count is pinned as
  *      {@link CEILING}, and it may only fall. Resolved rather than grepped, because the root
  *      config computes its rule table (`everyRule`), and a textual count of `"off"` would miss
@@ -32,19 +32,18 @@ import { createRequire } from 'node:module';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ESLint, type Linter } from 'eslint';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const CONFIG = join(ROOT, 'eslint.config.mjs');
+const CONFIG = join(ROOT, 'oxlint.config.mts');
 
 /**
- * The distinct rules ESLint leaves `off` for at least one runtime source file: 50 when this lock
+ * The distinct plugin rules the config leaves `off` for at least one runtime source file: 50 when this lock
  * was written, 2026-10-26, proven red from a ceiling of 0 first (D-20261026-disabled-rule-ceiling).
  * Only ever lowered.
  */
-const CEILING = 48;
+const CEILING = 47;
 
 /** The criterion's first half. */
 const MIN_INTERLACE_PLUGINS = 9;
@@ -58,22 +57,31 @@ const runtimeFiles = (): string[] =>
     .split('\0')
     .filter(isRuntime);
 
-const isOff = (entry: Linter.RuleEntry | undefined): boolean => {
-  const severity = Array.isArray(entry) ? entry[0] : entry;
-  return severity === 0 || severity === 'off';
-};
+type Severity = string | number | readonly unknown[];
+interface OxlintConfig {
+  jsPlugins: { name: string }[];
+  rules: Record<string, Severity>;
+  overrides: { files: string[]; excludeFiles?: string[]; rules?: Record<string, Severity> }[];
+}
 
-/** Rule id → how many runtime files it is off for. */
-async function disabledRules(files: readonly string[]): Promise<Map<string, number>> {
-  const eslint = new ESLint({ cwd: ROOT });
-  const configs = (await Promise.all(files.map(async (file) => await eslint.calculateConfigForFile(join(ROOT, file))))) as (Linter.Config | undefined)[];
+const isOff = (entry: Severity): boolean => ['off', 0].includes((Array.isArray(entry) ? entry[0] : entry) as string | number);
+
+const reaches = (globs: readonly string[], file: string): boolean => globs.some((glob) => posix.matchesGlob(file, glob));
+
+/** Plugin rule id → how many runtime files it is off for: the base table, then each matching override in order. */
+function disabledRules(config: OxlintConfig, files: readonly string[]): Map<string, number> {
+  const plugins = new Set(config.jsPlugins.map(({ name }) => name));
   const off = new Map<string, number>();
-  for (const config of configs) for (const [id, entry] of Object.entries(config?.rules ?? {})) if (isOff(entry)) off.set(id, (off.get(id) ?? 0) + 1);
+  for (const file of files) {
+    const layers = config.overrides.filter((o) => reaches(o.files, file) && !reaches(o.excludeFiles ?? [], file));
+    const rules = Object.assign({}, config.rules, ...layers.map((o) => o.rules)) as Record<string, Severity>;
+    for (const [id, entry] of Object.entries(rules)) if (plugins.has(id.split('/', 1)[0] ?? '') && isOff(entry)) off.set(id, (off.get(id) ?? 0) + 1);
+  }
   return off;
 }
 
-// ── The source of eslint.config.mjs, read as a program ──────────────────────
-const source = (): ts.SourceFile => ts.createSourceFile(CONFIG, readFileSync(CONFIG, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+// ── The source of oxlint.config.mts, read as a program ──────────────────────
+const source = (): ts.SourceFile => ts.createSourceFile(CONFIG, readFileSync(CONFIG, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 
 const propertyNamed = (o: ts.ObjectLiteralExpression, name: string): ts.PropertyAssignment | undefined =>
   o.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) && p.name.text === name);
@@ -160,7 +168,8 @@ describe('disabled rules in runtime source only fall (burgee criterion 4)', () =
   let off = new Map<string, number>();
 
   beforeAll(async () => {
-    off = await disabledRules(files);
+    const { default: config } = (await import('../oxlint.config.mts')) as { default: OxlintConfig };
+    off = disabledRules(config, files);
   }, 120_000);
 
   it('reads the runtime source it is about', () => {
@@ -181,7 +190,7 @@ describe('disabled rules in runtime source only fall (burgee criterion 4)', () =
     const sf = source();
     const silent = blocks(sf)
       .filter((b) => b.offs.length > 0 && files.some((f) => b.files.some((g) => posix.matchesGlob(f, g))) && !b.commented)
-      .map((b) => `eslint.config.mjs:${String(b.line)} turns off ${b.offs.join(', ')} with no comment saying why`);
+      .map((b) => `oxlint.config.mts:${String(b.line)} turns off ${b.offs.join(', ')} with no comment saying why`);
     const unreasoned = offTable(sf)
       .filter((e) => (e.reason ?? '').trim() === '')
       .map((e) => `OFF › ${e.rule} has no reason`);
