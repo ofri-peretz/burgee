@@ -44,6 +44,7 @@ on:
       - OSV · lockfile vulnerabilities
       - OpenSSF Scorecard
       - Quality (Full)
+      - ringosec fix
       - Runtime smoke · bun, deno
       - Scheduled Release
       - Verification Scorecard

@@ -160,6 +160,8 @@ PRs), and `Require provedone receipts` in the six others.
 | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
 | [`codeql.yml`](./codeql.yml)       | CodeQL on the promote gate and weekly                                                                                |
 | [`scorecard.yml`](./scorecard.yml) | OpenSSF Scorecard on push to main and weekly; SARIF to Code scanning, results published so the README badge resolves |
+| [`ringosec.yml`](./ringosec.yml)   | Ringo scan of the JS and TS code on each PR; warnings only, never fails on a finding                                 |
+| [`ringosec-fix.yml`](./ringosec-fix.yml)| Weekly dependency fix by Ringo, dry run: prints the PR it would open                                                 |
 
 ## Dependencies
 
