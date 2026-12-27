@@ -1,0 +1,11 @@
+# Planted to prove Fast checks goes red; removed in the next commit. Names ANTHROPIC_API_KEY, uses no secret.
+name: planted trigger proof
+on: issue_comment
+permissions: {}
+jobs:
+  never:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: 'true'
