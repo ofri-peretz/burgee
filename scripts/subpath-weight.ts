@@ -126,16 +126,17 @@ function exportsOf(specifier: string): string[] {
 
 // One esbuild service for every bundle: a new esbuild process per export (about six hundred) and
 // its chunk and metafile files on disk took over two minutes on a machine whose endpoint scanner
-// inspects every process start and every new file. buildSync reuses one child, and write: false
-// keeps the output in memory.
+// inspects every process start and every new file. The service is one child, and write: false keeps
+// the output in memory. The bundles are built side by side: one at a time, 29s of CPU took
+// 244s of wall time at load 180 (2026-12-28), past the pre-push hook's four minutes.
 const esbuild = createRequire(import.meta.url)(resolvePackage('esbuild').dir) as typeof import('esbuild');
 
 /** Bundle one fixture and return its initial load: the entry chunk and everything it statically imports. */
-function bundled(stem: string, source: string): number {
+async function bundled(stem: string, source: string): Promise<number> {
   mkdirSync(SCRATCH, { recursive: true });
   const file = join(SCRATCH, `${stem}.mjs`);
   writeFileSync(file, source);
-  const { metafile } = esbuild.buildSync({
+  const { metafile } = await esbuild.build({
     entryPoints: [file],
     bundle: true,
     minify: true,
@@ -172,50 +173,47 @@ interface Row {
  * separately costs about six hundred esbuild runs and thirty seconds, and turns the column into
  * the thing a reader wants: **which symbol is cheap, which is expensive, and by how much.**
  */
-function measure(): Row[] {
-  const rows: Row[] = [];
-  for (const { pkg, subpaths } of surface()) {
-    for (const subpath of subpaths) {
-      const specifier = subpath === '.' ? pkg : `${pkg}/${subpath.slice(2)}`;
-      const names = exportsOf(specifier);
-      const stem = specifier.replaceAll('/', '__').replaceAll('@', '');
-      if (names.length === 0) {
-        // A side-effect entry — `seniority/dotenv/config`, as `dotenv/config` is — exports
-        // nothing, and importing it is the whole of using it. Its one row is that import, so it
-        // is priced rather than skipped: skipping is how it would have had no row at all.
-        const bytes = bundled(`${stem}--import`, `import ${JSON.stringify(specifier)};\n`);
-        rows.push({ pkg, specifier, names: 0, cheapest: { name: 'import', bytes }, dearest: { name: 'import', bytes }, all: bytes });
-        continue;
-      }
-      const each = names.toSorted().map((name, i) => ({
-        name,
-        bytes: bundled(
-          `${stem}--${String(i)}`,
-          name === 'default'
-            ? `import x from ${JSON.stringify(specifier)};\nexport default x;\n`
-            : `import { ${name} } from ${JSON.stringify(specifier)};\nexport { ${name} };\n`,
-        ),
-      }));
-      const sorted = each.toSorted((a, b) => a.bytes - b.bytes);
-      rows.push({
-        pkg,
-        specifier,
-        names: names.length,
-        cheapest: sorted[0] as { name: string; bytes: number },
-        dearest: sorted.at(-1) as { name: string; bytes: number },
-        // `export *` does **not** re-export `default` — that is the spec, and it read
-        // `burgee/meow` (whose only export is a default) as **0 bytes**. The default is named
-        // explicitly when the module has one, or the ceiling is a hole exactly where a façade's
-        // whole surface lives.
-        all: bundled(
-          `${stem}--all`,
-          `export * from ${JSON.stringify(specifier)};\n${names.includes('default') ? `export { default } from ${JSON.stringify(specifier)};\n` : ''}`,
-        ),
-      });
-    }
+async function measured(pkg: string, subpath: string): Promise<Row> {
+  const specifier = subpath === '.' ? pkg : `${pkg}/${subpath.slice(2)}`;
+  const names = exportsOf(specifier);
+  const stem = specifier.replaceAll('/', '__').replaceAll('@', '');
+  if (names.length === 0) {
+    // A side-effect entry — `seniority/dotenv/config`, as `dotenv/config` is — exports
+    // nothing, and importing it is the whole of using it. Its one row is that import, so it
+    // is priced rather than skipped: skipping is how it would have had no row at all.
+    const bytes = await bundled(`${stem}--import`, `import ${JSON.stringify(specifier)};\n`);
+    return { pkg, specifier, names: 0, cheapest: { name: 'import', bytes }, dearest: { name: 'import', bytes }, all: bytes };
   }
-  return rows;
+  const each = names.toSorted().map(async (name, i) => ({
+    name,
+    bytes: await bundled(
+      `${stem}--${String(i)}`,
+      name === 'default'
+        ? `import x from ${JSON.stringify(specifier)};\nexport default x;\n`
+        : `import { ${name} } from ${JSON.stringify(specifier)};\nexport { ${name} };\n`,
+    ),
+  }));
+  // `export *` does **not** re-export `default` — that is the spec, and it read
+  // `burgee/meow` (whose only export is a default) as **0 bytes**. The default is named
+  // explicitly when the module has one, or the ceiling is a hole exactly where a façade's
+  // whole surface lives.
+  const all = bundled(
+    `${stem}--all`,
+    `export * from ${JSON.stringify(specifier)};\n${names.includes('default') ? `export { default } from ${JSON.stringify(specifier)};\n` : ''}`,
+  );
+  const sorted = (await Promise.all(each)).toSorted((a, b) => a.bytes - b.bytes);
+  return {
+    pkg,
+    specifier,
+    names: names.length,
+    cheapest: sorted[0] as { name: string; bytes: number },
+    dearest: sorted.at(-1) as { name: string; bytes: number },
+    all: await all,
+  };
 }
+
+const measure = (): Promise<Row[]> =>
+  Promise.all(surface().flatMap(({ pkg, subpaths }) => subpaths.map((subpath) => measured(pkg, subpath))));
 
 const num = (n: number): string => n.toLocaleString('en-US');
 
@@ -290,12 +288,12 @@ export function staleRows(committed: string, fresh: string): string[] {
   return out;
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const check = process.argv.includes('--check');
   rmSync(SCRATCH, { recursive: true, force: true });
   let text: string;
   try {
-    text = page(measure());
+    text = page(await measure());
   } finally {
     rmSync(SCRATCH, { recursive: true, force: true });
   }
@@ -315,4 +313,9 @@ function main(): void {
   process.exitCode = 1;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
