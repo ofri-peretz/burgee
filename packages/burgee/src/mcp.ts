@@ -190,7 +190,7 @@ function positionalArgs(node: CommandNode, args: Record<string, unknown>): strin
       if (s.default === undefined) throw new Error(`"${s.name}" has no default and comes before an argument the call gave: pass it too`);
       out.push(s.default);
     }
-    const words = Array.isArray(value) ? value.map(String) : [String(value)];
+    const words = [value].flat().map(String);
     // The command line would read it as an option: "--yes" given as a file name turned `yes` on.
     if (words.some((word) => /^-./.test(word))) throw new Error(`"${a.name}" must not start with "-"`);
     out.push(...words);
