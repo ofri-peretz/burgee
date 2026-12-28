@@ -102,9 +102,20 @@ npx() { echo CALLED-TURBO; exit 3; }
   });
 });
 
+/** The turbo filters the script prints for one half of the docs sites. */
+const filters = (id: string): string => spawnSync(process.execPath, [join(ROOT, 'scripts/ci-shards.mjs'), 'sites', id], { encoding: 'utf8' }).stdout;
+
+/** What a workflow step's script asks npx to run. */
+const calls = (run: string): string[] => {
+  const script = join(scratchDir('ci-sites-step-'), 'step.sh');
+  writeFileSync(script, `npx() { echo "$*"; }\n${run}`);
+  const r = spawnSync('bash', ['-e', script], { cwd: ROOT, encoding: 'utf8' });
+  expect(r.status, r.stderr).toBe(0);
+  return r.stdout.trim().split('\n');
+};
+
 describe('the shard script', () => {
   const apps = readdirSync(join(ROOT, 'apps')).map((dir) => (JSON.parse(read(`apps/${dir}/package.json`)) as { name: string }).name);
-  const filters = (id: string): string => spawnSync(process.execPath, [join(ROOT, 'scripts/ci-shards.mjs'), 'sites', id], { encoding: 'utf8' }).stdout;
 
   it('puts every docs app in the docs shard or the build job, about half in each', () => {
     const [docs, build] = [shard('sites', 'docs', apps), shard('sites', 'build', apps)];
@@ -122,13 +133,6 @@ describe('the shard script', () => {
     ['test', 'docs'],
     ['build', 'build'],
   ])('has the %s job build, typecheck and test the %s sites, with a Next.js cache of their own', (job, id) => {
-    const calls = (run: string): string[] => {
-      const script = join(scratchDir('ci-sites-step-'), 'step.sh');
-      writeFileSync(script, `npx() { echo "$*"; }\n${run}`);
-      const r = spawnSync('bash', ['-e', script], { cwd: ROOT, encoding: 'utf8' });
-      expect(r.status, r.stderr).toBe(0);
-      return r.stdout.trim().split('\n');
-    };
     const selected = filters(id);
     expect(calls(step(job, /turbo run build typecheck/u)!.run!)).toEqual([
       `turbo run build typecheck ${id === 'docs' ? selected : filters('docs').replaceAll('=', '=!')} --concurrency=4`,
