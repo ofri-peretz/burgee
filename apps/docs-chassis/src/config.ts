@@ -10,7 +10,7 @@
  * The JSON is imported, not read from disk: Next inlines it at build time, so a page that
  * renders on demand in a serverless function never needs a file the tracer did not ship.
  */
-import table from '../../../.github/vercel-apps.json';
+import table from '../../../.github/vercel-apps.json' with { type: 'json' };
 
 /** An app's facts as the table states them, except the Vercel project: what a built app needs. */
 export interface SiteRow {
