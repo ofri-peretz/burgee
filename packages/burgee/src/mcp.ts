@@ -163,7 +163,7 @@ function optionArgs(node: CommandNode, args: Record<string, unknown>, layered: b
     const value = args[name];
     if (value === undefined || value === null) continue;
     const flag = `--${kebab(name)}`;
-    if (spec.type !== 'boolean') out.push(flag, String(value));
+    if (spec.type !== 'boolean') out.push(`${flag}=${String(value)}`);
     else if (value === true) out.push(flag);
     else if (value === false && spec.negatable !== false && (layered || spec.default === true || spec.env !== undefined)) out.push(`--no-${kebab(name)}`);
   }
@@ -190,7 +190,10 @@ function positionalArgs(node: CommandNode, args: Record<string, unknown>): strin
       if (s.default === undefined) throw new Error(`"${s.name}" has no default and comes before an argument the call gave: pass it too`);
       out.push(s.default);
     }
-    out.push(...(Array.isArray(value) ? value.map(String) : [String(value)]));
+    const words = Array.isArray(value) ? value.map(String) : [String(value)];
+    // The command line would read it as an option: "--yes" given as a file name turned `yes` on.
+    if (words.some((word) => /^-./.test(word))) throw new Error(`"${a.name}" must not start with "-"`);
+    out.push(...words);
   }
   return out;
 }
@@ -524,15 +527,15 @@ async function serve(session: Session, input: NodeJS.ReadableStream): Promise<vo
 /** The request on one line. A blank line is none; a malformed one is answered here, and is none. */
 function requestOf(line: string, reply: Session['reply']): Request | undefined {
   if (line.trim() === '') return undefined;
-  let request: Request;
+  let request: Request | null;
   try {
-    request = JSON.parse(line) as Request;
+    request = JSON.parse(line) as Request | null;
   } catch {
     reply({ id: null, error: { code: JSON_RPC_INVALID_REQUEST, message: 'invalid JSON' } });
     return undefined;
   }
-  if (typeof request.method !== 'string') {
-    reply({ id: request.id ?? null, error: { code: JSON_RPC_INVALID_REQUEST, message: 'missing method' } });
+  if (typeof request?.method !== 'string') {
+    reply({ id: request?.id ?? null, error: { code: JSON_RPC_INVALID_REQUEST, message: 'missing method' } });
     return undefined;
   }
   return request;
