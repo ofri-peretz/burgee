@@ -62,7 +62,7 @@ jobs:
   #
   # Draft PRs without the label still skip every heavy job and the gate below, exactly as
   # before. Keep the five copies of the condition identical.
-  # Three runners (`scripts/ci-shards.mjs`): the docs apps, oxmutate, and everything else, which
+  # Three runners (`scripts/ci-shards.mjs`): half the docs sites, oxmutate, and everything else, which
   # keeps the name. On one, a run with nothing cached took about 390 s. `Quality (Full) Gate`
   # reads the three as one result.
   test:
@@ -86,6 +86,7 @@ jobs:
         with:
           turbo-cache-shard: ${{ matrix.shard != 'packages' && format('.{0}', matrix.shard) || '' }}
           next-cache: ${{ matrix.shard == 'docs' && 'if-needed' || 'false' }}
+          docs-sites: ${{ matrix.shard == 'docs' && 'docs' || '' }}
       # oxmutate's end-to-end tests drive its Rust core, which no `build` produces (it is per
       # platform, built in release.yml's matrix). Compiling it took 44 s of every full run, so the
       # binding built from the same sources is restored. No restore-keys: other sources, no hit.
@@ -95,6 +96,15 @@ jobs:
         with:
           path: packages/oxmutate/binding
           key: oxmutate-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/oxmutate/native/Cargo.lock', 'packages/oxmutate/native/Cargo.toml', 'packages/oxmutate/native/build.rs', 'packages/oxmutate/native/src/**', 'packages/oxmutate/scripts/copy-binding.mjs') }}
+      # A docs site's tests read its Next build. This shard and `Build (Turbo)` each built all 18, at
+      # the same time: 230 to 315 s here for 25 s of tests (2026-12-28). Now each site is built,
+      # typechecked and tested by one of the two. Every run, affected or not: `build` skips these.
+      - name: Build and typecheck this shard's docs sites
+        if: matrix.shard == 'docs'
+        run: |
+          sites=$(node scripts/ci-shards.mjs sites docs)
+          # shellcheck disable=SC2086 # one filter per word
+          npx turbo run build typecheck $sites --concurrency=4
       # This shard's suites of every workspace on a push, the merge queue, the weekly scan, a
       # dispatch, the `run-full-ci` label or a root change; on any other pull request, of each
       # workspace it changed and each that depends on one (`scripts/affected.mts`,
@@ -105,7 +115,7 @@ jobs:
       # among them lose the CPU: burgee's PowerShell completion case, about six seconds cold on a
       # runner, timed out at 45 s. Built first, the test run hits turbo's cache for every build
       # and runs the suites on a quiet machine. Four at a time, one per core: at turbo's default
-      # ten the runner died with exit 137 (see compat.yml). Only the docs shard builds the apps.
+      # ten the runner died with exit 137 (see compat.yml). The step above built the docs shard's sites.
       - name: Each affected workspace's suite
         env:
           SHARD: ${{ matrix.shard }}
@@ -132,7 +142,7 @@ jobs:
           while IFS= read -r n; do filters+=("--filter=$n"); done <<<"$names"
           case "$SHARD" in
             packages) npx turbo run build --filter='!./apps/*' --concurrency=4 ;;
-            docs) npx turbo run build --concurrency=4 ;;
+            docs) ;;
             oxmutate)
               npx turbo run build --filter='./packages/*' --concurrency=4
               # Required: without the core those tests skip, and a skipped gate is no gate.
@@ -200,9 +210,25 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           next-cache: if-needed
+          docs-sites: build
       # Both in one run: every workspace's typecheck waits for its build, so on a runner of its own
       # it built the 18 docs sites a second time (261 to 394 s with nothing cached, 2026-12-24).
-      - run: npx turbo run build typecheck --concurrency=4
+      # Everything but the sites the `docs` shard above builds and typechecks.
+      - name: Build and typecheck
+        run: |
+          elsewhere=$(node scripts/ci-shards.mjs sites docs)
+          # shellcheck disable=SC2086 # one filter per word
+          npx turbo run build typecheck ${elsewhere//=/=!} --concurrency=4
+      # After the builds, not beside them. Turbo replays a suite whose inputs did not change.
+      - name: The suites of the docs sites built here
+        env:
+          TRUEPASS_BUDGET_DEFER: ${{ runner.temp }}/case-budget
+        run: |
+          sites=$(node scripts/ci-shards.mjs sites build)
+          # shellcheck disable=SC2086 # one filter per word
+          npx turbo run test $sites --concurrency=4
+      - name: No test case over 5 s
+        run: npx tsx scripts/case-budget.ts "$RUNNER_TEMP/case-budget"
       # The published-artifact gate, on every PR. It ran only in the lint job, which is not
       # required, and at release: #828 grew seniority's tarball 14.6% and merged, and
       # release.yml then refused three main commits and held four 1.0.0s back. Here it feeds

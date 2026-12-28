@@ -103,10 +103,11 @@ describe("the gate runs where a PR cannot merge past it", () => {
   });
 
   // A typecheck job of its own built all 18 docs sites a second time.
-  it("typechecks every workspace in the same run as the build", () => {
+  it("typechecks every workspace in the same run as its build", () => {
     const workflow = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "quality-full.yml"), "utf8");
     const build = workflow.slice(workflow.indexOf("\n  build:"), workflow.indexOf("\n  coverage:"));
-    expect(build).toContain("npx turbo run build typecheck --concurrency=4");
+    expect(build).toContain("npx turbo run build typecheck ${elsewhere//=/=!} --concurrency=4");
+    expect(workflow).toContain("npx turbo run build typecheck $sites --concurrency=4");
     expect(workflow).not.toContain("\n  typecheck:");
   });
 });
