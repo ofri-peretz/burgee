@@ -232,10 +232,12 @@ jobs:
       # output is not 'false': when unsure, it is checked, and missing results fail the merge.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.grade.outputs.burgee != 'false'
-      - uses: ./.github/actions/setup
+      # Node alone, no `npm ci`: both scripts below import only this repo's own TypeScript, which
+      # `scripts/ts-source.mjs` lets Node run as it is. The install was 41 of this job's 53 seconds.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         if: needs.grade.outputs.burgee != 'false'
         with:
-          turbo-cache: "false"
+          node-version-file: .nvmrc
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.grade.outputs.burgee != 'false'
         with:
@@ -243,7 +245,7 @@ jobs:
           path: shards
       - name: One results file from the shards (every host, once)
         if: needs.grade.outputs.burgee != 'false'
-        run: npx --no tsx scripts/compat-shards.ts merge shards packages/compat-oracle/results.json
+        run: node --import ./scripts/ts-source.mjs scripts/compat-shards.ts merge shards packages/compat-oracle/results.json
       # The page went stale in silence once: `flagstaff/cli-table3` was graded 29 / 29 and
       # the published table went on saying `flagstaff/table` 0 / 29, because the number was
       # measured, merged, and never regenerated. `bench:page` has had this check since it
