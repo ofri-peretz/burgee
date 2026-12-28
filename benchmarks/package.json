@@ -21,7 +21,7 @@
   },
   "scripts": {
     "bench": "tsx run.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsrs -p tsconfig.json --noEmit",
     "test": "vitest run",
     "lint": "cd .. && oxlint --deny-warnings benchmarks"
   },

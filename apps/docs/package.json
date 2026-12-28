@@ -7,7 +7,7 @@
     "dev": "next dev --port 3100",
     "build": "next build --webpack",
     "start": "next start",
-    "typecheck": "fumadocs-mdx && next typegen && tsc --noEmit",
+    "typecheck": "fumadocs-mdx && next typegen && tsrs --noEmit",
     "postinstall": "fumadocs-mdx",
     "lint": "cd ../.. && oxlint --deny-warnings apps/docs/src",
     "test": "vitest run"

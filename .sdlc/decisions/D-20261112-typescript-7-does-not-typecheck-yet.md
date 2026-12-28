@@ -3,7 +3,7 @@ id: D-20261112-typescript-7-does-not-typecheck-yet
 subject: 'TypeScript 7 type-checks the repository five times faster than 6.0 and cannot build it. Should 7.0 run `typecheck` while 6.0 keeps the build?'
 taken: 'Taken by the owner, 2026-11-12, accepting the recommendation in intent typescript-matrix ("ok lets execute") on chore/typescript-matrix (#1533)'
 date: '2026-11-12'
-superseded_by: —
+superseded_by: D-20261228-tsrs-runs-the-type-checks
 ---
 
 **No. One compiler, the 6.0 line, runs the type-check, the emit, the build scripts and lint.
