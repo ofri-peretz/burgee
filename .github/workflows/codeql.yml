@@ -3,7 +3,8 @@ name: CodeQL
 
 # Static security analysis, ported from ofri-peretz/eslint. Runs on the
 # "promote" gate (non-draft PR or `run-full-ci` label), on every commit that
-# lands on main, and weekly. Findings land under Security → Code scanning.
+# lands on main, and nightly. Tests are scanned at night only; a new alert fails that run
+# and nightly-report.yml opens an issue. Findings land under Security → Code scanning.
 #
 # `push: main` is not redundant with the PR gate. Scorecard's SAST check reads
 # *commits*, not pull requests, and scored this 9/10 on "26 of 30 commits are
@@ -37,7 +38,8 @@ on:
   merge_group:
   workflow_dispatch:
   schedule:
-    - cron: "17 3 * * 1"
+    # Nightly: the files a pull request's scan leaves out.
+    - cron: "17 3 * * *"
 
 concurrency:
   # Pushes to main are never cancelled: Scorecard's SAST check counts each merged commit.
@@ -80,15 +82,64 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.decide.outputs.run == 'true'
-      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          # The merge commit and its first parent: the diff below is the pull request.
+          fetch-depth: 2
+      # A pull request that changes nothing the scan reads uploads an empty result instead of
+      # scanning: the required `CodeQL` check still arrives. Anything unexpected scans.
+      - name: Is there anything to scan?
+        id: scope
         if: steps.decide.outputs.run == 'true'
+        shell: bash
+        run: |
+          set -uo pipefail
+          unscanned='\.(md|mdx|txt|snap|qnt|sh|png|jpe?g|gif|svg|webp|ico|woff2?|css|tape|cast)$|(^|/)(LICENSE|CODEOWNERS|\.gitignore|\.gitattributes)$|^\.github/.*\.ya?ml$|\.test\.[^/]*$|(^|/)__tests__/|^(\.sdlc|\.claude|\.changeset|examples|benchmarks|evals|tools|brand-assets)/'
+          scan=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD) && [ -n "$files" ]; then
+            if ! grep -qvE "$unscanned" <<<"$files" && ! grep -qE '^\.github/(codeql/|workflows/codeql\.yml$)' <<<"$files"; then
+              scan=false
+              echo '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"CodeQL","rules":[]}},"results":[]}]}' > "$RUNNER_TEMP/empty.sarif"
+            fi
+          fi
+          echo "scan=$scan" | tee -a "$GITHUB_OUTPUT"
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        if: steps.decide.outputs.run == 'true' && steps.scope.outputs.scan != 'false'
+        env:
+          # The nightly run reads more files than a pull request. Saved as the overlay base, its
+          # database would be the one the next pull requests build on.
+          CODEQL_OVERLAY_DATABASE_MODE: ${{ github.event_name == 'schedule' && 'none' || '' }}
         with:
           languages: javascript-typescript
           config-file: .github/codeql/codeql-config.yml
+          # Tests are half the code and never run for a user: the nightly run scans them. This
+          # replaces the file above, so it repeats its lists (codeql-scope-lock).
+          config: ${{ github.event_name != 'schedule' && '{"paths":["apps","packages","scripts"],"paths-ignore":["**/node_modules/**","**/dist/**","**/.next/**","**/.source/**","**/.turbo/**",".sdlc/research/issues/**","packages/compat-oracle/vendor/**","**/*.test.*","**/__tests__/**"]}' || '' }}
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-        if: steps.decide.outputs.run == 'true'
+        if: steps.decide.outputs.run == 'true' && steps.scope.outputs.scan != 'false'
         with:
+          # Its own category at night: the two file sets must not close each other's alerts.
+          category: "/language:javascript-typescript${{ github.event_name == 'schedule' && '/nightly' || '' }}"
+          # A pull request does not wait for code scanning to read the upload: the `CodeQL`
+          # check is that reading.
+          wait-for-processing: ${{ github.event_name != 'pull_request' }}
+      - name: Report that nothing needed scanning
+        if: steps.scope.outputs.scan == 'false'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: ${{ runner.temp }}/empty.sarif
           category: "/language:javascript-typescript"
+          wait-for-processing: false
+      # 36 hours, not 24: GitHub starts nightly runs hours late.
+      - name: Fail on an alert from the last day and a half
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts?state=open&tool_name=CodeQL&ref=refs/heads/main&per_page=100" \
+            --jq '.[] | select((.created_at | fromdate) > (now - 129600)) | "::error::\(.rule.id): \(.rule.description) \(.html_url)"' > new-alerts.txt
+          cat new-alerts.txt
+          test ! -s new-alerts.txt
 
   # `Gate` is a required name. It takes a runner only when the scan broke; skipped counts as passed.
   gate:
