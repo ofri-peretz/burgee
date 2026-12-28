@@ -52,10 +52,11 @@ describe('the dashboard, as a pipe, CI, a screen reader or an agent sees it', ()
 /**
  * Criterion 3: no run waits for a key nobody can press. 100 runs with stdin at /dev/null and 100
  * with stdin a pipe that is opened and never written to or closed — the one a program that reads
- * stdin would hang on. Twenty at a time, because each run takes the demo's own five ticks.
+ * stdin would hang on. Fifty at a time, twenty-five of each: a run is two seconds of the demo's own
+ * five ticks and some 70 ms of processor, so the runs overlap instead of queueing.
  */
 const RUNS = 100;
-const AT_ONCE = 20;
+const AT_ONCE = 25;
 const RUN_GIVES_UP_MS = 30_000;
 const HUNDRED_RUNS_MS = 300_000;
 
@@ -75,13 +76,18 @@ function once(stdin) {
   });
 }
 
-/** One batch of `AT_ONCE` runs, so a hundred node processes never start at once. */
-const batch = (stdin) => Promise.all(Array.from({ length: AT_ONCE }, () => once(stdin)));
+const STDINS = [
+  ['/dev/null', 'ignore'],
+  ['a pipe nobody writes to', 'pipe'],
+];
+
+/** One batch: `AT_ONCE` runs on each stdin, so two hundred node processes never start at once. */
+const batch = () =>
+  Promise.all(STDINS.flatMap(([name, stdin]) => Array.from({ length: AT_ONCE }, async () => `${name}: ${await once(stdin)}`)));
 
 /**
- * The hundred runs as five cases of twenty, one batch each. As one case per stdin the five batches
- * ran back to back inside it, 11–12 s on CI (D-20261101-tests-under-5s); the runs, the batching and
- * the verdict on each are the same, and 5 × 20 is still every one of the 100.
+ * The hundred runs per stdin as four cases, one batch each, so no case nears the five-second budget
+ * (D-20261101-tests-under-5s). 4 × 25 is still every one of the 100, on each stdin.
  */
 const BATCHES = Array.from({ length: RUNS / AT_ONCE }, (_, i) => `${String(i * AT_ONCE + 1)}–${String((i + 1) * AT_ONCE)}`);
 
@@ -91,16 +97,11 @@ describe('criterion 3 — the dashboard exits on its own in 100 of 100 runs', ()
     expect(BATCHES.at(-1)).toBe(`${String(RUNS - AT_ONCE + 1)}–${String(RUNS)}`);
   });
 
-  describe.each([
-    ['/dev/null', 'ignore'],
-    ['a pipe nobody writes to', 'pipe'],
-  ])('with stdin at %s', (_, stdin) => {
-    it.each(BATCHES)('runs %s of 100', async () => {
-      const outcomes = await batch(stdin);
-      expect(outcomes.filter((o) => o !== '0 true')).toEqual([]);
-      expect(outcomes).toHaveLength(AT_ONCE);
-    }, HUNDRED_RUNS_MS);
-  });
+  it.each(BATCHES)('runs %s of 100, with stdin at /dev/null and at a pipe nobody writes to', async () => {
+    const outcomes = await batch();
+    for (const [name] of STDINS) expect(outcomes.filter((o) => o === `${name}: 0 true`)).toHaveLength(AT_ONCE);
+    expect(outcomes).toHaveLength(AT_ONCE * STDINS.length);
+  }, HUNDRED_RUNS_MS);
 });
 
 /** A terminal that is not one: buffers for the streams, a manual clock, a stdin that can go raw. */
