@@ -51,12 +51,17 @@ jobs:
           set -euo pipefail
           mapfile -t models < <(git ls-files '*.qnt')
           [ "${#models[@]}" -gt 0 ] || { echo "no .qnt files tracked"; exit 1; }
-          for m in "${models[@]}"; do
-            echo "::group::$m"
-            $QUINT typecheck "$m"
-            $QUINT run "$m" --invariant=safety --max-steps=30 --max-samples=20000
-            echo "::endgroup::"
-          done
+          # Four at a time, one per runner core. Each model's output is printed in one piece, and
+          # xargs exits non-zero when any model fails.
+          check() {
+            local out status=0
+            out=$({ $QUINT typecheck "$1" && $QUINT run "$1" --invariant=safety --max-steps=30 --max-samples=20000; } 2>&1) || status=1
+            printf '::group::%s\n%s\n::endgroup::\n' "$1" "$out"
+            [ "$status" = 0 ] || echo "::error file=$1::safety does not hold"
+            return "$status"
+          }
+          export -f check
+          printf '%s\0' "${models[@]}" | xargs -0 -P 4 -I{} bash -c 'check "$1"' _ {}
       # apicontract diff (spec.md R-Q1): adjacent FULL verdicts must still fail to chain, so
       # `diff --since` keeps comparing endpoints instead of folding per-commit verdicts.
       - name: apicontract compat — FULL still does not chain
