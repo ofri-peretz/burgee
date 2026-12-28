@@ -96,6 +96,7 @@ export const SKIPPED_TESTS: Readonly<Record<string, Readonly<Record<string, stri
   flagstaff: { 'src/shape.test.ts': PACKED_ONLY },
   oxmutate: {
     'src/e2e.test.ts': BUILT_CLI,
+    'src/e2e-fresh.test.ts': BUILT_CLI,
     'src/vitest5-regression.test.ts': BUILT_CLI,
     'src/schemas.test.ts': BUILT_CLI,
     'src/sensitivity.test.ts': BUILT_CLI,

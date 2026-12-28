@@ -94,6 +94,9 @@ const isFunctionLike = (node: ts.Node): node is ts.ArrowFunction | ts.FunctionEx
 
 /** Every recursive delete that runs as cleanup in this source, with where it runs. */
 export function cleanupDeletes(file: string, text: string): Finding[] {
+  // Every delete this reports has a callee or a command that starts with `rm`, so a source without one
+  // holds none. Parsing is nearly all of this lock's cost, and about one test file in twenty names it.
+  if (!/\brm/u.test(text)) return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 
   // Same-file named functions: `function f() {}` and `const f = () => {}`.

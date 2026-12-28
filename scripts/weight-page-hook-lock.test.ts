@@ -44,7 +44,7 @@ const git = (args: string[], input?: string): string => execFileSync('git', args
 
 const INPUTS = ['packages/a/src/i.ts', 'apps/docs/content/docs/weight.mdx', 'scripts/subpath-weight.ts', 'package-lock.json'];
 const RUNS = [...INPUTS, 'packages/b/package.json'];
-const SKIPS = ['docs/readme.md', 'packages/a/CHANGELOG.md'];
+const SKIPS = ['docs/readme.md', 'packages/a/CHANGELOG.md', 'packages/a/src/i.test.ts'];
 const CHANGED = [...RUNS, ...SKIPS];
 
 /** One `git fast-import` commit on `ref`, on top of `from` if given, writing `text` to each of `files`. */
