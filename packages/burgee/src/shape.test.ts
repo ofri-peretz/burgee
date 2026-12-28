@@ -106,9 +106,12 @@ function cliIn(cwd: string, argv: string[]): { code: number; stdout: string; std
 
 const cli = (...argv: string[]): ReturnType<typeof cliIn> => cliIn(dir, argv);
 
-/** `npm pack` in `cwd`, into `into`; returns the tarball's absolute path. */
-function pack(cwd: string, into: string): string {
-  return join(into, npm(['pack', '--silent', '--pack-destination', into], { cwd, encoding: 'utf8' }).trim());
+/** One `npm pack` of every folder in `roots`, into `into`: npm prints a tarball per line, in order. */
+function pack(roots: string[], into: string): string[] {
+  return npm(['pack', '--silent', '--pack-destination', into, ...roots], { cwd: pkgRoot, encoding: 'utf8' })
+    .trim()
+    .split(/\r?\n/u)
+    .map((tarball) => join(into, tarball.trim()));
 }
 
 /*
@@ -130,9 +133,8 @@ beforeAll(() => {
   };
   const siblings = Object.keys(manifest.dependencies ?? {})
     .map((name) => join(pkgRoot, '..', name))
-    .filter((at) => existsSync(join(at, 'package.json')))
-    .map((at) => pack(at, dir));
-  npm(['install', '--no-audit', '--no-fund', '--silent', pack(pkgRoot, dir), ...siblings], {
+    .filter((at) => existsSync(join(at, 'package.json')));
+  npm(['install', '--no-audit', '--no-fund', '--silent', ...pack([pkgRoot, ...siblings], dir)], {
     cwd: dir,
     stdio: 'ignore',
   });

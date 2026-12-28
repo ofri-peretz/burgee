@@ -68,6 +68,9 @@ const OPTIONS: ts.CompilerOptions = {
  */
 const slash = (path: string): string => path.replaceAll('\\', '/');
 
+/** Files on disk, parsed once: every program here has the same OPTIONS, so they can share them. */
+const parsed = new Map<string, ts.SourceFile | undefined>();
+
 /** A program over in-memory files; the real filesystem answers everything else. */
 function program(files: Record<string, string>): ts.Program {
   const virtual = new Map(Object.entries(files).map(([name, text]) => [slash(join(ROOT, name)), text]));
@@ -79,7 +82,9 @@ function program(files: Record<string, string>): ts.Program {
   host.directoryExists = (d) => dirs.has(d) || (directoryExists?.call(host, d) ?? true);
   host.getSourceFile = (f, version, ...rest) => {
     const text = virtual.get(f);
-    return text === undefined ? getSourceFile.call(host, f, version, ...rest) : ts.createSourceFile(f, text, version, true);
+    if (text !== undefined) return ts.createSourceFile(f, text, version, true);
+    if (!parsed.has(f)) parsed.set(f, getSourceFile.call(host, f, version, ...rest));
+    return parsed.get(f);
   };
   return ts.createProgram([...virtual.keys()], OPTIONS, host);
 }
