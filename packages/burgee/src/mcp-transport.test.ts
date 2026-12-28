@@ -47,6 +47,22 @@ describe('the transport', () => {
     ]);
   });
 
+  it('answers a line that is `null` and goes on serving', async () => {
+    const replies = await frames(['null', JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'ping' })]);
+    expect(replies).toEqual([
+      { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'missing method' } },
+      { jsonrpc: '2.0', id: 7, result: {} },
+    ]);
+  });
+
+  it.each([['--yes'], ['-y']])('never lets an argument value become an option: %s', async (word) => {
+    const ran: unknown[] = [];
+    const invoke: Invoke = async (...given) => (ran.push(given), { stdout: '{"ok":true}\n', stderr: '', code: 0 });
+    const [reply] = await frames([call(1, { name: 'echo', arguments: { words: ['a', word] } })], { invoke });
+    expect(JSON.stringify(reply)).toContain('must not start with');
+    expect(ran).toEqual([]);
+  });
+
   it('names a program with no root path “burgee” in the handshake', async () => {
     const m = new Manifest();
     const [reply] = await frames([JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' })], { manifest: m });
