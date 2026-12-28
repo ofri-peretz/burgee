@@ -51,6 +51,9 @@ jobs:
           set -euo pipefail
           mapfile -t models < <(git ls-files '*.qnt')
           [ "${#models[@]}" -gt 0 ] || { echo "no .qnt files tracked"; exit 1; }
+          # The first run downloads the evaluator when the cache is cold. Do it once, before the
+          # parallel runs, which would otherwise unpack it over each other.
+          $QUINT run "${models[0]}" --max-steps=1 --max-samples=1 >/dev/null
           # Four at a time, one per runner core. Each model's output is printed in one piece, and
           # xargs exits non-zero when any model fails.
           check() {
