@@ -56,7 +56,8 @@ describe.each(LANES)('the %s shards', (lane, names) => {
 
   it('put every workspace in exactly one of them', () => {
     expect(names.length).toBeGreaterThan(0);
-    const placed = shards.flatMap((s) => shard(lane, s, [...names]));
+    // The docs sites no `test` shard takes are `Build (Turbo)`'s.
+    const placed = [...shards.flatMap((s) => shard(lane, s, [...names])), ...(lane === 'test' ? shard('sites', 'build', [...names]) : [])];
     expect(placed.toSorted()).toEqual([...names].toSorted());
   });
 
@@ -75,9 +76,9 @@ describe.each(LANES)('the %s shards', (lane, names) => {
   });
 
   it('each take their names from the script, in a step that fails when the script does', () => {
-    const run = step(lane, /ci-shards\.mjs/u)?.run ?? '';
+    const run = step(lane, /names=.*ci-shards\.mjs/u)?.run ?? '';
     expect(run).toMatch(new RegExp(`^\\s*names=\\$\\(node scripts/ci-shards\\.mjs ${lane} "\\$SHARD" <<<"\\$set_json"\\)$`, 'mu'));
-    expect(step(lane, /ci-shards\.mjs/u)?.env?.['SHARD']).toBe('${{ matrix.shard }}');
+    expect(step(lane, /names=.*ci-shards\.mjs/u)?.env?.['SHARD']).toBe('${{ matrix.shard }}');
   });
 
   it('exit 0 without calling turbo when a shard is empty', () => {
@@ -85,7 +86,7 @@ describe.each(LANES)('the %s shards', (lane, names) => {
 npx() { echo CALLED-TURBO; exit 3; }
 `;
     const script = join(scratchDir('ci-shard-step-'), 'step.sh');
-    writeFileSync(script, stubs + step(lane, /ci-shards\.mjs/u)!.run!);
+    writeFileSync(script, stubs + step(lane, /names=.*ci-shards\.mjs/u)!.run!);
     for (const SHARD of shards) {
       const env = { PATH: process.env['PATH'], REAL_NODE: process.execPath, SHARD, EVENT: 'push', BASE: '', FULL: 'false', PR_NUMBER: '' };
       const r = spawnSync('bash', [script], { cwd: ROOT, env, encoding: 'utf8' });
@@ -102,9 +103,38 @@ npx() { echo CALLED-TURBO; exit 3; }
 });
 
 describe('the shard script', () => {
-  it('keeps every docs app in the docs shard', () => {
-    const apps = readdirSync(join(ROOT, 'apps')).map((dir) => (JSON.parse(read(`apps/${dir}/package.json`)) as { name: string }).name);
-    expect(shard('test', 'docs', apps)).toEqual(apps);
+  const apps = readdirSync(join(ROOT, 'apps')).map((dir) => (JSON.parse(read(`apps/${dir}/package.json`)) as { name: string }).name);
+  const filters = (id: string): string => spawnSync(process.execPath, [join(ROOT, 'scripts/ci-shards.mjs'), 'sites', id], { encoding: 'utf8' }).stdout;
+
+  it('puts every docs app in the docs shard or the build job, about half in each', () => {
+    const [docs, build] = [shard('sites', 'docs', apps), shard('sites', 'build', apps)];
+    expect([...docs, ...build].toSorted()).toEqual(apps.toSorted());
+    expect(shard('test', 'docs', apps)).toEqual(docs);
+    expect(Math.abs(docs.length - build.length)).toBeLessThanOrEqual(3);
+  });
+
+  it('prints them as turbo filters', () => {
+    for (const id of ['docs', 'build']) expect(filters(id).split(' ')).toEqual(shard('sites', id, apps).map((name) => `--filter=${name}`));
+    expect(filters('')).toBe('');
+  });
+
+  it.each([
+    ['test', 'docs'],
+    ['build', 'build'],
+  ])('has the %s job build, typecheck and test the %s sites, with a Next.js cache of their own', (job, id) => {
+    const calls = (run: string): string[] => {
+      const script = join(scratchDir('ci-sites-step-'), 'step.sh');
+      writeFileSync(script, `npx() { echo "$*"; }\n${run}`);
+      const r = spawnSync('bash', ['-e', script], { cwd: ROOT, encoding: 'utf8' });
+      expect(r.status, r.stderr).toBe(0);
+      return r.stdout.trim().split('\n');
+    };
+    const selected = filters(id);
+    expect(calls(step(job, /turbo run build typecheck/u)!.run!)).toEqual([
+      `turbo run build typecheck ${id === 'docs' ? selected : filters('docs').replaceAll('=', '=!')} --concurrency=4`,
+    ]);
+    if (job === 'build') expect(calls(step(job, /turbo run test/u)!.run!)).toEqual([`turbo run test ${selected} --concurrency=4`]);
+    expect(step(job, /actions\/setup$/mu)?.with?.['docs-sites']).toBe(job === 'build' ? 'build' : "${{ matrix.shard == 'docs' && 'docs' || '' }}");
   });
 
   it('exits non-zero for a shard it does not have, rather than selecting nothing', () => {
@@ -136,7 +166,7 @@ describe('what a shard needs to run its suites', () => {
       expect(cache?.with?.['key']).toContain(`'packages/oxmutate/${source}'`);
     }
     expect(cache?.with?.['restore-keys'], 'a core built from other sources must never be restored').toBeUndefined();
-    const run = step('test', /ci-shards\.mjs/u)?.run ?? '';
+    const run = step('test', /names=.*ci-shards\.mjs/u)?.run ?? '';
     expect(run).toContain('npm run build:native -w oxmutate');
     expect(run).toContain('export OXMUTATE_REQUIRE_NATIVE=1');
   });

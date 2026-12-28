@@ -186,6 +186,7 @@ const rebuild = (tasks: [string, string][] | null): string => {
         ...process.env,
         PATH: `${dir}${delimiter}${process.env["PATH"] ?? ""}`,
         RUNNER_TEMP: dir,
+        DOCS_SITES: "docs",
         GITHUB_OUTPUT: join(dir, "output"),
       },
     });
