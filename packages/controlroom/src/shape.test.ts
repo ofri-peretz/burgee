@@ -74,7 +74,11 @@ beforeAll(() => {
   // Their own same-repo dependencies too (caique's bellpull): a Version PR raises those ranges
   // to versions the registry does not have yet, and the install then fails with ETARGET.
   const roots = sameRepoClosure(SIBLINGS).map((name) => resolve(pkgRoot, '..', name)).concat(pkgRoot);
-  const tarballs = roots.map((root) => join(dir, npm(['pack', '--silent', '--pack-destination', dir], { cwd: root, encoding: 'utf8' }).trim()));
+  // One `npm pack` for all of them: npm starts once and prints a tarball per line, in order.
+  const tarballs = npm(['pack', '--silent', '--pack-destination', dir, ...roots], { cwd: pkgRoot, encoding: 'utf8' })
+    .trim()
+    .split(/\r?\n/u)
+    .map((tarball) => join(dir, tarball.trim()));
   npm(['install', '--no-audit', '--no-fund', '--silent', ...tarballs], { cwd: dir, stdio: 'ignore' });
   writeFileSync(join(dir, 'cli.mjs'), ONE_FILE);
 }, 120_000);
