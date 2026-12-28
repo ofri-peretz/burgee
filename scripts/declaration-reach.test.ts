@@ -297,6 +297,21 @@ describe('every typed subpath resolves under each moduleResolution', { timeout: 
   });
   afterAll(() => discard(consumer));
 
+  // The five setups open the same ~570 files, so each is parsed and bound once, as TypeScript's
+  // DocumentRegistry does. Every setup still resolves and type-checks all of them itself. The second
+  // argument is part of the key: it carries the ESM/CommonJS format a node16 setup reads a file as.
+  const parsed = new Map<string, ts.SourceFile | undefined>();
+  const sharedHost = (options: ts.CompilerOptions): ts.CompilerHost => {
+    const host = ts.createCompilerHost(options);
+    const read = host.getSourceFile.bind(host);
+    host.getSourceFile = (file, format, ...rest) => {
+      const key = `${file} ${JSON.stringify(format)}`;
+      if (!parsed.has(key)) parsed.set(key, read(file, format, ...rest));
+      return parsed.get(key);
+    };
+    return host;
+  };
+
   it('imports the root and every typed subpath of every published package', () => {
     expect(specifiers).toContain('burgee/commander');
     expect(specifiers.length).toBeGreaterThan(published.length);
@@ -304,7 +319,7 @@ describe('every typed subpath resolves under each moduleResolution', { timeout: 
 
   it.each(CONSUMERS)('$name', ({ esm, options }) => {
     writeFileSync(join(consumer, 'package.json'), JSON.stringify(esm ? { type: 'module' } : {}));
-    const program = ts.createProgram([join(consumer, 'index.ts')], {
+    const settings: ts.CompilerOptions = {
       ...options,
       noEmit: true,
       strict: true,
@@ -312,7 +327,8 @@ describe('every typed subpath resolves under each moduleResolution', { timeout: 
       types: ['node'],
       typeRoots: [join(REPO_ROOT, 'node_modules', '@types')],
       lib: ['lib.es2023.d.ts'],
-    });
+    };
+    const program = ts.createProgram([join(consumer, 'index.ts')], settings, sharedHost(settings));
     const unresolved = ts
       .getPreEmitDiagnostics(program)
       .filter((d) => RESOLUTION.has(d.code))

@@ -152,14 +152,16 @@ describe('codecov reporting reaches every package that has tests', () => {
  * all for months, silently.
  */
 describe('the tested-in-another-process list still points at real files', () => {
-  const packages = packageDirs();
+  // Walked once for all the patterns: a walk per pattern was nearly all of this file's time.
+  const sources = packageDirs().map((name) => ({
+    name,
+    files: readdirSync(join(REPO_ROOT, 'packages', name, 'src'), { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => relative(join(REPO_ROOT, 'packages', name), join(e.parentPath, e.name))),
+  }));
 
   it.each(TESTED_IN_ANOTHER_PROCESS)('%s matches a file in some package', (pattern) => {
-    const hits = packages.filter((name) =>
-      readdirSync(join(REPO_ROOT, 'packages', name, 'src'), { recursive: true, withFileTypes: true })
-        .filter((e) => e.isFile())
-        .some((e) => matchesGlob(relative(join(REPO_ROOT, 'packages', name), join(e.parentPath, e.name)), pattern)),
-    );
+    const hits = sources.filter(({ files }) => files.some((file) => matchesGlob(file, pattern))).map(({ name }) => name);
 
     expect(
       hits,
