@@ -34,6 +34,22 @@ const program = defineProgram({
 });
 
 describe('`--help --json` is a document, not prose (F2)', () => {
+  it.each([
+    { argv: ['--json', '--help'] },
+    { argv: ['--json', '-h'] },
+    { argv: ['--quiet', '--json', '--help'] },
+  ])('answers $argv the same as --help --json', async ({ argv }) => {
+    const asked = await runBurgee(program, { argv });
+    const plain = await runBurgee(program, { argv: ['--help', '--json'] });
+    expect(asked).toMatchObject({ code: 0, stdout: plain.stdout, stderr: '' });
+  });
+  it('answers --json --version the same as --version --json', async () => {
+    const asked = await runBurgee(program, { argv: ['--json', '--version'] });
+    const plain = await runBurgee(program, { argv: ['--version', '--json'] });
+    // The helper reports a version as output that is not JSON, in either order; the shared cases pin exit 0.
+    expect(asked).toMatchObject({ code: plain.code, stdout: '1.0.0\n', stderr: plain.stderr });
+  });
+
   it('parses, and carries the schema version the reader keys on', async () => {
     const { stdout, code } = await runBurgee(program, { argv: ['--help', '--json'] });
     const doc = JSON.parse(stdout) as { schemaVersion: number; commands?: string[] };

@@ -389,6 +389,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      # burgee-python's suite calls python3; 3.11 is the oldest version it supports.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: env.PACKAGES != '[]'
+        with:
+          python-version: '3.11'
       - run: npm ci --ignore-scripts
         if: env.PACKAGES != '[]'
       # Same `turbo run build`, the same 24 tasks with the same hashes, on every cell. On

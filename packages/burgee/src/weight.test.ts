@@ -295,7 +295,8 @@ const RULES: Record<string, EntryRule> = {
     // 36,100 on 2026-10-20 for default-command R1 (D-20261020-default-command-weight): `default` is one
     // of `NODE_KEYS`, and `defineProgram` refuses two defaults at one level where it builds the tree.
     // Dispatch, help and completions read the key from their own chunks. Measured 35,822 -> 36,069.
-    budget: 36_100,
+    // 36,300 on 2026-12-28 (D-20261228-python-burgee-in-this-repository) for the failures the shared contract fixed: plain words for an option without its value, long timeouts, `onError` hooks. Measured 36,263; CI reads about 32 B more.
+    budget: 36_300,
     // 45,400 with D-140 and #521 on top of S4. Measured 45,361.
     // 45,250 with D-140 (the `--json` failure classification) on top of D-122 and #521. Measured 45,227.
     // 43,500 on 2026-09-23 for P2/P3: a thrown refusal names its exit code by string (`USAGE`, `CANCELLED`, …), which is how caique's prompt verdicts reach an exit status with no dependency edge — the four-row table and its lookup sit in `describeFailure`, where every failure is read. Measured 43,450.
@@ -470,7 +471,8 @@ const RULES: Record<string, EntryRule> = {
     // 30,800 on 2026-10-28 for A-20261027-yargs-parsesync-mcp-ended-by-exit (D-20261028-yargs-parsesync-mcp-serves-synchronously): `serveMcpSync`, the server a `.parseSync()` program gets, which reads descriptor 0 and answers synchronously so the program's own `process.exit()` cannot end it. Measured 28,428 -> 30,756, plus the ~32 B CI reads heavier, rounded up to the next 50.
     // 30,950 on 2026-11-04 for the mutation-survivor fixes: a `false` goes as `--no-<name>` when the program's `envPrefix` or config discovery could turn that boolean on, not only for a default or an `env` of its own. Measured 30,756 -> 30,891, plus the ~32 B CI reads heavier, rounded up to the next 50.
     // 31,100 on 2026-12-28 for values that look like options: an option's value goes as `--name=value`, a positional starting with `-` is refused, and a `null` request line is answered, so a value sent over `--mcp` cannot switch an option on. Measured 30,914 -> 31,038, plus the ~32 B CI reads heavier, rounded up to the next 50.
-    budget: 31_100,
+    // 31,300 on 2026-12-28 (D-20261228-python-burgee-in-this-repository) for the failures the shared contract fixed: plain words for an option without its value, long timeouts, `onError` hooks. Measured 31,230; CI reads about 32 B more.
+    budget: 31_300,
     // 24,850 with the MCP stdout capture (#521) on top of D-122's 20,568. Measured 24,835.
     // 24,950 with D-140's MCP error classification on top of #521. Measured 24,900.
     denied: ["index.js", "execute.js", "testing.js", "testing-helpers.js", "dev.js", "migrate.js", "roundel", "flagstaff", "caique"],
@@ -484,7 +486,8 @@ const RULES: Record<string, EntryRule> = {
     // 15,300 with D-122 on top of N14 and E7, after merging main. Measured 15,294.
     // 15,550 on 2026-09-23 for F1, the exit-code table in `--schema`. Measured 15,535.
     // 15,700 with F1 on top of D-122, N14 and E7, after merging main. Measured 15,623.
-    budget: 15_700,
+    // 15,900 on 2026-12-28 (D-20261228-python-burgee-in-this-repository) for the failures the shared contract fixed: plain words for an option without its value, long timeouts, `onError` hooks. Measured 15,819; CI reads about 32 B more.
+    budget: 15_900,
     denied: ["index.js", "execute.js", "testing.js", "testing-helpers.js", "dev.js", "migrate.js", "roundel", "flagstaff", "caique"],
   },
   // Configuration precedence, provenance and `--explain`, which are `seniority`'s and are
@@ -895,7 +898,8 @@ const RULES: Record<string, EntryRule> = {
     // (+180), on a clean build; plus the ~32 B, rounded up to the next 50.
     // 223,800 on 2026-12-14: `run()` refuses a command with `commands` and names `defineProgram`, and a
     // kebab option key's error names the camelCase key to keep. Reads 223,755 (+64).
-    budget: 223_800,
+    // 224,000 on 2026-12-28 (D-20261228-python-burgee-in-this-repository) for the failures the shared contract fixed: plain words for an option without its value, long timeouts, `onError` hooks. Measured 223,947; CI reads about 32 B more.
+    budget: 224_000,
     // 217,100 with D-140 on top of D-122, N14 and E7, after merging #521. Measured 217,090.
     // 217,150 with A29's CommonJS export on top. Measured 217,123.
     denied: ["testing.js", "testing-helpers.js", "dev.js"],
@@ -912,7 +916,8 @@ const RULES: Record<string, EntryRule> = {
   // 226,500 on 2026-10-29 with `./yargs`' +740 B for embedded English: 225,727 -> 226,467.
   // 226,600 on 2026-11-01 with `./yargs`' +55 B for linear parse-command: 226,467 -> 226,522.
   // 226,800 on 2026-11-13 with `./yargs`' +180 B for `argsert` parsing once: 226,553 -> 226,733.
-  "./yargs/v17": { allow: ["linegauge", "linegauge/v8"], budget: 226_800, denied: ["testing.js", "testing-helpers.js", "dev.js"] },
+  // 227,050 on 2026-12-28 (D-20261228-python-burgee-in-this-repository) for the failures the shared contract fixed: plain words for an option without its value, long timeouts, `onError` hooks. Measured 226,989; CI reads about 32 B more.
+  "./yargs/v17": { allow: ["linegauge", "linegauge/v8"], budget: 227_050, denied: ["testing.js", "testing-helpers.js", "dev.js"] },
   // 17's `yargs/yargs`: `./yargs/v17` and one function carrying three statics. 224,919 measured.
   // 225,100 on 2026-10-27 with `./yargs`' +56 B for parseSync() surfaces: 224,965 -> 225,021.
   // 225,550 on 2026-10-28 with `./yargs`' +493 B for `--mcp` under parseSync(): 225,021 -> 225,514.
@@ -921,7 +926,8 @@ const RULES: Record<string, EntryRule> = {
   // 226,800 on 2026-11-01 with `./yargs`' +55 B for linear parse-command: 226,691 -> 226,746.
   // 227,000 on 2026-11-13 with `./yargs`' +180 B for `argsert` parsing once: 226,777 -> 226,957.
   // 227,050 on 2026-12-14 with `./yargs`' +64 B for `run()` refusing subcommands: reads 227,021.
-  "./yargs/v17/yargs": { allow: ["linegauge", "linegauge/v8"], budget: 227_050, denied: ["testing.js", "testing-helpers.js", "dev.js"] },
+  // 227,250 on 2026-12-28 (D-20261228-python-burgee-in-this-repository) for the failures the shared contract fixed: plain words for an option without its value, long timeouts, `onError` hooks. Measured 227,213; CI reads about 32 B more.
+  "./yargs/v17/yargs": { allow: ["linegauge", "linegauge/v8"], budget: 227_250, denied: ["testing.js", "testing-helpers.js", "dev.js"] },
   "./yargs/helpers": {
     allow: [],
     budget: 64_000,

@@ -263,7 +263,9 @@ export async function unresolved({ manifest, root, io }: Resolving, argv: string
     argv = [...argv, ...globalsOf(globals, node).color];
   }
   const first = typed[0] ?? '';
-  if (HELP_FLAGS.has(first)) {
+  // `--json` says how to answer, not what was asked: `--json --help` is `--help --json`.
+  const asked = typed.find((word) => !isJsonFlag(word)) ?? '';
+  if (HELP_FLAGS.has(asked)) {
     // F2 — `--help --json` is help *as data*. Before this it printed the same prose as
     // `--help`, so a caller who asked for a machine-readable answer got one they had to
     // parse, which is the failure the whole `--json` surface exists to avoid. The document is
@@ -272,7 +274,7 @@ export async function unresolved({ manifest, root, io }: Resolving, argv: string
     if (beforeTerminator(typed).some(isJsonFlag)) return { text: `${await machineJson(await helpDocumentOf(manifest, node), beforeTerminator(argv))}\n`, code: ExitCode.OK };
     return { text: await renderHelp(manifest, node, io, argv), code: ExitCode.OK };
   }
-  if (first === '--version' || first === '-V') return { text: `${versionOf(manifest, io)}\n`, code: ExitCode.OK };
+  if (asked === '--version' || asked === '-V') return { text: `${versionOf(manifest, io)}\n`, code: ExitCode.OK };
   // default-command R2 — argv that names no command at a level with a default runs the default with
   // the same words: nothing, flags, or a word it takes as its positional. A word near a command's
   // name is not one, and stays the unknown-command refusal with its `did you mean`.

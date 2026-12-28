@@ -51,7 +51,7 @@ const lineOf = (text: string, term: string): string => text.split('\n').find((l)
 
 describe('renderHelp, line by line', () => {
   it('shows a nested command by its words joined with spaces', () => {
-    expect(renderHelp(program, node(['app', 'remote', 'add'])).split('\n')[0]).toMatch(/^Usage: remote add /);
+    expect(renderHelp(program, node(['app', 'remote', 'add'])).split('\n')[0]).toMatch(/^Usage: app remote add /);
   });
 
   it('lists the children of the command asked for, and none of its cousins', () => {

@@ -34,6 +34,12 @@ export function singleDashHint(argv: readonly string[]): string | undefined {
   return undefined;
 }
 
+/** Node's paragraph about an unknown option, as the one line burgee says everywhere else. */
+export function plainUnknown(message: string): string {
+  const typed = UNKNOWN_OPTION.exec(message)?.[1];
+  return typed === undefined ? message : `unknown option ${typed}`;
+}
+
 /** How other CLIs ask for JSON: `--format json`, `--output=json`. */
 const JSON_SPELLINGS = ['--format', '--output'];
 

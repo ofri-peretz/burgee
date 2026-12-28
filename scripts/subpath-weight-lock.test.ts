@@ -159,7 +159,9 @@ const OVER_INCUMBENT: Readonly<Record<string, { incumbent: string; bytes: number
   // turns off from the manifest (.changeset/burgee-yargs-version-off.md): 111,959 -> 111,972.
   // 111,999 on 2026-12-14 with `checkDefinition`'s +27 B: a kebab option key's error names the
   // camelCase key to declare (.changeset/run-subcommands-kebab-fix.md): 111,972 -> 111,999.
-  'burgee/yargs/v17': { incumbent: 'yargs@17.7.3', bytes: 84_475, ours: 111_999, gap: 'B-20261019-yargs-17-entry-bundles-heavier' },
+  // 112,072 on 2026-12-28 with `burgee`'s +73 B for the faults the shared contract cases found
+  // (D-20261228-python-burgee-in-this-repository): 111,999 -> 112,072 on `/docs/weight`.
+  'burgee/yargs/v17': { incumbent: 'yargs@17.7.3', bytes: 84_475, ours: 112_072, gap: 'B-20261019-yargs-17-entry-bundles-heavier' },
 };
 
 /** The "Everything" cell of a subpath's row on the page, or `undefined` when it has no row. */

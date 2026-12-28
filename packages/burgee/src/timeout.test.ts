@@ -42,6 +42,12 @@ const program = defineProgram({
         return 'done';
       },
     }),
+    defineCommand({
+      name: 'brief',
+      effects: 'read_only',
+      // oxlint-disable-next-line truepass/no-fixed-sleep -- the wait is the case: a deadline that fires at once beats it
+      run: async () => await new Promise((resolve) => setTimeout(() => resolve('done'), 30)),
+    }),
     defineCommand({ name: 'mine', effects: 'read_only', options: { timeout: { type: 'number', description: 'seconds to wait' } }, run: ({ options }) => String(options.timeout) }),
   ],
 });
@@ -96,6 +102,13 @@ describe('--timeout <duration> ends the run, with its own exit code (R3)', () =>
     const r = await runCommand(failing, ['boom', '--timeout', '5s']);
     expect(r.code).toBe(ExitCode.RUNTIME);
     expect(r.stderr).toMatch(/^error: it broke\n/);
+  });
+
+  it('a deadline longer than a timer can hold does not end the run at once', async () => {
+    // setTimeout holds 2^31-1 ms (about 24.8 days) and fires after 1 ms for anything above it.
+    const r = await runCommand(program, ['brief', '--timeout', '99999m']);
+    expect(r.stderr).toBe('');
+    expect(r.code).toBe(ExitCode.OK);
   });
 
   it('a run without --timeout still has a signal, which never aborts', async () => {

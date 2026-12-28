@@ -38,8 +38,8 @@ describe('describeFailure, on the throws a run never prints', () => {
     expect(failure).toMatchObject({ code: ExitCode.CONFIG, message: 'E_PLUGIN_SCHEMA bad plugin', hint: 'fix it' });
   });
 
-  it('points a parse failure that is not about an unknown option at --help', async () => {
-    const cause = Object.assign(new TypeError("Option '--name <value>' argument missing"), { code: 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' });
+  it('points a parse failure that it has no words of its own for at --help', async () => {
+    const cause = Object.assign(new TypeError('Unexpected argument'), { code: 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL' });
     expect(await describeFailure(cause, at, undefined, undefined)).toMatchObject({ code: ExitCode.USAGE, hint: 'run --help to see the available options' });
   });
 

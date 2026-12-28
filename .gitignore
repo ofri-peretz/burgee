@@ -64,3 +64,6 @@ stryker-setup-*.js
 
 # subpath-weight.ts scratch: entry files it writes and deletes; untracked, it read as edits
 benchmarks/.subpaths/
+
+# Python bytecode
+__pycache__/

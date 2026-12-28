@@ -385,8 +385,8 @@ export function renderHelp(manifest: Manifest, node: CommandNode, opts: HelpOpti
   if (opts.format === 'markdown') return import('./help-markdown.js').then((m) => m.markdownHelp(model, node));
   const width = opts.width ?? DEFAULT_WIDTH;
   const paint = paintOf(opts);
-  // Stryker disable next-line StringLiteral: the fallback is the root alone, whose path is one word, so its separator joins nothing
-  const shown = node.path.slice(manifest.rootPath.length).join(' ') || node.path.join(' ');
+  // The whole command as it is typed, program first: the same line a refusal's usage shows.
+  const shown = node.path.join(' ');
   const column = termColumn(model.sections.filter((s) => s.title !== 'Examples:').flatMap((s) => s.rows), width);
   const lines: string[] = [`${paint.heading(say('Usage:'))} ${shown} ${model.usage}`, ''];
   if (model.description !== undefined) lines.push(...wrap(model.description, width), '');
