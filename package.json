@@ -8,6 +8,8 @@
     "benchmarks",
     "packages/*",
     "examples/*",
+    "contract",
+    "python",
     "!examples/chat-cli-ink",
     "!examples/dashboard-ink",
     "!examples/ink-ecosystem"

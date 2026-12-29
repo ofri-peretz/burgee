@@ -259,7 +259,7 @@ describe('the root help carries the exit codes, completion and examples (agent-l
   it('R5: completion --help answers as a listed command does, and a shell still prints its script', async () => {
     const help = await runCommand(nested, ['completion', '--help']);
     expect(help.code).toBe(ExitCode.OK);
-    expect(help.stdout).toMatch(/^Usage: completion \[options\] <shell>\n\nPrint a shell completion script/);
+    expect(help.stdout).toMatch(/^Usage: demo completion \[options\] <shell>\n\nPrint a shell completion script/);
     expect((await runCommand(nested, ['completion', '-h'])).stdout).toBe(help.stdout);
     expect((await runCommand(nested, ['completion', 'bash'])).stdout).toContain('demo');
   });

@@ -18,7 +18,7 @@ import { kebab } from './names.js';
 import { PluginError } from './plugin.js';
 // The failure path's own vocabulary, in this chunk with it: a run that succeeds loads neither (K6).
 import { adviceOf } from './root-help.js';
-import { Again, shellLine, singleDashHint, unknownOption } from './unknown-option.js';
+import { plainUnknown, Again, shellLine, singleDashHint, unknownOption } from './unknown-option.js';
 import { commandUsage, type Usage, usageText } from './usage.js';
 
 /**
@@ -30,6 +30,19 @@ function isParseArgsFailure(cause: unknown): boolean {
   if (!(cause instanceof Error)) return false;
   const { code } = cause as Error & { code?: unknown };
   return typeof code === 'string' && code.startsWith('ERR_PARSE_ARGS_');
+}
+
+/**
+ * An option left without its value, or a yes/no option given one, in burgee's words. Node.js says it two ways: "argument missing"
+ * when nothing follows, and "argument is ambiguous" when the next word starts with a dash. Both
+ * name the long spelling, so `-u` is answered with `--url` too.
+ */
+function valueMisuse(message: string): { message: string; hint: string } | undefined {
+  // The quote or space Node.js puts before the name leaves one place to start, so a long run of dashes is read once.
+  const [, option, tail = ''] = /[' ]--([\w-]+)( <value>' argument missing|=-XYZ'|' does not take an argument)/u.exec(message) ?? [];
+  if (option === undefined) return undefined;
+  if (tail.startsWith("'")) return { message: `--${option} takes no value`, hint: 'pass it without "="' };
+  return { message: `--${option} needs a value`, hint: tail.startsWith('=') ? `pass --${option}=<value>` : `pass --${option} <value>` };
 }
 
 /**
@@ -183,7 +196,9 @@ async function classify(cause: unknown, argv: string[], node: CommandNode | unde
   if (byName !== undefined) return { code: byName, message, ...carried(cause, argv) };
   if (isParseArgsFailure(cause)) {
     const dash = singleDashHint(argv);
-    if (dash !== undefined) return { code: ExitCode.USAGE, message, hint: dash };
+    const value = valueMisuse(message);
+    if (dash !== undefined) return { code: ExitCode.USAGE, message: plainUnknown(message), ...value, hint: dash };
+    if (value !== undefined) return { code: ExitCode.USAGE, ...value };
     // The flags as typed, not the canonical keys: `fix` is run verbatim, and `--dryRun` is refused.
     const better = unknownOption(cause, Object.keys(node?.options ?? {}).map(kebab), argv);
     return { code: ExitCode.USAGE, message, hint: 'run --help to see the available options', ...better };

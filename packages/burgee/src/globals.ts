@@ -70,6 +70,9 @@ function colorOf(typed: string): string[] {
 /** The error a passed deadline leaves with: `TIMEOUT` by name, which `failure.js` maps to the code. */
 const timedOut = (ms: number): Error => Object.assign(new Error(`timed out after ${String(ms)} ms`), { code: 'TIMEOUT', hint: 'run it again with a larger --timeout' });
 
+/** The most `setTimeout` can hold, about 24.8 days; it fires after 1 ms for anything above it. */
+const LONGEST_TIMER = 2 ** 31 - 1;
+
 /**
  * The deadline. A plain timer, cleared the moment the handler settles, and **not** unref'd as the
  * spec first wrote: a handler awaiting a promise with nothing behind it holds no handle, and an
@@ -82,7 +85,7 @@ function deadline(ms: number, controller: AbortController): Globals['within'] {
         const error = timedOut(ms);
         controller.abort(error);
         reject(error);
-      }, ms);
+      }, Math.min(ms, LONGEST_TIMER));
       const settle = (): void => clearTimeout(timer);
       Promise.resolve(ran).then(
         (value) => (settle(), resolve(value)),

@@ -6,4 +6,6 @@ inputs: .sdlc/replz/compare-inputs
 normalize:
   # The version line moves on every release.
   - 'replz \d+\.\d+\.\d+'
-approved: []
+approved:
+  - { input: check-help.txt, base: 4414b7148510, head: e97b434440ae, reason: "the usage line names the program, step 1 of the accepted Python burgee spec (D-20261228)" }
+  - { input: scorecard-help.txt, base: f83d2e3e7744, head: 054fea7c675d, reason: "the usage line names the program, step 1 of the accepted Python burgee spec (D-20261228)" }

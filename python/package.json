@@ -1,0 +1,12 @@
+{
+  "name": "burgee-python",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs the Python burgee's tests with the rest of the repository.",
+  "scripts": {
+    "test": "python3 -m unittest tests.test_contract tests.test_plugins tests.test_mcp"
+  },
+  "dependencies": {
+    "burgee-contract": "0.0.0"
+  }
+}

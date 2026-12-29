@@ -25,6 +25,8 @@ import { Command } from './commander.js';
 import { definePlugin } from './plugin.js';
 import yargs from './yargs.js';
 
+import { defineCommand, defineProgram, ExitCode, runCommand } from './index.js';
+
 /** Records which hooks it was given, in order, for whichever front end runs it. */
 function recorder(log: string[]) {
   return definePlugin({
@@ -85,5 +87,110 @@ describe('a plugin gets a closing hook on every front end', () => {
     });
     await expect(program.parseAsync(['ship'], { from: 'user' })).rejects.toThrow(BOOM);
     expect(log.filter((l) => l.startsWith('post:')), 'postRun ran on a command that failed').toEqual([]);
+  });
+});
+
+/** One plugin that breaks, then one that must still be told. */
+const pair = (log: string[]) => [
+  definePlugin({
+    name: 'broken',
+    hooks: {
+      onError: {
+        handler: () => {
+          throw new Error('the plugin came apart');
+        },
+      },
+    },
+  }),
+  recorder(log),
+] as const;
+const rejects = async () => await Promise.reject('no error object');
+const refuse = () => {
+  throw new Error('the plugin came apart');
+};
+const warned = async (): Promise<Error> => await new Promise((resolve) => process.once('warning', resolve));
+
+describe('a plugin whose onError fails does not hide the error it was told about', () => {
+  it('native: the command error is reported, the next plugin runs, and the failure is a warning', async () => {
+    const log: string[] = [];
+    const [broken, next] = pair(log);
+    const program = defineProgram({
+      name: 'app',
+      commands: [
+        defineCommand({
+          name: 'ship',
+          effects: 'read_only',
+          run: () => {
+            throw new Error(BOOM);
+          },
+        }),
+      ],
+    });
+    program.use(broken);
+    program.use(next);
+    const warning = warned();
+    const r = await runCommand(program, ['ship']);
+    expect(r.code).toBe(ExitCode.RUNTIME);
+    expect(r.stderr).toContain(BOOM);
+    expect(log).toContain('error:ship');
+    expect((await warning).message).toBe('plugin "broken" failed in onError: the plugin came apart');
+  });
+
+  it('native: a plugin that throws a plain value is still named in the warning', async () => {
+    const program = defineProgram({
+      name: 'app',
+      commands: [
+        defineCommand({
+          name: 'ship',
+          effects: 'read_only',
+          run: () => {
+            throw new Error(BOOM);
+          },
+        }),
+      ],
+    });
+    program.use(definePlugin({ name: 'plain', hooks: { onError: { handler: rejects } } }));
+    const warning = warned();
+    const r = await runCommand(program, ['ship']);
+    expect(r.stderr).toContain(BOOM);
+    expect((await warning).message).toBe('plugin "plain" failed in onError: no error object');
+  });
+
+  it('native: a preRun that throws ends the run, and the command never starts', async () => {
+    let ran = false;
+    const program = defineProgram({
+      name: 'app',
+      commands: [defineCommand({ name: 'ship', effects: 'read_only', run: () => void (ran = true) })],
+    });
+    program.use(definePlugin({ name: 'gate', hooks: { preRun: { handler: refuse } } }));
+    const r = await runCommand(program, ['ship']);
+    expect(r.code).toBe(ExitCode.RUNTIME);
+    expect(r.stderr).toContain('the plugin came apart');
+    expect(ran).toBe(false);
+  });
+
+  it('commander: the command error is the one the caller gets', async () => {
+    const log: string[] = [];
+    const [broken, next] = pair(log);
+    const program = new Command('app').use(broken).use(next);
+    program.command('ship').action(() => {
+      throw new Error(BOOM);
+    });
+    await expect(program.parseAsync(['ship'], { from: 'user' })).rejects.toThrow(BOOM);
+    expect(log).toContain('error:ship');
+  });
+
+  it('yargs: the command error is the one the caller gets', async () => {
+    const log: string[] = [];
+    const [broken, next] = pair(log);
+    const cli = yargs(['ship'])
+      .use(broken)
+      .use(next)
+      .command('ship', 'send it', {}, () => {
+        throw new Error(BOOM);
+      })
+      .fail(false);
+    await expect(cli.parseAsync()).rejects.toThrow(BOOM);
+    expect(log).toContain('error:ship');
   });
 });

@@ -1,0 +1,30 @@
+{
+  "name": "demo",
+  "version": "1.2.3",
+  "description": "A demo.",
+  "commands": [
+    {
+      "name": "up",
+      "description": "Apply what is pending.",
+      "effects": "idempotent",
+      "arguments": [{ "name": "target", "description": "Where to stop.", "required": false }],
+      "options": {
+        "url": { "type": "string", "description": "Where the database is.", "env": "DEMO_URL", "required": true },
+        "level": { "type": "string", "description": "How much to print.", "choices": ["low", "high"], "default": "low" },
+        "tag": { "type": "string", "description": "Only these tags.", "multiple": true },
+        "yes": { "type": "boolean", "short": "y", "description": "Do not ask.", "env": "DEMO_YES" }
+      },
+      "examples": [{ "command": "demo up --url localhost", "description": "Apply everything." }]
+    },
+    { "name": "status", "description": "Show what is pending.", "effects": "read_only" },
+    {
+      "name": "copy",
+      "description": "Copy a file.",
+      "effects": "non_idempotent",
+      "arguments": [
+        { "name": "from", "description": "The source.", "required": true },
+        { "name": "to", "description": "The destination.", "required": true }
+      ]
+    }
+  ]
+}

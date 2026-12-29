@@ -1,0 +1,14 @@
+{
+  "name": "burgee-contract",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The cases every burgee passes, in any language, and the check that the JavaScript one still does.",
+  "type": "module",
+  "scripts": {
+    "record": "node record.mjs",
+    "test": "node contract.test.mjs"
+  },
+  "dependencies": {
+    "burgee": "^2.4.0"
+  }
+}

@@ -533,7 +533,13 @@ export class Manifest {
   ): Promise<void> {
     for (const plugin of this.ordered()) {
       const hook = plugin.hooks?.[stage];
-      if (hookApplies(hook, command)) await hook.handler({ command, options });
+      if (!hookApplies(hook, command)) continue;
+      try {
+        await hook.handler({ command, options });
+      } catch (error) {
+        // Its own chunk: only a hook that throws loads what decides whether that ends the run.
+        (await import('./hook-failure.js')).hookFailed(stage, plugin.name, error);
+      }
     }
   }
 

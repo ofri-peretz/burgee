@@ -140,7 +140,7 @@ describe('help is rendered from the manifest (H1)', () => {
 
   it('documents positionals with their defaults in the same column (yargs #2012)', () => {
     const text = renderHelp(program, deploy);
-    expect(text).toMatch(/Usage: deploy \[options\] <target> \[files\.\.\.\]/);
+    expect(text).toMatch(/Usage: app deploy \[options\] <target> \[files\.\.\.\]/);
     expect(text).toMatch(/Arguments:\n {2}<target> +where to ship\n {2}\[files\.\.\.\] +extra files \(default: none\)/);
   });
 

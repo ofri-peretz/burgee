@@ -48,7 +48,7 @@ describe('P1 · a missing value that declares a prompt is the binding’s to ask
   it('help and --schema still say it is required: a program reading them must still pass it', async () => {
     const m = app({ arguments: [{ name: 'who', prompt: PROMPT }], options: { greeting: { type: 'string', required: true, prompt: PROMPT } } });
     const help = await runCommand(m, ['greet', '--help']);
-    expect(help.stdout).toContain('Usage: greet [options] <who>');
+    expect(help.stdout).toContain('Usage: app greet [options] <who>');
     expect(help.stdout).toMatch(/--greeting <value> +\(required\)/u);
     const [schema] = schemaOf(m).commands;
     expect(schema?.inputSchema.required).toEqual(['who', 'greeting']);

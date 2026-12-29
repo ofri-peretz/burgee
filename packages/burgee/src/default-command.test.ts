@@ -156,7 +156,7 @@ describe('R2 — argv that names no command runs the default', () => {
     const group = defineProgram({ name: 'demo', commands: [defineCommand({ name: 'remote', default: true, commands: [defineCommand({ name: 'add', effects: 'read_only', run: () => 'added' })] })] });
     const result = await runCommand(group, []);
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain('Usage: remote <command> [options]');
+    expect(result.stderr).toContain('Usage: demo remote <command> [options]');
   });
 
   it('still refuses a word equally near two commands, naming both', async () => {
@@ -217,7 +217,7 @@ describe('R3 — root help names the default and shows what it takes (yargs #133
 
   it('a group with a default says so too, and the default’s own help is its own', async () => {
     const group = (await runCommand(program(), ['remote', '--help'])).stdout;
-    expect(group).toContain('Usage: remote [command] [options]');
+    expect(group).toContain('Usage: demo remote [command] [options]');
     expect(group).toMatch(/^ {2}list +\(default\)$/mu);
     // The mark starts in the description column like any other row's text: the row is trimmed.
     const lines = group.split('\n');
@@ -227,7 +227,7 @@ describe('R3 — root help names the default and shows what it takes (yargs #133
     expect(group).not.toContain('Arguments:');
     expect(group).not.toContain('Examples:');
     const own = (await runCommand(program(), ['serve', '--help'])).stdout;
-    expect(own).toContain('Usage: serve [options] [dir]');
+    expect(own).toContain('Usage: demo serve [options] [dir]');
     expect(own).not.toContain('(default)');
   });
 

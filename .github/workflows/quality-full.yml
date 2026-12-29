@@ -87,6 +87,11 @@ jobs:
           turbo-cache-shard: ${{ matrix.shard != 'packages' && format('.{0}', matrix.shard) || '' }}
           next-cache: ${{ matrix.shard == 'docs' && 'if-needed' || 'false' }}
           docs-sites: ${{ matrix.shard == 'docs' && 'docs' || '' }}
+      # burgee-python's suite calls python3; 3.11 is the oldest version it supports.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.shard == 'packages'
+        with:
+          python-version: '3.11'
       # oxmutate's end-to-end tests drive its Rust core, which no `build` produces (it is per
       # platform, built in release.yml's matrix). Compiling it took 44 s of every full run, so the
       # binding built from the same sources is restored. No restore-keys: other sources, no hit.

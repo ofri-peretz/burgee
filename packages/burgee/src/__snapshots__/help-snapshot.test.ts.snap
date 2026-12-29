@@ -83,7 +83,7 @@ on stdout, and --explain <option> says where a value came from.
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with every field, at 33 columns 1`] = `
-"Usage: deploy [options] <target> [files...]
+"Usage: app deploy [options] <target> [files...]
 
 Ship the current build to a
 target. This description is long
@@ -132,7 +132,7 @@ https://example.test/deploys.
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with every field, at 80 columns 1`] = `
-"Usage: deploy [options] <target> [files...]
+"Usage: app deploy [options] <target> [files...]
 
 Ship the current build to a target. This description is long enough that it must
 wrap at every width the renderer supports.
@@ -165,7 +165,7 @@ Deploys are logged at https://example.test/deploys.
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with every field, at 120 columns 1`] = `
-"Usage: deploy [options] <target> [files...]
+"Usage: app deploy [options] <target> [files...]
 
 Ship the current build to a target. This description is long enough that it must wrap at every width the renderer
 supports.
@@ -197,7 +197,7 @@ Deploys are logged at https://example.test/deploys.
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with every field, verbose, at 33 columns 1`] = `
-"Usage: deploy [options] <target> [files...]
+"Usage: app deploy [options] <target> [files...]
 
 Ship the current build to a
 target. This description is long
@@ -249,7 +249,7 @@ https://example.test/deploys.
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with every field, verbose, at 80 columns 1`] = `
-"Usage: deploy [options] <target> [files...]
+"Usage: app deploy [options] <target> [files...]
 
 Ship the current build to a target. This description is long enough that it must
 wrap at every width the renderer supports.
@@ -282,7 +282,7 @@ Deploys are logged at https://example.test/deploys.
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with every field, verbose, at 120 columns 1`] = `
-"Usage: deploy [options] <target> [files...]
+"Usage: app deploy [options] <target> [files...]
 
 Ship the current build to a target. This description is long enough that it must wrap at every width the renderer
 supports.
@@ -314,7 +314,7 @@ Deploys are logged at https://example.test/deploys.
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with nothing but a name, at 33 columns 1`] = `
-"Usage: ping [options]
+"Usage: app ping [options]
 
 Global options:
   --json         machine-readable
@@ -328,7 +328,7 @@ Global options:
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with nothing but a name, at 80 columns 1`] = `
-"Usage: ping [options]
+"Usage: app ping [options]
 
 Global options:
   --json              machine-readable output
@@ -338,7 +338,7 @@ Global options:
 `;
 
 exports[`help is a drawing, and the drawing is pinned (PLAN 2.5.1) > a leaf with nothing but a name, at 120 columns 1`] = `
-"Usage: ping [options]
+"Usage: app ping [options]
 
 Global options:
   --json              machine-readable output

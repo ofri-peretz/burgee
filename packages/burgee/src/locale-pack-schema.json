@@ -60,6 +60,16 @@
           "type": "string",
           "pattern": "^(?:[^{]|\\{(?:option)\\}|\\{(?!\\w+\\}))*$"
         },
+        "usage.needsValue": {
+          "description": "--{option} needs a value",
+          "type": "string",
+          "pattern": "^(?:[^{]|\\{(?:option)\\}|\\{(?!\\w+\\}))*$"
+        },
+        "usage.takesNoValue": {
+          "description": "--{option} takes no value",
+          "type": "string",
+          "pattern": "^(?:[^{]|\\{(?:option)\\}|\\{(?!\\w+\\}))*$"
+        },
         "usage.missingArgument": {
           "description": "missing required argument \"{argument}\"",
           "type": "string",
@@ -300,6 +310,16 @@
           "description": "pass --{option} <value>",
           "type": "string",
           "pattern": "^(?:[^{]|\\{(?:option)\\}|\\{(?!\\w+\\}))*$"
+        },
+        "hint.passInline": {
+          "description": "pass --{option}=<value>",
+          "type": "string",
+          "pattern": "^(?:[^{]|\\{(?:option)\\}|\\{(?!\\w+\\}))*$"
+        },
+        "hint.passAlone": {
+          "description": "pass it without \"=\"",
+          "type": "string",
+          "pattern": "^(?:[^{]|\\{(?!\\w+\\}))*$"
         },
         "hint.passFlag": {
           "description": "pass --{option}",
