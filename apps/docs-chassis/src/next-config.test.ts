@@ -61,3 +61,11 @@ describe('webpack’s persistent cache', () => {
     expect(webpackHook()({ cache: false, plugins: [] }, context).cache).toBe(false);
   });
 });
+
+describe('icons', () => {
+  it('has Next transpile fumadocs-ui, so a site compiles the icons it names and not the whole set', () => {
+    vi.spyOn(process, 'cwd').mockReturnValue(AN_APP);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect((docsNextConfig() as unknown as { transpilePackages?: string[] }).transpilePackages).toContain('fumadocs-ui');
+  });
+});
