@@ -3,6 +3,12 @@ title: Changelog
 description: "Every release of burgee, newest first, from its CHANGELOG.md — what changed and the pull request it came from."
 ---
 
+## 2.4.1
+
+### Patch Changes
+
+- [#2238](https://github.com/ofri-peretz/burgee/pull/2238) [`48a9be2`](https://github.com/ofri-peretz/burgee/commit/48a9be202394420c264d6a2671ef88fee6d4db9f) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `--mcp`: a tool argument that starts with `-` can no longer switch an option on. An option's value is now passed as `--name=value`, and a positional argument that starts with `-` is refused with `"target" must not start with "-"` (a lone `-` still works). A request line that is `null` gets an "invalid request" reply and the server keeps running.
+
 ## 2.4.0
 
 ### Minor Changes

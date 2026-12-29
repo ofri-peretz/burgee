@@ -23,7 +23,7 @@
  * the same bytes and exit the same way. Each case is a child process running the built entry
  * through the package's exports map, which is the path a migrated program takes.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -91,44 +91,56 @@ function program(lib: Lib, ending: Ending, { strictness = 'options', handler = f
   return file;
 }
 
-function run(file: string, args: string[]): { stdout: string; stderr: string; status: number | null } {
-  const child = spawnSync(process.execPath, [file, ...args], { encoding: 'utf8', input: '' });
-  return { stdout: child.stdout, stderr: child.stderr, status: child.status };
+interface Ran {
+  stdout: string;
+  stderr: string;
+  status: number | null;
 }
 
-/** The same program on yargs and on burgee/yargs; burgee's run must be yargs' run, byte for byte. */
-function againstYargs(ending: Ending, args: string[], shape: Shape = {}): { stdout: string; stderr: string; status: number | null } {
-  const ours = run(program('burgee', ending, shape), args);
-  expect(ours).toEqual(run(program('yargs', ending, shape), args));
+function run(file: string, args: string[]): Promise<Ran> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [file, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (text: string) => (stdout += text));
+    child.stderr.setEncoding('utf8').on('data', (text: string) => (stderr += text));
+    child.on('error', reject).on('close', (status) => resolve({ stdout, stderr, status }));
+  });
+}
+
+/** The same program on yargs and on burgee/yargs, side by side; burgee's run must be yargs' run, byte for byte. */
+async function againstYargs(ending: Ending, args: string[], shape: Shape = {}): Promise<Ran> {
+  const [ours, theirs] = await Promise.all([run(program('burgee', ending, shape), args), run(program('yargs', ending, shape), args)]);
+  expect(ours).toEqual(theirs);
   return ours;
 }
 
 const RESERVED = ['--json', 'copy --input x --json', '--schema', '--mcp', 'completion zsh'];
 
-describe('the reserved surfaces under parse(argv, context, callback) (A-20261028-yargs-parse-callback-surfaces)', () => {
-  it.each(RESERVED)('%s is refused as yargs refuses it, igir’s shape', (line) => {
-    const { stdout, stderr, status } = againstYargs('callback', line.split(' '));
+describe.concurrent('the reserved surfaces under parse(argv, context, callback) (A-20261028-yargs-parse-callback-surfaces)', () => {
+  it.each(RESERVED)('%s is refused as yargs refuses it, igir’s shape', async (line) => {
+    const { stdout, stderr, status } = await againstYargs('callback', line.split(' '));
     expect(status).toBe(1);
     expect(stdout).not.toContain('"ok"');
     expect(stdout).not.toContain('after parse');
     expect(stderr).toMatch(/^failed: (You must specify at least one command|Unknown argument: json|Unknown commands: completion, zsh)\n$/);
   });
 
-  it.each(RESERVED)('%s is the program’s argument on a loose program with a handler', (line) => {
+  it.each(RESERVED)('%s is the program’s argument on a loose program with a handler', async (line) => {
     // Not intercepted: yargs parses it as any other flag or positional, and the program goes on.
-    const { stdout, status } = againstYargs('callback', line.split(' '), { strictness: 'none', handler: true });
+    const { stdout, status } = await againstYargs('callback', line.split(' '), { strictness: 'none', handler: true });
     expect(status).toBe(0);
     expect(stdout).toContain('after parse');
     expect(stdout).not.toContain('"ok"');
   });
 
-  it.each(RESERVED)('%s under parse(argv, callback), with no context', (line) => {
-    expect(againstYargs('bare', line.split(' ')).status).toBe(1);
+  it.each(RESERVED)('%s under parse(argv, callback), with no context', async (line) => {
+    expect((await againstYargs('bare', line.split(' '))).status).toBe(1);
   });
 });
 
-describe('a short-circuit parse is no surface either', () => {
-  it('getCompletion() over a line that holds --schema completes it, as yargs does', () => {
+describe.concurrent('a short-circuit parse is no surface either', () => {
+  it('getCompletion() over a line that holds --schema completes it, as yargs does', async () => {
     // yargs' completion parses the line with `parse(args, true)`, which serves nothing; only the
     // program's own parse may be a surface. Mutating `intercept` to ignore that left this alone.
     const completes = (lib: Lib): ReturnType<typeof run> => {
@@ -143,45 +155,46 @@ describe('a short-circuit parse is no surface either', () => {
       );
       return run(file, []);
     };
-    const ours = completes('burgee');
-    expect(ours).toEqual(completes('yargs'));
+    const [ours, theirs] = await Promise.all([completes('burgee'), completes('yargs')]);
+    expect(ours).toEqual(theirs);
     expect(ours.stdout).toContain('--input');
   });
 });
 
-describe('--json on a command with no handler (A-20261028-yargs-parse-callback-surfaces)', () => {
+describe.concurrent('--json on a command with no handler (A-20261028-yargs-parse-callback-surfaces)', () => {
   const ENDS = ['parseSync', 'parse', 'callback'] as const;
   const COPY = ['copy', '--input', 'x', '--json'];
 
   it.each(ENDS.flatMap((ending) => (['options', 'all'] as const).map((strictness) => [ending, strictness] as const)))(
     'is refused as yargs refuses it, under %s() with %s strictness',
-    (ending, strictness) => {
-      const { stdout, stderr, status } = againstYargs(ending, COPY, { strictness });
+    async (ending, strictness) => {
+      const { stdout, stderr, status } = await againstYargs(ending, COPY, { strictness });
       expect(status).toBe(1);
       expect(stdout).toBe('');
       expect(stderr).toBe('failed: Unknown argument: json\n');
     },
   );
 
-  it('is refused with yargs’ help and message when the program has no .fail()', () => {
-    const { stdout, stderr, status } = againstYargs('parseSync', COPY, { fail: false });
+  it('is refused with yargs’ help and message when the program has no .fail()', async () => {
+    const { stdout, stderr, status } = await againstYargs('parseSync', COPY, { fail: false });
     expect(status).toBe(1);
     expect(stdout).toBe('');
     expect(stderr).toMatch(/--input +from where[^]*\n\nUnknown argument: json\n$/);
   });
 
-  it.each(ENDS)('prints no envelope on a loose program, and sets argv.json as yargs does, under %s()', (ending) => {
-    const { stdout, status } = againstYargs(ending, COPY, { strictness: 'none' });
+  it.each(ENDS)('prints no envelope on a loose program, and sets argv.json as yargs does, under %s()', async (ending) => {
+    const { stdout, status } = await againstYargs(ending, COPY, { strictness: 'none' });
     expect(status).toBe(0);
     expect(stdout).toBe('after parse: {"_":["copy"],"input":"x","json":true}\n');
   });
 
-  it('leaves argv.json unset when the flag is not given', () => {
-    expect(againstYargs('parseSync', ['copy', '--input', 'x'], { strictness: 'none' }).stdout).toBe('after parse: {"_":["copy"],"input":"x"}\n');
+  it('leaves argv.json unset when the flag is not given', async () => {
+    const { stdout } = await againstYargs('parseSync', ['copy', '--input', 'x'], { strictness: 'none' });
+    expect(stdout).toBe('after parse: {"_":["copy"],"input":"x"}\n');
   });
 
-  it('still wraps a command that has a handler in the envelope, under parseSync()', () => {
-    const { stdout, status } = run(program('burgee', 'parseSync', { handler: true }), COPY);
+  it('still wraps a command that has a handler in the envelope, under parseSync()', async () => {
+    const { stdout, status } = await run(program('burgee', 'parseSync', { handler: true }), COPY);
     expect(status).toBe(0);
     const [copied, envelope, after] = stdout.trim().split('\n');
     expect(copied).toBe('copied x');

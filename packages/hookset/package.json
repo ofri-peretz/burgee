@@ -52,7 +52,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node ../../scripts/strip-comments.mjs dist && node ../../scripts/declaration-reach.mts --prune",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsrs -p tsconfig.json --noEmit",
     "test": "vitest run",
     "coverage": "vitest run --coverage.enabled",
     "lint": "cd ../.. && oxlint --deny-warnings packages/hookset/src"
@@ -62,7 +62,7 @@
     "burgee": "^2.2.4"
   },
   "devDependencies": {
-    "oxlint": "^1.98.0",
+    "oxlint": "^1.99.0",
     "vitest": "^5.0.1"
   },
   "publishConfig": {

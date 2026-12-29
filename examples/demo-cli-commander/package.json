@@ -22,7 +22,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsrs -p tsconfig.json --noEmit",
     "lint": "cd ../.. && oxlint --deny-warnings examples/demo-cli-commander/src"
   },
   "dependencies": {

@@ -245,9 +245,13 @@ describe('first-cli — the stranger’s path: the built bin, a real install, a 
     // release branch the version init names is the one about to be published.
     const tarballs = join(root, 'tarballs');
     mkdirSync(tarballs);
-    const pack = (at: string): string => join(tarballs, npm(['pack', '--silent', '--pack-destination', tarballs], at).trim());
     const siblings = Object.keys(manifest.dependencies).map((name) => join(pkgRoot, '..', name)).filter((at) => existsSync(join(at, 'package.json')));
-    npm(['install', '--no-audit', '--no-fund', '--silent', pack(pkgRoot), ...siblings.map(pack)], demo);
+    // One `npm pack` for all of them: npm starts once and prints a tarball per line, in order.
+    const packed = npm(['pack', '--silent', '--pack-destination', tarballs, pkgRoot, ...siblings], pkgRoot)
+      .trim()
+      .split(/\r?\n/u)
+      .map((tarball) => join(tarballs, tarball.trim()));
+    npm(['install', '--no-audit', '--no-fund', '--silent', ...packed], demo);
   }, 180_000);
 
   it('writes exactly cli.mjs and package.json, where the user stands', () => {

@@ -55,7 +55,11 @@ function node(file: string, ...argv: string[]): string {
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'caique-shape-'));
-  const tarballs = [bellpullRoot, closeoutRoot, linegaugeRoot, paratextRoot, roundelRoot, pkgRoot].map((root) => join(dir, npm(['pack', '--silent', '--pack-destination', dir], { cwd: root, encoding: 'utf8' }).trim()));
+  // One `npm pack` for all of them: npm starts once and prints a tarball per line, in order.
+  const tarballs = npm(['pack', '--silent', '--pack-destination', dir, bellpullRoot, closeoutRoot, linegaugeRoot, paratextRoot, roundelRoot, pkgRoot], { cwd: pkgRoot, encoding: 'utf8' })
+    .trim()
+    .split(/\r?\n/u)
+    .map((tarball) => join(dir, tarball.trim()));
   npm(['install', '--no-audit', '--no-fund', '--silent', ...tarballs], { cwd: dir, stdio: 'ignore' });
   writeFileSync(join(dir, 'cli.mjs'), ONE_FILE);
 }, 120_000);

@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit -p .",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "tsrs --noEmit -p .",
     "lint": "cd ../.. && oxlint --deny-warnings apps/docs-chassis/src",
     "test": "vitest run"
   },
@@ -38,7 +38,7 @@
     "fumadocs-mdx": "^15.4.10",
     "fumadocs-ui": "^16.17.1",
     "next": "^16.5.3",
-    "posthog-js": "1.467.2",
+    "posthog-js": "1.467.13",
     "react": "^19.3.0"
   },
   "devDependencies": {

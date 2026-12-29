@@ -34,9 +34,10 @@
  * which is what makes "do not edit by hand" true rather than
  * aspirational. CI runs it after the build (compat.yml, `ratchet`).
  */
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -111,24 +112,27 @@ const IMPORT_BUDGET = 30_000;
  * listener attached by `closeout` would keep a child alive indefinitely. The names are on
  * stdout by then either way.
  */
-function exportsOf(specifier: string): string[] {
-  const run = spawnSync(process.execPath, ['--input-type=module', '-e', READ_EXPORTS], {
-    cwd: BENCH_ROOT,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: IMPORT_BUDGET,
-    env: { ...process.env, SUBPATH_SPECIFIER: specifier },
+async function exportsOf(specifier: string): Promise<string[]> {
+  const stdout = await new Promise<string>((done) => {
+    const child = execFile(
+      process.execPath,
+      ['--input-type=module', '-e', READ_EXPORTS],
+      { cwd: BENCH_ROOT, encoding: 'utf8', timeout: IMPORT_BUDGET, env: { ...process.env, SUBPATH_SPECIFIER: specifier } },
+      (_error, text) => {
+        done(text);
+      },
+    );
+    child.stdin?.end();
   });
-  const out = (run.stdout ?? '').trim();
+  const out = stdout.trim();
   if (out === '') throw new Error(`could not read the exports of ${specifier} — the child wrote nothing in ${String(IMPORT_BUDGET)} ms`);
   return JSON.parse(out) as string[];
 }
 
 // One esbuild service for every bundle: a new esbuild process per export (about six hundred) and
 // its chunk and metafile files on disk took over two minutes on a machine whose endpoint scanner
-// inspects every process start and every new file. The service is one child, and write: false keeps
-// the output in memory. The bundles are built side by side: one at a time, 29s of CPU took
-// 244s of wall time at load 180 (2026-12-28), past the pre-push hook's four minutes.
+// inspects every process start and every new file. `build` reuses one child and runs its bundles
+// side by side in it, and write: false keeps the output in memory.
 const esbuild = createRequire(import.meta.url)(resolvePackage('esbuild').dir) as typeof import('esbuild');
 
 /** Bundle one fixture and return its initial load: the entry chunk and everything it statically imports. */
@@ -173,9 +177,9 @@ interface Row {
  * separately costs about six hundred esbuild runs and thirty seconds, and turns the column into
  * the thing a reader wants: **which symbol is cheap, which is expensive, and by how much.**
  */
-async function measured(pkg: string, subpath: string): Promise<Row> {
+async function measureOne(pkg: string, subpath: string): Promise<Row> {
   const specifier = subpath === '.' ? pkg : `${pkg}/${subpath.slice(2)}`;
-  const names = exportsOf(specifier);
+  const names = await exportsOf(specifier);
   const stem = specifier.replaceAll('/', '__').replaceAll('@', '');
   if (names.length === 0) {
     // A side-effect entry — `seniority/dotenv/config`, as `dotenv/config` is — exports
@@ -184,36 +188,50 @@ async function measured(pkg: string, subpath: string): Promise<Row> {
     const bytes = await bundled(`${stem}--import`, `import ${JSON.stringify(specifier)};\n`);
     return { pkg, specifier, names: 0, cheapest: { name: 'import', bytes }, dearest: { name: 'import', bytes }, all: bytes };
   }
-  const each = names.toSorted().map(async (name, i) => ({
-    name,
-    bytes: await bundled(
-      `${stem}--${String(i)}`,
-      name === 'default'
-        ? `import x from ${JSON.stringify(specifier)};\nexport default x;\n`
-        : `import { ${name} } from ${JSON.stringify(specifier)};\nexport { ${name} };\n`,
-    ),
-  }));
-  // `export *` does **not** re-export `default` — that is the spec, and it read
-  // `burgee/meow` (whose only export is a default) as **0 bytes**. The default is named
-  // explicitly when the module has one, or the ceiling is a hole exactly where a façade's
-  // whole surface lives.
-  const all = bundled(
-    `${stem}--all`,
-    `export * from ${JSON.stringify(specifier)};\n${names.includes('default') ? `export { default } from ${JSON.stringify(specifier)};\n` : ''}`,
+  const each = await Promise.all(
+    names.toSorted().map(async (name, i) => ({
+      name,
+      bytes: await bundled(
+        `${stem}--${String(i)}`,
+        name === 'default'
+          ? `import x from ${JSON.stringify(specifier)};\nexport default x;\n`
+          : `import { ${name} } from ${JSON.stringify(specifier)};\nexport { ${name} };\n`,
+      ),
+    })),
   );
-  const sorted = (await Promise.all(each)).toSorted((a, b) => a.bytes - b.bytes);
+  const sorted = each.toSorted((a, b) => a.bytes - b.bytes);
   return {
     pkg,
     specifier,
     names: names.length,
     cheapest: sorted[0] as { name: string; bytes: number },
     dearest: sorted.at(-1) as { name: string; bytes: number },
-    all: await all,
+    // `export *` does **not** re-export `default` — that is the spec, and it read
+    // `burgee/meow` (whose only export is a default) as **0 bytes**. The default is named
+    // explicitly when the module has one, or the ceiling is a hole exactly where a façade's
+    // whole surface lives.
+    all: await bundled(
+      `${stem}--all`,
+      `export * from ${JSON.stringify(specifier)};\n${names.includes('default') ? `export { default } from ${JSON.stringify(specifier)};\n` : ''}`,
+    ),
   };
 }
 
-const measure = (): Promise<Row[]> =>
-  Promise.all(surface().flatMap(({ pkg, subpaths }) => subpaths.map((subpath) => measured(pkg, subpath))));
+/** Every subpath's row, in `surface()`'s order whichever finishes first; one subpath per core at a time. */
+async function measure(): Promise<Row[]> {
+  const todo = surface().flatMap(({ pkg, subpaths }) => subpaths.map((subpath) => ({ pkg, subpath })));
+  const rows: Row[] = [];
+  const queue = todo.entries();
+  const worker = async (): Promise<void> => {
+    const next = queue.next();
+    if (next.done === true) return;
+    const [i, { pkg, subpath }] = next.value;
+    rows[i] = await measureOne(pkg, subpath);
+    await worker();
+  };
+  await Promise.all(Array.from({ length: availableParallelism() }, worker));
+  return rows;
+}
 
 const num = (n: number): string => n.toLocaleString('en-US');
 
@@ -315,7 +333,7 @@ async function main(): Promise<void> {
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error: unknown) => {
-    console.error(error);
+    process.stderr.write(`✖ ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
     process.exitCode = 1;
   });
 }
