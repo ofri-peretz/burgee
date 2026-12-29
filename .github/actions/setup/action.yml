@@ -26,6 +26,12 @@ inputs:
       does only when the Turbo cache lacks the build of at least one app.
     required: false
     default: "false"
+  docs-sites:
+    description: >-
+      Which docs sites the job builds, a shard of `sites` in scripts/ci-shards.mjs. "if-needed" looks
+      at those alone, and they get a Next.js cache of their own. Empty: every site.
+    required: false
+    default: ""
   node-modules-cache:
     description: >-
       Restore + save node_modules. "false" forces a fresh `npm ci` from the registry every
@@ -58,7 +64,7 @@ runs:
     # Only main saves. actions/cache tries the key and every restore-key among the pull request's own
     # caches before main's, so a small one saved there could hide main's complete one. For the same
     # reason no key is the OS alone. On Linux only quality-full.yml's three heavy jobs save, to stay
-    # under GitHub's 10 GB. `build` builds every workspace, so its cache is the fallback.
+    # under GitHub's 10 GB. `build` builds every package, so its cache is the fallback.
     # scripts/turbo-cache-lock.test.ts.
     - name: Restore Turbo cache, save it after the job
       if: inputs.turbo-cache == 'true' && github.ref == 'refs/heads/main' && (runner.os != 'Linux' || contains(fromJSON('["test","build","coverage"]'), github.job))
@@ -99,9 +105,12 @@ runs:
       id: docs
       if: inputs.next-cache == 'if-needed'
       shell: bash
+      env:
+        DOCS_SITES: ${{ inputs.docs-sites }}
       run: |
         rebuild=true
-        if npx --no turbo run build --dry=json > "$RUNNER_TEMP/turbo-dry.json"; then
+        # shellcheck disable=SC2086 # one filter per word
+        if sites=$(node scripts/ci-shards.mjs sites "$DOCS_SITES") && npx --no turbo run build $sites --dry=json > "$RUNNER_TEMP/turbo-dry.json"; then
           rebuild=$(jq '[.tasks[] | select((.directory | startswith("apps/")) and .cache.status != "HIT")] | length > 0' "$RUNNER_TEMP/turbo-dry.json") || rebuild=true
         fi
         echo "rebuild=$rebuild" | tee -a "$GITHUB_OUTPUT"
@@ -114,17 +123,17 @@ runs:
         # is exactly what `.github/vercel-apps.json` exists to prevent. It costs a
         # little cache precision — any app's change busts every app's cache.
         path: apps/*/.next/cache
-        key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/**/*.[jt]s', 'apps/**/*.[jt]sx', 'apps/**/*.mdx', 'apps/**/*.md') }}
+        key: nextjs${{ inputs.docs-sites && format('.{0}', inputs.docs-sites) }}-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/**/*.[jt]s', 'apps/**/*.[jt]sx', 'apps/**/*.mdx', 'apps/**/*.md') }}
         restore-keys: |
-          nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-          nextjs-${{ runner.os }}-
+          nextjs${{ inputs.docs-sites && format('.{0}', inputs.docs-sites) }}-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+          nextjs${{ inputs.docs-sites && format('.{0}', inputs.docs-sites) }}-${{ runner.os }}-
 
     - name: Restore Next.js build cache
       if: (inputs.next-cache == 'true' || steps.docs.outputs.rebuild == 'true') && github.ref != 'refs/heads/main'
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
       with:
         path: apps/*/.next/cache
-        key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/**/*.[jt]s', 'apps/**/*.[jt]sx', 'apps/**/*.mdx', 'apps/**/*.md') }}
+        key: nextjs${{ inputs.docs-sites && format('.{0}', inputs.docs-sites) }}-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/**/*.[jt]s', 'apps/**/*.[jt]sx', 'apps/**/*.mdx', 'apps/**/*.md') }}
         restore-keys: |
-          nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-          nextjs-${{ runner.os }}-
+          nextjs${{ inputs.docs-sites && format('.{0}', inputs.docs-sites) }}-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+          nextjs${{ inputs.docs-sites && format('.{0}', inputs.docs-sites) }}-${{ runner.os }}-
