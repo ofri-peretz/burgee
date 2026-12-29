@@ -38,10 +38,11 @@ function isParseArgsFailure(cause: unknown): boolean {
  * name the long spelling, so `-u` is answered with `--url` too.
  */
 function valueMisuse(message: string): { message: string; hint: string } | undefined {
-  const [, option, tail = ''] = /--([\w-]+)( <value>' argument missing|=-XYZ'|' does not take an argument)/u.exec(message) ?? [];
+  // The quote or space Node.js puts before the name leaves one place to start, so a long run of dashes is read once.
+  const [, option, tail = ''] = /[' ]--([\w-]+)( <value>' argument missing|=-XYZ'|' does not take an argument)/u.exec(message) ?? [];
   if (option === undefined) return undefined;
   if (tail.startsWith("'")) return { message: `--${option} takes no value`, hint: 'pass it without "="' };
-  return { message: `--${option} needs a value`, hint: `pass --${option}${tail.charAt(0)}<value>` };
+  return { message: `--${option} needs a value`, hint: tail.startsWith('=') ? `pass --${option}=<value>` : `pass --${option} <value>` };
 }
 
 /**

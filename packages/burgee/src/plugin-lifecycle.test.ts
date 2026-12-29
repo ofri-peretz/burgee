@@ -104,6 +104,10 @@ const pair = (log: string[]) => [
   }),
   recorder(log),
 ] as const;
+const rejects = async () => await Promise.reject('no error object');
+const refuse = () => {
+  throw new Error('the plugin came apart');
+};
 const warned = async (): Promise<Error> => await new Promise((resolve) => process.once('warning', resolve));
 
 describe('a plugin whose onError fails does not hide the error it was told about', () => {
@@ -130,6 +134,39 @@ describe('a plugin whose onError fails does not hide the error it was told about
     expect(r.stderr).toContain(BOOM);
     expect(log).toContain('error:ship');
     expect((await warning).message).toBe('plugin "broken" failed in onError: the plugin came apart');
+  });
+
+  it('native: a plugin that throws a plain value is still named in the warning', async () => {
+    const program = defineProgram({
+      name: 'app',
+      commands: [
+        defineCommand({
+          name: 'ship',
+          effects: 'read_only',
+          run: () => {
+            throw new Error(BOOM);
+          },
+        }),
+      ],
+    });
+    program.use(definePlugin({ name: 'plain', hooks: { onError: { handler: rejects } } }));
+    const warning = warned();
+    const r = await runCommand(program, ['ship']);
+    expect(r.stderr).toContain(BOOM);
+    expect((await warning).message).toBe('plugin "plain" failed in onError: no error object');
+  });
+
+  it('native: a preRun that throws ends the run, and the command never starts', async () => {
+    let ran = false;
+    const program = defineProgram({
+      name: 'app',
+      commands: [defineCommand({ name: 'ship', effects: 'read_only', run: () => void (ran = true) })],
+    });
+    program.use(definePlugin({ name: 'gate', hooks: { preRun: { handler: refuse } } }));
+    const r = await runCommand(program, ['ship']);
+    expect(r.code).toBe(ExitCode.RUNTIME);
+    expect(r.stderr).toContain('the plugin came apart');
+    expect(ran).toBe(false);
   });
 
   it('commander: the command error is the one the caller gets', async () => {

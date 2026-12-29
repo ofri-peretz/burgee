@@ -45,4 +45,16 @@ describe('text shared by every burgee', () => {
       error: { message: '--url needs a value', hint: 'pass --url=<value>' },
     });
   });
+
+  it('names the option when its value is itself a run of dashes', async () => {
+    const r = await runCommand(program, ['up', '--url', '-'.repeat(64)]);
+    expect(r.code).toBe(ExitCode.USAGE);
+    expect(r.stderr).toMatch(/^error: --url needs a value\nhint: pass --url=<value>\n/u);
+  });
+
+  it('keeps its own words when the word after the option is a long flag typed with one dash', async () => {
+    const r = await runCommand(program, ['up', '--url', '-yes']);
+    expect(r.code).toBe(ExitCode.USAGE);
+    expect(r.stderr).toMatch(/^error: --url needs a value\nhint: did you mean --yes\?/u);
+  });
 });
