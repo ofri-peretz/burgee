@@ -1,5 +1,14 @@
 # burgee
 
+## 2.4.2
+
+### Patch Changes
+
+- [#2254](https://github.com/ofri-peretz/burgee/pull/2254) [`f22e4c5`](https://github.com/ofri-peretz/burgee/commit/f22e4c56db85aa9442da032ffb5ee1908feeafbb) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `--json` typed before `--help`, `-h`, `--version` or `-V` is answered. It was refused as an unknown command.
+
+- [#2254](https://github.com/ofri-peretz/burgee/pull/2254) [`f22e4c5`](https://github.com/ofri-peretz/burgee/commit/f22e4c56db85aa9442da032ffb5ee1908feeafbb) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - A `--timeout` longer than about 24.8 days no longer ends the run at once, and a plugin whose `onError`
+  hook throws no longer hides the command's own error: the failure is a process warning instead.
+
 ## 2.4.1
 
 ### Patch Changes
