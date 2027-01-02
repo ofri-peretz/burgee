@@ -88,6 +88,10 @@ export function docsNextConfig() {
     // spawning thirteen workers was contention, not parallelism.
     typescript: { ignoreBuildErrors: true },
     experimental: { staticGenerationMinPagesPerWorker: 50 },
+    // `fumadocs-ui` imports five icons from `lucide-react`'s index. Next narrows such an import to
+    // the icons named only in code it transpiles, which leaves out `node_modules`, so without this
+    // every site compiled about 1,900 icon files, nearly half its modules.
+    transpilePackages: ['fumadocs-ui'],
     // The front door's `llms.txt` lists `packages/` at build time (`docs-chassis/packages`), and
     // webpack's file tracer reads that `readdirSync` as "every file under `packages/` is needed at
     // run time": 3,865 of them, a vendored suite's fixture directory among them, which
